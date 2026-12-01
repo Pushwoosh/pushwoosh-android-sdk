@@ -29,6 +29,7 @@ package com.pushwoosh.inbox.internal.data;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.pushwoosh.inbox.data.InboxButton;
 import com.pushwoosh.inbox.data.InboxMessage;
 import com.pushwoosh.inbox.data.InboxMessageType;
 import com.pushwoosh.inbox.internal.utils.DateProvider;
@@ -36,11 +37,13 @@ import com.pushwoosh.inbox.notification.InboxPayloadDataProvider;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 public class InboxMessageImpl implements InboxMessage {
     private static final long serialVersionUID = 5094347184829087767L;
     private final InboxMessageInternal inboxMessageInternal;
+    private transient List<InboxButton> buttons;
 
     public InboxMessageImpl(InboxMessageInternal inboxMessageInternal) {
         this.inboxMessageInternal = inboxMessageInternal;
@@ -106,6 +109,14 @@ public class InboxMessageImpl implements InboxMessage {
     @Nullable @Override
     public String getTabId() {
         return inboxMessageInternal.getTabId();
+    }
+
+    @NonNull @Override
+    public List<InboxButton> getButtons() {
+        if (buttons == null) {
+            buttons = InboxButtonParser.parse(inboxMessageInternal.getActionParams());
+        }
+        return buttons;
     }
 
     public InboxMessageInternal getInboxMessageInternal() {

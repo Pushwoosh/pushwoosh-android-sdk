@@ -13,3 +13,7 @@
 -keep public class com.pushwoosh.inbox.event.InboxMessagesUpdatedEvent { *; }
 
 -keep public class com.pushwoosh.inbox.exception.InboxMessagesException { *; }
+
+-keep public class com.pushwoosh.inbox.data.InboxButton { *; }
+
+-keep enum com.pushwoosh.inbox.data.InboxButtonAction { *; }

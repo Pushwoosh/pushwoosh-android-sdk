@@ -76,17 +76,18 @@ enum class InboxCardKind {
             val hasHero = resolveHeroUrl(message, params) != null
             val hasTitle = !message.title.isNullOrEmpty()
             val hasText = hasTitle && !message.message.isNullOrEmpty()
+            val hasServerButtons = message.buttons.isNotEmpty()
 
             val requested: String = if (displayType != null && displayType in KNOWN_KINDS) {
                 displayType
             } else if (PushwooshInboxStyle.richCardsHeuristicEnabled) {
                 when {
-                    hasHero && !hasTitle -> "banner"
+                    hasHero && !hasTitle && !hasServerButtons -> "banner"
                     hasHero && hasText -> "captioned"
                     else -> "classic"
                 }
             } else {
-                return DEFAULT
+                return if (hasServerButtons) CLASSIC else DEFAULT
             }
 
             // A kind the server asked for but whose payload is missing degrades to the classic
@@ -182,6 +183,9 @@ enum class InboxCardKind {
             params.optNonEmptyString("image")?.let { return it }
             return readU(params)?.optNonEmptyString("image")
         }
+
+        /** `true` if the server asked for a `wallet` card, which renders as [CLASSIC] on Android. */
+        internal fun isWallet(params: JSONObject?): Boolean = readDisplayType(params) == "wallet"
 
         private fun readDisplayType(params: JSONObject?): String? {
             if (params == null) {

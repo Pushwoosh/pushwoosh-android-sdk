@@ -39,6 +39,7 @@ import com.pushwoosh.internal.platform.prefs.migration.MigrationScheme;
 import com.pushwoosh.internal.platform.utils.GeneralUtils;
 import com.pushwoosh.internal.preference.PreferenceBooleanValue;
 import com.pushwoosh.internal.preference.PreferenceIntValue;
+import com.pushwoosh.internal.preference.PreferenceJsonObjectValue;
 import com.pushwoosh.internal.preference.PreferenceLongValue;
 import com.pushwoosh.internal.preference.PreferenceStringValue;
 import com.pushwoosh.internal.utils.Config;
@@ -61,7 +62,7 @@ public class RegistrationPrefs implements RegistrationPrefsInterface {
     private static final String PROPERTY_PROJECT_ID = "project_id";
 
     private static final String PROPERTY_PUSH_TOKEN = "registration_id";
-    private static final String PROPERTY_DELIVERED_PUSH_TOKEN = "pw_delivered_push_token";
+    private static final String PROPERTY_CONFIRMED_REGISTRATION = "pw_confirmed_registration";
     private static final String PROPERTY_REGISTERED_ON_SERVER = "registered_on_server";
     private static final String PROPERTY_LAST_REGISTRATION = "last_registration_change";
     private static final String PROPERTY_LAST_FIREBASE_TOKEN_REGISTRATION = "last_firebase_registration";
@@ -88,7 +89,7 @@ public class RegistrationPrefs implements RegistrationPrefsInterface {
     private static final String HWID = "pw_hwid";
     private static final String API_TOKEN = "pw_api_token";
     private final PreferenceStringValue pushToken;
-    private final PreferenceStringValue deliveredPushToken;
+    private final PreferenceJsonObjectValue confirmedRegistration;
     private final PreferenceBooleanValue registeredOnServer;
     private final PreferenceStringValue applicationId;
     private final PreferenceLongValue lastPushRegistration;
@@ -127,7 +128,7 @@ public class RegistrationPrefs implements RegistrationPrefsInterface {
         }
 
         pushToken = new PreferenceStringValue(preferences, PROPERTY_PUSH_TOKEN, "");
-        deliveredPushToken = new PreferenceStringValue(preferences, PROPERTY_DELIVERED_PUSH_TOKEN, "");
+        confirmedRegistration = new PreferenceJsonObjectValue(preferences, PROPERTY_CONFIRMED_REGISTRATION);
         PreferenceIntValue appVersion = new PreferenceIntValue(preferences, PROPERTY_APP_VERSION, 0);
 
         final String pushToken = this.pushToken.get();
@@ -198,8 +199,8 @@ public class RegistrationPrefs implements RegistrationPrefsInterface {
         return pushToken;
     }
 
-    public PreferenceStringValue deliveredPushToken() {
-        return deliveredPushToken;
+    public PreferenceJsonObjectValue confirmedRegistration() {
+        return confirmedRegistration;
     }
 
     public PreferenceBooleanValue registeredOnServer() {
@@ -364,19 +365,24 @@ public class RegistrationPrefs implements RegistrationPrefsInterface {
         baseUrl().set("");
         lastPushRegistration().set(0);
         registeredOnServer.set(false);
-        deliveredPushToken.set("");
+        confirmedRegistration().set(null);
     }
 
     /**
      * {@code null} drops the stored key rather than storing a snapshot of the device locale: with
      * the key absent, every process start re-reads the locale, so the app follows the device again.
+     *
+     * @param language language code, or {@code null} to follow the device language
+     * @return {@code true} when the effective language value changed, {@code false} otherwise
      */
-    public void setLanguage(@Nullable String language) {
+    public boolean setLanguage(@Nullable String language) {
+        String previous = language().get();
         if (language == null) {
             language().reset(deviceLanguage());
-            return;
+        } else {
+            language().set(language);
         }
-        language().set(language);
+        return !TextUtils.equals(previous, language().get());
     }
 
     /**
@@ -456,8 +462,8 @@ public class RegistrationPrefs implements RegistrationPrefsInterface {
         migrationScheme.put(prefsProvider, MigrationScheme.AvailableType.STRING, PROPERTY_APPLICATION_ID);
         migrationScheme.put(prefsProvider, MigrationScheme.AvailableType.STRING, PROPERTY_PROJECT_ID);
         migrationScheme.put(prefsProvider, MigrationScheme.AvailableType.STRING, PROPERTY_PUSH_TOKEN);
-        migrationScheme.put(prefsProvider, MigrationScheme.AvailableType.STRING, PROPERTY_DELIVERED_PUSH_TOKEN);
         migrationScheme.put(prefsProvider, MigrationScheme.AvailableType.INT, PROPERTY_APP_VERSION);
+        migrationScheme.put(prefsProvider, MigrationScheme.AvailableType.STRING, PROPERTY_CONFIRMED_REGISTRATION);
         migrationScheme.put(prefsProvider, MigrationScheme.AvailableType.BOOLEAN, PROPERTY_REGISTERED_ON_SERVER);
         migrationScheme.put(prefsProvider, MigrationScheme.AvailableType.LONG, PROPERTY_LAST_REGISTRATION);
         migrationScheme.put(

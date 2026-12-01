@@ -93,6 +93,6 @@ class CaptionedInboxViewHolder(adapter: InboxAdapter,
         bindUnreadDot(unreadDotView, model)
         bindPinChip(pinChipView, InboxCardKind.isPinned(params))
 
-        renderButtons(buttonsRow, InboxCardButton.decode(params), model)
+        renderButtons(buttonsRow, InboxCardButton.decode(model), model)
     }
 }

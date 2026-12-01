@@ -254,6 +254,39 @@ public class PushBundleStorageTest {
     }
 
     @Test
+    public void getLastPushBundleEntryForGroup_tagsInReverseOrder_returnsNewest() throws Exception {
+        storage.putGroupPushBundle(bundleWithTag("tz", "A"), 0, "g");
+        storage.putGroupPushBundle(bundleWithTag("ty", "B"), 0, "g");
+        long newest = storage.putGroupPushBundle(bundleWithTag("tx", "C"), 0, "g");
+
+        PushBundleDatabaseEntry entry = storage.getLastPushBundleEntryForGroup("g");
+        assertEquals(newest, entry.getRowId());
+        assertEquals("C", entry.getPushBundle().getString("header"));
+    }
+
+    @Test
+    public void getLastPushBundleEntryForGroup_taggedAfterUntagged_returnsNewest() throws Exception {
+        storage.putGroupPushBundle(bundleWithTag(null, "M1"), 5, "g");
+        storage.putGroupPushBundle(bundleWithTag("tm2", "M2"), 0, "g");
+        long newest = storage.putGroupPushBundle(bundleWithTag("tm3", "M3"), 0, "g");
+
+        PushBundleDatabaseEntry entry = storage.getLastPushBundleEntryForGroup("g");
+        assertEquals(newest, entry.getRowId());
+        assertEquals(0, entry.getNotificationId());
+        assertEquals("M3", entry.getPushBundle().getString("header"));
+    }
+
+    @Test
+    public void getLastPushBundleEntryForGroup_afterNewestRemoved_returnsPrevious() throws Exception {
+        storage.putGroupPushBundle(bundleWithTag("tz", "A"), 0, "g");
+        long middle = storage.putGroupPushBundle(bundleWithTag("ty", "B"), 0, "g");
+        long newest = storage.putGroupPushBundle(bundleWithTag("tx", "C"), 0, "g");
+        storage.removeGroupPushBundle(newest);
+
+        assertEquals(middle, storage.getLastPushBundleEntryForGroup("g").getRowId());
+    }
+
+    @Test
     public void putGroupPushBundle_sameTagDifferentGroups_keepsBothRows() throws Exception {
         storage.putGroupPushBundle(bundleWithTag("tag-A", "first"), 0, "group-1");
         storage.putGroupPushBundle(bundleWithTag("tag-A", "second"), 0, "group-2");

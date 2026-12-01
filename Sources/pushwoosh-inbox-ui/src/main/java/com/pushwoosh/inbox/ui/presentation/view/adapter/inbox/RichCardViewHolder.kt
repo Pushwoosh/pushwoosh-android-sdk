@@ -26,11 +26,15 @@
 
 package com.pushwoosh.inbox.ui.presentation.view.adapter.inbox
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -38,6 +42,7 @@ import android.view.ViewOutlineProvider
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.annotation.DimenRes
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
@@ -180,13 +185,19 @@ abstract class RichCardViewHolder(adapter: InboxAdapter,
             val view = TextView(context)
             view.text = button.title
             view.setTextAppearance(R.style.TextAppearance_Inbox_InboxCardButton)
-            view.setTextColor(accent)
+            view.setTextColor(button.textColor ?: accent)
             view.gravity = Gravity.CENTER
             view.maxLines = 1
             view.ellipsize = TextUtils.TruncateAt.END
-            view.background = GradientDrawable().apply {
-                cornerRadius = radius
-                setColor((accent and 0x00FFFFFF) or (BUTTON_BACKGROUND_ALPHA shl 24))
+            val fill: Int? = when {
+                button.id == null -> (accent and 0x00FFFFFF) or (BUTTON_BACKGROUND_ALPHA shl 24)
+                else -> button.backgroundColor
+            }
+            view.background = fill?.let {
+                GradientDrawable().apply {
+                    cornerRadius = radius
+                    setColor(it)
+                }
             }
             view.setOnClickListener { handleButtonTap(button, model) }
             val params = LinearLayout.LayoutParams(0, height, 1f)
@@ -198,6 +209,11 @@ abstract class RichCardViewHolder(adapter: InboxAdapter,
     }
 
     private fun handleButtonTap(button: InboxCardButton, model: InboxMessage) {
+        val serverId = button.id
+        if (serverId != null) {
+            handleServerButtonTap(serverId, button, model)
+            return
+        }
         // Any tap on a card is an open, so it lands before the host is asked and before the
         // button kind is inspected: a consumed tap used to leave statistics with nothing.
         PushwooshInbox.markMessageOpened(model.code)
@@ -208,10 +224,30 @@ abstract class RichCardViewHolder(adapter: InboxAdapter,
             is InboxCardButton.Action.OpenUrl ->
                 // A message with its own l/rm runs it; its second OPEN is a no-op in storage.
                 if (model.carriesMessageAction()) PushwooshInbox.performAction(model.code) else openCardUrl(action.url)
+            is InboxCardButton.Action.Copy -> Unit
             is InboxCardButton.Action.Dismiss -> PushwooshInbox.deleteMessage(model.code)
             // The open above already made the message read; readMessage would report a lower status.
             is InboxCardButton.Action.MarkRead -> Unit
             is InboxCardButton.Action.Custom -> PWLog.noise(TAG, "Custom inbox button tapped: ${button.title}")
         }
+    }
+
+    private fun handleServerButtonTap(id: String, button: InboxCardButton, model: InboxMessage) {
+        PushwooshInbox.reportButtonClick(model.code, id)
+        val shouldPerformDefault = PushwooshInboxUi.onButtonClickListener?.onInboxButtonClick(model, button) ?: true
+        if (!shouldPerformDefault) return
+        when (val action = button.action) {
+            is InboxCardButton.Action.OpenUrl -> openCardUrl(action.url)
+            is InboxCardButton.Action.Copy -> copyToClipboard(button.title, action.text)
+            else -> Unit
+        }
+    }
+
+    private fun copyToClipboard(label: CharSequence, text: String) {
+        val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        manager.setPrimaryClip(ClipData.newPlainText(label, text))
+        // Android 13+ confirms the copy with its own clipboard overlay; a toast lands on the same spot.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return
+        Toast.makeText(context, R.string.pw_inbox_copy_confirmation, Toast.LENGTH_SHORT).show()
     }
 }

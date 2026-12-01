@@ -146,4 +146,40 @@ class InboxCardButtonTest {
             assertTrue(ok, InboxCardButton.isSafeUrl(ok))
         }
     }
+
+    // ---- server buttons ----
+
+    @Test
+    fun decode_serverButtons_carryIdColorsAndActions() {
+        val buttons = InboxCardButton.decode(fakeInboxMessage(buttons = serverButtons(THREE_SERVER_BUTTONS)))
+
+        assertEquals(listOf("0", "1", "2"), buttons.map { it.id })
+        val copy = buttons[0].action as InboxCardButton.Action.Copy
+        assertEquals("WEEKEND20", copy.text)
+        assertEquals(0xFFFFFFFF.toInt(), buttons[0].textColor)
+        assertEquals(0xFF1A73E8.toInt(), buttons[0].backgroundColor)
+        assertEquals("https://example.com/catalog", (buttons[1].action as InboxCardButton.Action.OpenUrl).url)
+        assertEquals("1d", (buttons[2].action as InboxCardButton.Action.Custom).payload.getString("remind"))
+    }
+
+    @Test
+    fun decode_allServerButtonsInvalid_drawsNothing() {
+        val m = fakeInboxMessage(
+            actionParams = """{"u":{"buttons":[{"id":"0","title":"A","action":"copy"}]}}""",
+            buttons = emptyList()
+        )
+        assertTrue(InboxCardButton.decode(m).isEmpty())
+    }
+
+    @Test
+    fun decode_oldButtons_unchanged() {
+        val buttons = InboxCardButton.decode(msg("""{"buttons":[{"title":"Open","url":"https://x.example/a"}]}"""))
+
+        assertEquals(1, buttons.size)
+        assertEquals("Open", buttons[0].title)
+        assertTrue(buttons[0].action is InboxCardButton.Action.OpenUrl)
+        assertEquals(null, buttons[0].id)
+        assertEquals(null, buttons[0].textColor)
+        assertEquals(null, buttons[0].backgroundColor)
+    }
 }

@@ -15,6 +15,7 @@ import androidx.fragment.app.FragmentManager;
 
 import com.pushwoosh.PushwooshPlatform;
 import com.pushwoosh.inapp.event.ActivityBroughtOnTopEvent;
+import com.pushwoosh.internal.SdkScreen;
 import com.pushwoosh.internal.event.EventBus;
 import com.pushwoosh.internal.utils.PWLog;
 
@@ -31,8 +32,15 @@ class PushwooshAppLifecycleCallbacks implements Application.ActivityLifecycleCal
     static final String APPLICATION_CLOSED_EVENT = "ApplicationClosed";
     private final LifeCycleCallback lifecycleCallback;
     private int activitiesCount;
+    /** Last started activity, SDK activities included; reported with app open/close events. */
     private String activityName;
+    /** Last started non-SDK activity; reported as the screen name of screen-opened events. */
+    private String screenActivityName;
+
     private String currentFragmentName;
+    /** Simple name of the activity hosting the fragment in currentFragmentName. */
+    private String currentFragmentHost;
+
     private long foregroundTimestamp;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -58,7 +66,9 @@ class PushwooshAppLifecycleCallbacks implements Application.ActivityLifecycleCal
                 APP_CLOSED_DEBOUNCE_MS,
                 () -> lifecycleCallback.invoke(APPLICATION_CLOSED_EVENT, activityName));
         this.screenOpened = new PendingEvent(
-                handler, SCREEN_OPENED_EVENT_DELAY, () -> lifecycleCallback.invoke(SCREEN_OPENED_EVENT, activityName));
+                handler,
+                SCREEN_OPENED_EVENT_DELAY,
+                () -> lifecycleCallback.invoke(SCREEN_OPENED_EVENT, screenActivityName));
         if (idleTimeoutSeconds > 0 && idleEventCallback != null) {
             this.idleEventCallback = idleEventCallback;
             this.idleDetector = new IdleDetector(idleTimeoutSeconds, this::onIdleDetected);
@@ -74,12 +84,17 @@ class PushwooshAppLifecycleCallbacks implements Application.ActivityLifecycleCal
 
     /**
      * Called when activity is created. Registers fragment listeners if activity supports fragments.
+     * The SDK's own activities do not emit the screen-opened event, and neither do fragments inside them;
+     * they do not reset the tracked user fragment either.
      * @param activity Created activity
      * @param savedInstanceState Saved instance state
      */
     @Override
     public void onActivityCreated(@NonNull Activity activity, Bundle savedInstanceState) {
         if (!PushwooshPlatform.getInstance().getConfig().isCollectingLifecycleEventsAllowed()) {
+            return;
+        }
+        if (isSdkClass(activity.getClass())) {
             return;
         }
         currentFragmentName = null;
@@ -91,6 +106,8 @@ class PushwooshAppLifecycleCallbacks implements Application.ActivityLifecycleCal
 
     /**
      * Called when activity is started. Tracks application open state.
+     * Records the activity name for app open/close events and, unless it is an SDK activity,
+     * for screen-opened events.
      * @param activity Started activity
      */
     @Override
@@ -100,6 +117,9 @@ class PushwooshAppLifecycleCallbacks implements Application.ActivityLifecycleCal
             return;
         }
         activityName = activity.getClass().getName();
+        if (!isSdkClass(activity.getClass())) {
+            screenActivityName = activityName;
+        }
         if (activitiesCount == 0) {
             if (appClosed.isPending()) {
                 appClosed.cancel();
@@ -202,21 +222,32 @@ class PushwooshAppLifecycleCallbacks implements Application.ActivityLifecycleCal
                             @Override
                             public void onFragmentStarted(@NonNull FragmentManager fm, @NonNull Fragment fragment) {
                                 super.onFragmentStarted(fm, fragment);
-                                if (isUserFragment(fragment.getClass())) {
+                                if (isAppScreen(fragment)) {
                                     currentFragmentName = fragment.getClass().getSimpleName();
+                                    currentFragmentHost = activity.getClass().getSimpleName();
+                                    notifyScreenOpened();
                                 }
-                                notifyScreenOpened();
                             }
                         },
                         true);
     }
 
-    private static boolean isUserFragment(Class<?> fragmentClass) {
+    private static boolean isAppScreen(@NonNull Fragment fragment) {
+        // A fragment without a view is a helper, not a screen, whichever library it comes from.
+        if (fragment.getView() == null) {
+            return false;
+        }
+        return !isSdkClass(fragment.getClass()) && !hasLibraryName(fragment.getClass());
+    }
+
+    // proguard/consumer.txt keeps these names in minified apps; without that rule R8 renames them.
+    private static boolean hasLibraryName(@NonNull Class<?> fragmentClass) {
         String name = fragmentClass.getName();
-        return !name.startsWith("androidx.")
-                && !name.startsWith("android.")
-                && !name.startsWith("com.google.")
-                && !name.startsWith("com.pushwoosh.");
+        return name.startsWith("androidx.") || name.startsWith("android.") || name.startsWith("com.google.");
+    }
+
+    private static boolean isSdkClass(@NonNull Class<?> cls) {
+        return SdkScreen.class.isAssignableFrom(cls);
     }
 
     // --- Detector forwarding ---
@@ -250,7 +281,9 @@ class PushwooshAppLifecycleCallbacks implements Application.ActivityLifecycleCal
     }
 
     @Nullable private String composeScreenName(@Nullable String activitySimpleName) {
-        if (activitySimpleName != null && currentFragmentName != null) {
+        if (currentFragmentName != null
+                && activitySimpleName != null
+                && activitySimpleName.equals(currentFragmentHost)) {
             return activitySimpleName + "/" + currentFragmentName;
         }
         return activitySimpleName;

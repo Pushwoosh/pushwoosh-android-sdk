@@ -20,3 +20,7 @@
 
 # AndroidManifestConfig.java:166-170  meta-data com.pushwoosh.internal.plugin_provider
 -keep class * implements com.pushwoosh.internal.PluginProvider { *; }
+
+# PushwooshAppLifecycleCallbacks.java:244  hasLibraryName tells library fragments by class name prefix
+-keepnames class androidx.** extends androidx.fragment.app.Fragment
+-keepnames class com.google.** extends androidx.fragment.app.Fragment

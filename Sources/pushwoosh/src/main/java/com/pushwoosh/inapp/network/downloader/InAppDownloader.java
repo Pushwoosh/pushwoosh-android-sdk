@@ -26,7 +26,9 @@
 
 package com.pushwoosh.inapp.network.downloader;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 import androidx.core.util.Pair;
 
@@ -38,11 +40,19 @@ import com.pushwoosh.internal.utils.FileUtils;
 import com.pushwoosh.internal.utils.PWLog;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class InAppDownloader {
     private static final String TAG = "[InApp]InAppDownloader";
+
+    @VisibleForTesting
+    static final String ARCHIVE_MD5_MARKER = ".pushwoosh-archive-md5";
 
     private final Object mutex = new Object();
     private final InAppFolderProvider inAppFolderProvider;
@@ -79,41 +89,157 @@ public class InAppDownloader {
     private boolean downloadAndDeployResource(Resource inapp) {
         deleteInAppFolder(inapp.getCode());
 
-        File zip = downloadZipFile(inapp);
-        if (zip == null) {
-            PWLog.error(
+        File target = inAppFolderProvider.getInAppFolder(inapp.getCode());
+        String hash = inapp.getHash();
+        if (hash != null && !hash.isEmpty() && target != null) {
+            File source = findSourceFolder(hash, target);
+            if (source != null && copyFromSource(source, target, inapp)) {
+                writeMarker(target, hash);
+                return true;
+            }
+        }
+
+        return downloadAndUnzip(inapp);
+    }
+
+    @Nullable private File findSourceFolder(@NonNull String hash, @NonNull File exclude) {
+        for (File folder : inAppFolderProvider.listInAppFolders()) {
+            if (folder.equals(exclude)) {
+                continue;
+            }
+            File marker = new File(folder, ARCHIVE_MD5_MARKER);
+            if (!marker.isFile()) {
+                continue;
+            }
+            try {
+                String markerHash = FileUtils.readFile(marker);
+                if (markerHash != null && hash.equals(markerHash.trim())) {
+                    return folder;
+                }
+            } catch (IOException e) {
+                PWLog.noise(TAG, String.format("Failed to read archive marker in folder: %s", folder.getName()), e);
+            }
+        }
+        return null;
+    }
+
+    private boolean copyFromSource(File source, File target, Resource inapp) {
+        File sourceMarker = new File(source, ARCHIVE_MD5_MARKER);
+        try {
+            // The marker is written only after a complete copy: a copy cut short must not leave a marked folder.
+            FileUtils.copyDirectory(source, target, f -> !f.equals(sourceMarker));
+        } catch (IOException e) {
+            //noinspection ResultOfMethodCallIgnored
+            FileUtils.deleteDirectory(target);
+            PWLog.warn(
                     TAG,
                     String.format(
-                            "Failed to download ZIP file for resource: %s, url: %s", inapp.getCode(), inapp.getUrl()));
+                            "Failed to copy resource %s from folder of %s, downloading instead",
+                            inapp.getCode(), source.getName()),
+                    e);
             return false;
         }
 
-        if (!checkZipFile(inapp, zip)) {
-            PWLog.error(
-                    TAG,
-                    String.format(
-                            "ZIP file validation failed (hash mismatch) for resource: %s, url: %s",
-                            inapp.getCode(), inapp.getUrl()));
-            return false;
-        }
-
-        File deployZip = unzip(inapp, zip);
-        if (deployZip == null) {
-            PWLog.error(TAG, String.format("Failed to extract ZIP file for resource: %s", inapp.getCode()));
-            return false;
-        }
-
-        PWLog.info(TAG, String.format("Successfully deployed resource: %s", inapp.getCode()));
+        PWLog.info(TAG, String.format("Deployed resource %s from folder of %s", inapp.getCode(), source.getName()));
         return true;
+    }
+
+    private boolean downloadAndUnzip(Resource inapp) {
+        File zip = null;
+        try {
+            zip = downloadZipFile(inapp);
+            if (zip == null) {
+                PWLog.error(
+                        TAG,
+                        String.format(
+                                "Failed to download ZIP file for resource: %s, url: %s",
+                                inapp.getCode(), inapp.getUrl()));
+                return false;
+            }
+
+            if (!checkZipFile(inapp, zip)) {
+                PWLog.error(
+                        TAG,
+                        String.format(
+                                "ZIP file validation failed (hash mismatch) for resource: %s, url: %s",
+                                inapp.getCode(), inapp.getUrl()));
+                return false;
+            }
+
+            AtomicBoolean entryLost = new AtomicBoolean();
+            File deployDir = unzip(inapp, zip, entryLost);
+            if (deployDir == null) {
+                File partialDir = inAppFolderProvider.getInAppFolder(inapp.getCode());
+                if (partialDir != null) {
+                    writeMarker(partialDir, null);
+                }
+                PWLog.error(TAG, String.format("Failed to extract ZIP file for resource: %s", inapp.getCode()));
+                return false;
+            }
+
+            PWLog.info(TAG, String.format("Successfully deployed resource: %s", inapp.getCode()));
+            if (entryLost.get()) {
+                // No marker: an incomplete folder must not become a copy source, the next deploy downloads again.
+                writeMarker(deployDir, null);
+                PWLog.warn(
+                        TAG,
+                        String.format(
+                                "Resource %s lost an archive entry on extraction, its folder will not be reused",
+                                inapp.getCode()));
+                return true;
+            }
+
+            String hash = inapp.getHash();
+            writeMarker(deployDir, hash != null && !hash.isEmpty() ? hash : FileUtils.getMd5Hash(zip));
+            return true;
+        } finally {
+            deleteArchive(inapp);
+        }
+    }
+
+    @Nullable private File archiveFile(Resource inapp) {
+        File cacheDir = inAppFolderProvider.getCacheDir();
+        return cacheDir != null ? new File(cacheDir, inapp.getCode() + ".zip") : null;
+    }
+
+    private void deleteArchive(Resource inapp) {
+        File archive = archiveFile(inapp);
+        if (archive != null) {
+            //noinspection ResultOfMethodCallIgnored
+            archive.delete();
+        }
+    }
+
+    private void writeMarker(@NonNull File folder, @Nullable String md5) {
+        File marker = new File(folder, ARCHIVE_MD5_MARKER);
+        // The archive may ship its own entry under the marker name, a directory included: drop it before writing.
+        //noinspection ResultOfMethodCallIgnored
+        FileUtils.deleteDirectory(marker);
+        if (md5 == null || md5.isEmpty()) {
+            return;
+        }
+
+        try (OutputStream out = new FileOutputStream(marker)) {
+            out.write(md5.getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            //noinspection ResultOfMethodCallIgnored
+            FileUtils.deleteDirectory(marker);
+            PWLog.warn(TAG, String.format("Failed to write archive marker for folder: %s", folder.getName()), e);
+        }
     }
 
     private void deleteInAppFolder(String code) {
         File inAppFolder = inAppFolderProvider.getInAppFolder(code);
-        if (inAppFolder != null && inAppFolder.exists()) {
-            PWLog.noise(TAG, String.format("Deleting old files for resource: %s", code));
-            //noinspection ResultOfMethodCallIgnored
-            FileUtils.deleteDirectory(inAppFolder);
+        if (inAppFolder == null || !inAppFolder.exists()) {
+            return;
         }
+
+        PWLog.noise(TAG, String.format("Deleting old files for resource: %s", code));
+        // Marker goes first: a folder delete cut short must not leave a partial folder that still serves as a source.
+        //noinspection ResultOfMethodCallIgnored
+        new File(inAppFolder, ARCHIVE_MD5_MARKER).delete();
+        //noinspection ResultOfMethodCallIgnored
+        FileUtils.deleteDirectory(inAppFolder);
     }
 
     @Nullable private File downloadZipFile(Resource resource) {
@@ -122,13 +248,12 @@ public class InAppDownloader {
                 String.format("Downloading ZIP file for resource: %s from: %s", resource.getCode(), resource.getUrl()));
         EventBus.sendEvent(new InAppEvent(InAppEvent.EventType.DOWNLOADING_ZIP, resource));
 
-        File cacheDir = inAppFolderProvider.getCacheDir();
-        if (cacheDir == null) {
+        final File destinationFile = archiveFile(resource);
+        if (destinationFile == null) {
             PWLog.error(TAG, "Cache directory is not available");
             return null;
         }
 
-        final File destinationFile = new File(cacheDir, resource.getCode() + ".zip");
         final File zip = FileUtils.downloadFile(resource.getUrl(), destinationFile);
         if (zip == null) {
             return null;
@@ -141,21 +266,14 @@ public class InAppDownloader {
     }
 
     private boolean checkZipFile(Resource inapp, File zip) {
-        if (!fileHashChecker.check(new Pair<>(zip, inapp))) {
-            //noinspection ResultOfMethodCallIgnored
-            zip.delete();
-            return false;
-        }
-        return true;
+        return fileHashChecker.check(new Pair<>(zip, inapp));
     }
 
-    @Nullable private File unzip(Resource inapp, File zip) {
-        zip.deleteOnExit();
-
+    @Nullable private File unzip(Resource inapp, File zip, AtomicBoolean entryLost) {
         PWLog.noise(TAG, String.format("Extracting ZIP file for resource: %s", inapp.getCode()));
 
         File deployDir = inAppFolderProvider.getInAppFolder(inapp.getCode());
-        File result = FileUtils.unzip(zip, deployDir);
+        File result = FileUtils.unzip(zip, deployDir, entryLost);
 
         PWLog.noise(
                 TAG,

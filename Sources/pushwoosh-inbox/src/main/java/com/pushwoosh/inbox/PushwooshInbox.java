@@ -26,6 +26,9 @@
 
 package com.pushwoosh.inbox;
 
+import android.text.TextUtils;
+
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.pushwoosh.function.Callback;
@@ -253,6 +256,25 @@ public class PushwooshInbox {
     public static void markMessageOpened(String code) {
         PushwooshInboxModule.getInboxRepository()
                 .updateStatus(Collections.singletonMap(code, InboxMessageStatus.OPEN), true, null);
+    }
+
+    /**
+     * Call this method on every tap on an inbox card button, whether the button's action
+     * succeeded or not. It counts the open of the message and the click on the button in the statistics.
+     * There is no result and no error reporting. For an unknown message nothing happens. For any known
+     * message the open is counted exactly as {@link #markMessageOpened(String)} does, including a message
+     * that arrived only from a push. The click is sent only for a message from the inbox list whose
+     * buttons contain {@code buttonId}: for a push-only message or an unknown button id no click is sent.
+     *
+     * @param code of the inboxMessage the button belongs to
+     * @param buttonId {@link com.pushwoosh.inbox.data.InboxButton#getId()} of the tapped button
+     */
+    public static void reportButtonClick(@NonNull String code, @NonNull String buttonId) {
+        if (TextUtils.isEmpty(code) || TextUtils.isEmpty(buttonId)) {
+            return;
+        }
+        markMessageOpened(code);
+        PushwooshInboxModule.getInboxRepository().sendButtonClick(code, buttonId);
     }
 
     /**

@@ -35,6 +35,7 @@ import android.widget.VideoView
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import com.pushwoosh.inbox.ui.R
+import com.pushwoosh.internal.SdkScreen
 import com.pushwoosh.internal.utils.PWLog
 
 /**
@@ -42,7 +43,7 @@ import com.pushwoosh.internal.utils.PWLog
  * tapped. Mirrors the iOS full-screen AVPlayer: sound on, transport controls,
  * playback starts by itself.
  */
-open class InboxVideoActivity : AppCompatActivity() {
+open class InboxVideoActivity : AppCompatActivity(), SdkScreen {
 
     companion object {
         const val VIDEO_URL_EXTRA: String = "PW_INBOX_VIDEO_URL_EXTRA"

@@ -146,6 +146,10 @@ public class PlatformTestManager {
         return requestManager;
     }
 
+    public Config getConfig() {
+        return pushwooshPlatform.getConfig();
+    }
+
     public PushwooshRepository getPushwooshRepository() {
         return pushwooshPlatform.pushwooshRepository();
     }

@@ -566,7 +566,7 @@ public class Pushwoosh {
             if (!ensureInitialized()) {
                 return;
             }
-            registrationPrefs.setLanguage(language);
+            boolean changed = registrationPrefs.setLanguage(language);
             if (!RepositoryModule.getNotificationPreferences()
                     .isCollectingDeviceLocaleAllowed()
                     .get()) {
@@ -576,11 +576,7 @@ public class Pushwoosh {
                 return;
             }
 
-            PushwooshPlatform platform = PushwooshPlatform.getInstance();
-            if (platform == null) {
-                return;
-            }
-            platform.deviceRegistrar().onLanguageChanged();
+            syncLocaleSetting(changed);
         } catch (Exception e) {
             PWLog.error("Pushwoosh", "can't set language", e);
         }
@@ -626,14 +622,28 @@ public class Pushwoosh {
                 return;
             }
 
-            PushwooshPlatform platform = PushwooshPlatform.getInstance();
-            if (platform == null) {
-                return;
-            }
-            platform.deviceRegistrar().onLanguageChanged();
+            syncLocaleSetting(true);
         } catch (Exception e) {
             PWLog.error("Pushwoosh", "can't set locale", e);
         }
+    }
+
+    /**
+     * Delivers a stored language or locale setting once the SDK is ready, when the server does not hold it yet.
+     *
+     * @param valueChanged whether the stored value changed; only then {@code lastPushRegistration} is zeroed, because
+     *     the 14-day fast path of {@code registerForPushNotifications} does not compare registration snapshots
+     */
+    private void syncLocaleSetting(boolean valueChanged) {
+        PushwooshPlatform platform = PushwooshPlatform.getInstance();
+        if (platform == null) {
+            return;
+        }
+        if (valueChanged) {
+            registrationPrefs.lastPushRegistration().set(0);
+        }
+        SdkStateProvider.getInstance()
+                .executeOrQueue(() -> platform.deviceRegistrar().sync());
     }
 
     /**

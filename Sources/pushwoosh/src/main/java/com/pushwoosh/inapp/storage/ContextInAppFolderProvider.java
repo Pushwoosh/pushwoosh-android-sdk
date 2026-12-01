@@ -28,11 +28,17 @@ package com.pushwoosh.inapp.storage;
 
 import android.content.Context;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.io.File;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 public class ContextInAppFolderProvider implements InAppFolderProvider {
+
+    private static final String HTMLS_DIR = "htmls";
 
     @Nullable private final Context context;
 
@@ -46,8 +52,18 @@ public class ContextInAppFolderProvider implements InAppFolderProvider {
             return null;
         }
 
-        File inAppsDir = context.getDir("htmls", Context.MODE_PRIVATE);
+        File inAppsDir = context.getDir(HTMLS_DIR, Context.MODE_PRIVATE);
         return new File(inAppsDir, code);
+    }
+
+    @Override
+    @NonNull public List<File> listInAppFolders() {
+        if (context == null) {
+            return Collections.emptyList();
+        }
+
+        File[] folders = context.getDir(HTMLS_DIR, Context.MODE_PRIVATE).listFiles(File::isDirectory);
+        return folders == null ? Collections.emptyList() : Arrays.asList(folders);
     }
 
     @Override

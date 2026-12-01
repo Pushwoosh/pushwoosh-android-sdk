@@ -8,6 +8,7 @@ import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileFilter;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
@@ -20,6 +21,7 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
@@ -101,7 +103,7 @@ public class FileUtils {
     }
 
     @Nullable @SuppressWarnings("ResultOfMethodCallIgnored")
-    public static File unzip(@Nullable File zip, @Nullable File destination) {
+    public static File unzip(@Nullable File zip, @Nullable File destination, @NonNull AtomicBoolean entryLost) {
         if (zip == null || destination == null) {
             return null;
         }
@@ -157,6 +159,7 @@ public class FileUtils {
                 } catch (IOException e) {
                     PWLog.exception(e);
                     file.delete();
+                    entryLost.set(true);
                 } finally {
                     if (out != null) {
                         try {
@@ -199,6 +202,35 @@ public class FileUtils {
             }
         }
         return directory.delete();
+    }
+
+    public static void copyDirectory(@NonNull File source, @NonNull File destination, @NonNull FileFilter filter)
+            throws IOException {
+        if (!source.isDirectory()) {
+            throw new IOException("Not a directory: " + source);
+        }
+        if (!destination.isDirectory() && !destination.mkdirs()) {
+            throw new IOException("Failed to create directory: " + destination);
+        }
+        File[] entries = source.listFiles(filter);
+        if (entries == null) {
+            throw new IOException("Failed to list directory: " + source);
+        }
+        byte[] buffer = new byte[8192];
+        for (File entry : entries) {
+            File target = new File(destination, entry.getName());
+            if (entry.isDirectory()) {
+                copyDirectory(entry, target, filter);
+                continue;
+            }
+            try (InputStream in = new FileInputStream(entry);
+                    OutputStream out = new FileOutputStream(target)) {
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, read);
+                }
+            }
+        }
     }
 
     public static String readFile(File file) throws IOException {

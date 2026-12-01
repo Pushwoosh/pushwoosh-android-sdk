@@ -26,6 +26,7 @@
 
 package com.pushwoosh.repository;
 
+import static com.pushwoosh.testutil.TestExecutors.awaitNetworkExecutor;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -92,6 +93,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -119,15 +121,21 @@ public class DeviceRegistrarTest {
     RegistrationPrefs registrationPrefs;
     DeviceRegistrar deviceRegistrar;
     WorkManager workManager;
+    private Locale originalLocale;
 
     @Before
     public void setUp() throws Exception {
+        originalLocale = Locale.getDefault();
         MockitoAnnotations.initMocks(this);
         platformTestManager = new PlatformTestManager();
         platformTestManager.setUp();
 
         NetworkModule.setRequestManager(requestManager);
         registrationPrefs = platformTestManager.getRegistrationPrefs();
+        registrationPrefs.hwid().set(TEST_ID);
+        RepositoryModule.getNotificationPreferences()
+                .isCollectingDeviceLocaleAllowed()
+                .set(true);
         deviceRegistrar = new DeviceRegistrar();
 
         Context context = AndroidPlatformModule.getApplicationContext();
@@ -142,12 +150,33 @@ public class DeviceRegistrarTest {
     @After
     public void tearDown() throws Exception {
         platformTestManager.tearDown();
+        Locale.setDefault(originalLocale);
     }
 
-    private static void awaitNetworkExecutor() throws InterruptedException {
-        CountDownLatch latch = new CountDownLatch(1);
-        BackgroundExecutor.network(latch::countDown);
-        Assert.assertTrue(latch.await(2, TimeUnit.SECONDS));
+    private static Object swapPushTransport(Object provider) throws Exception {
+        Field instance = DeviceSpecificProvider.class.getDeclaredField("instance");
+        instance.setAccessible(true);
+        Object previous = instance.get(null);
+        instance.set(null, provider);
+        return previous;
+    }
+
+    private static CountDownLatch blockNetworkExecutor() {
+        CountDownLatch release = new CountDownLatch(1);
+        BackgroundExecutor.network(() -> {
+            try {
+                release.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) {
+            }
+        });
+        return release;
+    }
+
+    private boolean noWorkerScheduled() throws Exception {
+        return workManager
+                .getWorkInfosForUniqueWork(RegisterDeviceWorker.TAG)
+                .get()
+                .isEmpty();
     }
 
     private void stubSyncSuccess() {
@@ -333,20 +362,287 @@ public class DeviceRegistrarTest {
         verify(requestManager, never()).sendRequestSync(any(PushRequest.class));
     }
 
-    // Verifies that onAppOpened skips request when last registration is within the cooldown window.
+    // Within the cooldown, onAppOpened with matching snapshots sends nothing.
     @Test
-    public void onAppOpenedWithinCooldownSkipsRequest() throws Exception {
-        registrationPrefs.pushToken().set(TEST_ID);
+    public void onAppOpenedWithinCooldownWithMatchingSnapshotsSendsNothing() throws Exception {
+        deliverOnce();
         registrationPrefs.lastPushRegistration().set(System.currentTimeMillis() - 60_000L);
 
         deviceRegistrar.onAppOpened();
         awaitNetworkExecutor();
 
+        verify(requestManager, times(1)).sendRequestSync(any(PushRequest.class));
+        Assert.assertTrue(noWorkerScheduled());
+    }
+
+    // Verifies that a language change is delivered on app open even inside the cooldown.
+    @Test
+    public void onAppOpenedWithinCooldownAfterLanguageChangeSends() throws Exception {
+        deliverOnce();
+        registrationPrefs.lastPushRegistration().set(System.currentTimeMillis() - 60_000L);
+        registrationPrefs.language().set("es");
+
+        deviceRegistrar.onAppOpened();
+        awaitNetworkExecutor();
+
+        verify(requestManager, times(2)).sendRequestSync(pushRequestArgumentCaptor.capture());
+        Assert.assertEquals(
+                "es",
+                PushRequestHelper.getParams(pushRequestArgumentCaptor.getValue())
+                        .getString("language"));
+    }
+
+    // A device locale change is delivered on app open even inside the cooldown.
+    @Test
+    public void onAppOpenedWithinCooldownAfterDeviceLocaleChangeSends() throws Exception {
+        Locale.setDefault(Locale.US);
+        deliverOnce();
+        registrationPrefs.lastPushRegistration().set(System.currentTimeMillis() - 60_000L);
+        Locale.setDefault(new Locale.Builder().setLanguage("pt").setRegion("BR").build());
+
+        deviceRegistrar.onAppOpened();
+        awaitNetworkExecutor();
+
+        verify(requestManager, times(2)).sendRequestSync(pushRequestArgumentCaptor.capture());
+        Assert.assertEquals(
+                "pt-BR",
+                PushRequestHelper.getParams(pushRequestArgumentCaptor.getValue())
+                        .getString("locale"));
+    }
+
+    // Past the cooldown, onAppOpened with matching snapshots still sends a heartbeat.
+    @Test
+    public void onAppOpenedAfterCooldownWithMatchingSnapshotsSendsHeartbeat() throws Exception {
+        deliverOnce();
+        registrationPrefs.lastPushRegistration().set(System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(11));
+
+        deviceRegistrar.onAppOpened();
+        awaitNetworkExecutor();
+
+        verify(requestManager, times(2)).sendRequestSync(any(PushRequest.class));
+    }
+
+    // A token saved by an SDK version that kept no confirmed snapshot is delivered once, even within the cooldown.
+    @Test
+    public void onAppOpenedWithoutConfirmedSnapshotSendsOnceThenNothing() throws Exception {
+        registrationPrefs.pushToken().set(TEST_ID);
+        registrationPrefs.lastPushRegistration().set(System.currentTimeMillis() - 60_000L);
+        stubSyncSuccess();
+
+        deviceRegistrar.onAppOpened();
+        awaitNetworkExecutor();
+        registrationPrefs.lastPushRegistration().set(System.currentTimeMillis() - 60_000L);
+        deviceRegistrar.onAppOpened();
+        awaitNetworkExecutor();
+
+        verify(requestManager, times(1)).sendRequestSync(any(PushRequest.class));
+    }
+
+    // An unreadable confirmed snapshot costs one extra delivery, then is rewritten and stays quiet.
+    @Test
+    public void onAppOpenedWithUnreadableConfirmedSnapshotSendsOnceThenNothing() throws Exception {
+        deliverOnce();
+        registrationPrefs.confirmedRegistration().set(new JSONObject("{\"device_type\":\"x\"}"));
+        registrationPrefs.lastPushRegistration().set(System.currentTimeMillis() - 60_000L);
+
+        deviceRegistrar.onAppOpened();
+        awaitNetworkExecutor();
+        registrationPrefs.lastPushRegistration().set(System.currentTimeMillis() - 60_000L);
+        deviceRegistrar.onAppOpened();
+        awaitNetworkExecutor();
+
+        verify(requestManager, times(2)).sendRequestSync(any(PushRequest.class));
+    }
+
+    // A new process re-reads the confirmed snapshot from storage.
+    @Test
+    public void confirmedSnapshotSurvivesNewPrefsInstance() throws Exception {
+        deliverOnce();
+        registrationPrefs.lastPushRegistration().set(System.currentTimeMillis() - 60_000L);
+        RegistrationPrefs reloaded = new RegistrationPrefs(platformTestManager.getConfig());
+        RepositoryModule.setRegistrationPreferences(reloaded);
+        try {
+            new DeviceRegistrar().onAppOpened();
+            awaitNetworkExecutor();
+        } finally {
+            RepositoryModule.setRegistrationPreferences(registrationPrefs);
+        }
+
+        verify(requestManager, times(1)).sendRequestSync(any(PushRequest.class));
+    }
+
+    // Verifies that sync() delivers a changed language right away, ignoring the cooldown.
+    @Test
+    public void syncAfterLanguageChangeSendsWithinCooldown() throws Exception {
+        deliverOnce();
+        registrationPrefs.language().set("es");
+
+        deviceRegistrar.sync();
+        awaitNetworkExecutor();
+
+        verify(requestManager, times(2)).sendRequestSync(pushRequestArgumentCaptor.capture());
+        Assert.assertEquals(
+                "es",
+                PushRequestHelper.getParams(pushRequestArgumentCaptor.getValue())
+                        .getString("language"));
+    }
+
+    // The second sync finds the language change already confirmed by the first one.
+    @Test
+    public void syncTwiceAfterLanguageChangeSendsOnce() throws Exception {
+        deliverOnce();
+        registrationPrefs.language().set("es");
+
+        deviceRegistrar.sync();
+        awaitNetworkExecutor();
+        deviceRegistrar.sync();
+        awaitNetworkExecutor();
+
+        verify(requestManager, times(2)).sendRequestSync(any(PushRequest.class));
+    }
+
+    // Two syncs before the first delivery runs collapse into a single request.
+    @Test
+    public void syncTwiceBeforeTheFirstDeliveryRunsSendsOnce() throws Exception {
+        deliverOnce();
+        registrationPrefs.language().set("es");
+        CountDownLatch release = blockNetworkExecutor();
+
+        deviceRegistrar.sync();
+        deviceRegistrar.sync();
+        release.countDown();
+        awaitNetworkExecutor();
+
+        verify(requestManager, times(2)).sendRequestSync(any(PushRequest.class));
+        Assert.assertTrue(noWorkerScheduled());
+    }
+
+    // A failed delivery leaves the mismatch open, so the next sync sends again.
+    @Test
+    public void syncAfterFailedDeliverySendsAgain() throws Exception {
+        deliverOnce();
+        registrationPrefs.language().set("es");
+        when(requestManager.sendRequestSync(any(PushRequest.class)))
+                .thenReturn(Result.fromException(new NetworkException(TEST_EXCEPTION)));
+        deviceRegistrar.sync();
+        awaitNetworkExecutor();
+
+        stubSyncSuccess();
+        deviceRegistrar.sync();
+        awaitNetworkExecutor();
+        deviceRegistrar.sync();
+        awaitNetworkExecutor();
+
+        verify(requestManager, times(3)).sendRequestSync(any(PushRequest.class));
+    }
+
+    // Verifies that sync() sends nothing and schedules no worker when the current snapshot is already confirmed.
+    @Test
+    public void syncWithMatchingSnapshotsSendsNothing() throws Exception {
+        deliverOnce();
+
+        deviceRegistrar.sync();
+        awaitNetworkExecutor();
+
+        verify(requestManager, times(1)).sendRequestSync(any(PushRequest.class));
+        Assert.assertTrue(noWorkerScheduled());
+    }
+
+    // Verifies that sync() sends nothing and schedules no worker when there is no push token.
+    @Test
+    public void syncWithoutTokenSendsNothing() throws Exception {
+        registrationPrefs.pushToken().set("");
+
+        deviceRegistrar.sync();
+        awaitNetworkExecutor();
+
         verify(requestManager, never()).sendRequestSync(any(PushRequest.class));
-        Assert.assertTrue(workManager
-                .getWorkInfosForUniqueWork(RegisterDeviceWorker.TAG)
-                .get()
-                .isEmpty());
+        Assert.assertTrue(noWorkerScheduled());
+    }
+
+    // Verifies that sync() sends nothing and schedules no worker when the HWID is empty.
+    @Test
+    public void syncWithoutHwidSendsNothing() throws Exception {
+        registrationPrefs.pushToken().set(TEST_ID);
+        registrationPrefs.hwid().set("");
+
+        deviceRegistrar.sync();
+        awaitNetworkExecutor();
+
+        verify(requestManager, never()).sendRequestSync(any(PushRequest.class));
+        Assert.assertTrue(noWorkerScheduled());
+    }
+
+    // A change during an in-flight delivery goes to the catch-up worker: waiting would block the network thread.
+    @Test
+    public void syncSchedulesDeliveryWhenOneIsInFlight() throws Exception {
+        registrationPrefs.pushToken().set(TEST_ID);
+        CountDownLatch inFlight = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        when(requestManager.sendRequestSync(any(PushRequest.class))).thenAnswer(invocation -> {
+            inFlight.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            return Result.fromData(null);
+        });
+        Thread delivery = new Thread(() -> deviceRegistrar.deliverFromWorker(null));
+
+        try {
+            delivery.start();
+            Assert.assertTrue(inFlight.await(5, TimeUnit.SECONDS));
+
+            deviceRegistrar.sync();
+            awaitNetworkExecutor();
+
+            List<WorkInfo> infos = workManager
+                    .getWorkInfosForUniqueWork(RegisterDeviceWorker.TAG)
+                    .get();
+            Assert.assertEquals(1, infos.size());
+            Assert.assertEquals(WorkInfo.State.ENQUEUED, infos.get(0).getState());
+            verify(requestManager, times(1)).sendRequestSync(any(PushRequest.class));
+        } finally {
+            release.countDown();
+            delivery.join(5000);
+        }
+    }
+
+    // With the locale gate off the fields are not sent and their change is not a mismatch.
+    @Test
+    public void disabledLocaleCollectionIgnoresLanguageAndLocaleChanges() throws Exception {
+        deliverOnce();
+        registrationPrefs.lastPushRegistration().set(System.currentTimeMillis() - 60_000L);
+        RepositoryModule.getNotificationPreferences()
+                .isCollectingDeviceLocaleAllowed()
+                .set(false);
+        registrationPrefs.setLanguage("de");
+        registrationPrefs.setLocale("de-AT");
+
+        deviceRegistrar.sync();
+        deviceRegistrar.onAppOpened();
+        awaitNetworkExecutor();
+
+        verify(requestManager, times(1)).sendRequestSync(any(PushRequest.class));
+    }
+
+    // Values stored while the gate was off are delivered once it is on.
+    @Test
+    public void enablingLocaleCollectionDeliversLanguageAndLocale() throws Exception {
+        RepositoryModule.getNotificationPreferences()
+                .isCollectingDeviceLocaleAllowed()
+                .set(false);
+        registrationPrefs.setLanguage("de");
+        registrationPrefs.setLocale("de-AT");
+        deliverOnce();
+        RepositoryModule.getNotificationPreferences()
+                .isCollectingDeviceLocaleAllowed()
+                .set(true);
+
+        deviceRegistrar.sync();
+        awaitNetworkExecutor();
+
+        verify(requestManager, times(2)).sendRequestSync(pushRequestArgumentCaptor.capture());
+        JSONObject params = PushRequestHelper.getParams(pushRequestArgumentCaptor.getValue());
+        Assert.assertEquals("de", params.getString("language"));
+        Assert.assertEquals("de-AT", params.getString("locale"));
     }
 
     // Verifies that onAppOpened sends registerDevice again once the cooldown window has elapsed.
@@ -657,36 +953,6 @@ public class DeviceRegistrarTest {
         verify(requestManager, never()).sendRequestSync(any(PushRequest.class));
     }
 
-    // Verifies that onLanguageChanged sends registerDevice even inside the cooldown window: a
-    // language change is not subject to the cooldown at all.
-    @Test
-    public void onLanguageChangedSendsWithinCooldown() throws Exception {
-        registrationPrefs.pushToken().set(TEST_ID);
-        registrationPrefs.lastPushRegistration().set(System.currentTimeMillis() - 60_000L);
-        stubSyncSuccess();
-
-        deviceRegistrar.onLanguageChanged();
-        awaitNetworkExecutor();
-
-        verify(requestManager, times(1)).sendRequestSync(pushRequestArgumentCaptor.capture());
-        Assert.assertEquals(
-                "registerDevice", pushRequestArgumentCaptor.getValue().getMethod());
-    }
-
-    // The 14-day freshness check in registerForPushesInternal reads lastPushRegistration
-    // even on the no-token path, so it must still be zeroed when there is nothing to send.
-    @Test
-    public void onLanguageChangedWithoutTokenStillZeroesLastRegistration() throws Exception {
-        registrationPrefs.pushToken().set("");
-        registrationPrefs.lastPushRegistration().set(System.currentTimeMillis());
-
-        deviceRegistrar.onLanguageChanged();
-        awaitNetworkExecutor();
-
-        Assert.assertEquals(0, registrationPrefs.lastPushRegistration().get());
-        verify(requestManager, never()).sendRequestSync(any(PushRequest.class));
-    }
-
     // onTokenReceived() part
 
     @Test
@@ -745,10 +1011,7 @@ public class DeviceRegistrarTest {
         registrationPrefs.pushToken().set(TEST_ID);
         EventListener<RegistrationErrorEvent> errorListener = EventListenerWrapper.spy();
         EventBus.subscribe(RegistrationErrorEvent.class, errorListener);
-        Field instance = DeviceSpecificProvider.class.getDeclaredField("instance");
-        instance.setAccessible(true);
-        Object previous = instance.get(null);
-        instance.set(null, null);
+        Object previous = swapPushTransport(null);
 
         try {
             deviceRegistrar.onTokenReceived(NEW_TOKEN, null);
@@ -761,7 +1024,7 @@ public class DeviceRegistrarTest {
                     .get()
                     .isEmpty());
         } finally {
-            instance.set(null, previous);
+            swapPushTransport(previous);
         }
     }
 
@@ -802,14 +1065,17 @@ public class DeviceRegistrarTest {
         Assert.assertEquals(TEST_ID, event.getValue().getData().getToken());
     }
 
-    @Test
-    public void deliverySuccessRecordsDeliveredToken() {
+    private void deliverOnce() {
         registrationPrefs.pushToken().set(TEST_ID);
         stubSyncSuccess();
-
         deviceRegistrar.deliverFromWorker(null);
+    }
 
-        Assert.assertEquals(TEST_ID, registrationPrefs.deliveredPushToken().get());
+    // Verifies that a successful delivery marks the sent token as delivered.
+    @Test
+    public void deliverySuccessConfirmsToken() {
+        deliverOnce();
+        Assert.assertTrue(deviceRegistrar.isDelivered(TEST_ID));
     }
 
     @Test
@@ -819,41 +1085,67 @@ public class DeviceRegistrarTest {
 
     @Test
     public void isDeliveredFalseAfterTokenRotation() {
-        registrationPrefs.pushToken().set(TEST_ID);
-        registrationPrefs.deliveredPushToken().set(TEST_ID);
-
+        deliverOnce();
         registrationPrefs.pushToken().set(NEW_TOKEN);
-
         Assert.assertFalse(deviceRegistrar.isDelivered(NEW_TOKEN));
     }
 
     @Test
     public void isDeliveredFalseAfterPushTokenWiped() {
-        registrationPrefs.pushToken().set(TEST_ID);
-        registrationPrefs.deliveredPushToken().set(TEST_ID);
-
+        deliverOnce();
         registrationPrefs.pushToken().set("");
-
         Assert.assertFalse(deviceRegistrar.isDelivered(TEST_ID));
     }
 
+    // Verifies that a token delivered under one app code is not delivered after the app code changes.
     @Test
-    public void unregisterWithServerClearsDeliveredToken() {
-        registrationPrefs.deliveredPushToken().set(TEST_ID);
-        stubSyncSuccess();
-
-        deviceRegistrar.unregisterWithServer(TEST_ID);
-
-        Assert.assertEquals("", registrationPrefs.deliveredPushToken().get());
+    public void isDeliveredFalseAfterAppCodeChange() {
+        registrationPrefs.applicationId().set("OLD_CODE");
+        deliverOnce();
+        new AppCodeApplier(registrationPrefs).apply("NEW_CODE", null);
+        Assert.assertFalse(deviceRegistrar.isDelivered(TEST_ID));
     }
 
+    // Verifies that switching back to the previous app code without a new delivery leaves the token undelivered.
     @Test
-    public void unregisterWithExplicitAppCodeKeepsDeliveredToken() {
-        registrationPrefs.deliveredPushToken().set(TEST_ID);
+    public void isDeliveredFalseAfterSwitchingBackToPreviousAppCodeWithoutDelivery() {
+        registrationPrefs.applicationId().set("A");
+        deliverOnce();
+        new AppCodeApplier(registrationPrefs).apply("B", null);
+        new AppCodeApplier(registrationPrefs).apply("A", null);
+        Assert.assertFalse(deviceRegistrar.isDelivered(TEST_ID));
+    }
 
+    // isDelivered checks only token and app code: a language change is sync()'s job, not registerExistingToken's.
+    @Test
+    public void isDeliveredStaysTrueAfterLanguageChange() {
+        deliverOnce();
+        registrationPrefs.language().set("es");
+        Assert.assertTrue(deviceRegistrar.isDelivered(TEST_ID));
+    }
+
+    // Verifies that a confirmed snapshot that cannot be read back does not count as a delivered token.
+    @Test
+    public void isDeliveredFalseWhenConfirmedSnapshotIsUnreadable() throws Exception {
+        deliverOnce();
+        registrationPrefs.confirmedRegistration().set(new JSONObject("{\"push_token\":\"" + TEST_ID + "\"}"));
+        Assert.assertFalse(deviceRegistrar.isDelivered(TEST_ID));
+    }
+
+    // Verifies that unregistering from the current app drops the token's delivered state.
+    @Test
+    public void unregisterWithServerClearsConfirmedToken() {
+        deliverOnce();
+        deviceRegistrar.unregisterWithServer(TEST_ID);
+        Assert.assertFalse(deviceRegistrar.isDelivered(TEST_ID));
+    }
+
+    // Verifies that unregistering from an explicitly given app code keeps the current app's delivered state.
+    @Test
+    public void unregisterWithExplicitAppCodeKeepsConfirmedToken() {
+        deliverOnce();
         deviceRegistrar.unregisterWithServer(TEST_ID, URL, "APP_CODE");
-
-        Assert.assertEquals(TEST_ID, registrationPrefs.deliveredPushToken().get());
+        Assert.assertTrue(deviceRegistrar.isDelivered(TEST_ID));
     }
 
     @Test
@@ -932,7 +1224,7 @@ public class DeviceRegistrarTest {
 
         Assert.assertTrue(result.isSuccess());
         Assert.assertEquals(0L, registrationPrefs.lastPushRegistration().get());
-        Assert.assertEquals("", registrationPrefs.deliveredPushToken().get());
+        Assert.assertFalse(deviceRegistrar.isDelivered(TEST_ID));
         Assert.assertFalse(registrationPrefs.registeredOnServer().get());
         verify(successListener, never()).onReceive(any());
 
@@ -948,7 +1240,7 @@ public class DeviceRegistrarTest {
         Assert.assertTrue(registrationPrefs.registeredOnServer().get());
     }
 
-    // A first app code set mid-flight is not a change: nothing re-delivers after it.
+    // A first app code set mid-flight is not a change: the outcome is applied, but the first code is not confirmed.
     @Test
     public void deliverFromWorkerFirstAppCodeSetMidFlightKeepsOutcome() {
         registrationPrefs.applicationId().set("");
@@ -965,7 +1257,7 @@ public class DeviceRegistrarTest {
 
         Assert.assertTrue(result.isSuccess());
         Assert.assertTrue(registrationPrefs.registeredOnServer().get());
-        Assert.assertEquals(TEST_ID, registrationPrefs.deliveredPushToken().get());
+        Assert.assertFalse(deviceRegistrar.isDelivered(TEST_ID));
         Assert.assertTrue(registrationPrefs.lastPushRegistration().get() > 0);
         verify(successListener).onReceive(any());
     }
@@ -997,10 +1289,7 @@ public class DeviceRegistrarTest {
         registrationPrefs.pushToken().set(TEST_ID);
         EventListener<RegistrationErrorEvent> errorListener = EventListenerWrapper.spy();
         EventBus.subscribe(RegistrationErrorEvent.class, errorListener);
-        Field instance = DeviceSpecificProvider.class.getDeclaredField("instance");
-        instance.setAccessible(true);
-        Object previous = instance.get(null);
-        instance.set(null, null);
+        Object previous = swapPushTransport(null);
 
         try {
             Result<Void, NetworkException> result = deviceRegistrar.deliverFromWorker(null);
@@ -1013,8 +1302,51 @@ public class DeviceRegistrarTest {
             verify(errorListener).onReceive(any());
             verify(requestManager, never()).sendRequestSync(any(PushRequest.class));
         } finally {
-            instance.set(null, previous);
+            swapPushTransport(previous);
         }
+    }
+
+    private void assertNoOpWithoutTransport(Runnable trigger, int requestsBefore) throws Exception {
+        EventListener<RegistrationErrorEvent> errorListener = EventListenerWrapper.spy();
+        EventBus.subscribe(RegistrationErrorEvent.class, errorListener);
+        Object previous = swapPushTransport(null);
+
+        try {
+            trigger.run();
+            awaitNetworkExecutor();
+            ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+            verify(requestManager, times(requestsBefore)).sendRequestSync(any(PushRequest.class));
+            Assert.assertTrue(noWorkerScheduled());
+            verify(errorListener, never()).onReceive(any());
+        } finally {
+            swapPushTransport(previous);
+        }
+    }
+
+    // With a saved token and no push transport module an app open is a silent no-op.
+    @Test
+    public void onAppOpenedWithoutTransportDoesNothing() throws Exception {
+        registrationPrefs.pushToken().set(TEST_ID);
+
+        assertNoOpWithoutTransport(() -> deviceRegistrar.onAppOpened(), 0);
+    }
+
+    // The heartbeat after the cooldown is also a silent no-op without a push transport module.
+    @Test
+    public void onAppOpenedPastCooldownWithoutTransportDoesNothing() throws Exception {
+        deliverOnce();
+        registrationPrefs.lastPushRegistration().set(System.currentTimeMillis() - 11 * 60_000L);
+
+        assertNoOpWithoutTransport(() -> deviceRegistrar.onAppOpened(), 1);
+    }
+
+    // With a saved token and no push transport module sync() sends nothing and publishes no error.
+    @Test
+    public void syncWithoutTransportDoesNothing() throws Exception {
+        registrationPrefs.pushToken().set(TEST_ID);
+
+        assertNoOpWithoutTransport(() -> deviceRegistrar.sync(), 0);
     }
 
     @Test
@@ -1125,23 +1457,22 @@ public class DeviceRegistrarTest {
         Assert.assertFalse(registrationPrefs.registeredOnServer().get());
     }
 
-    // Verifies that an empty HWID does not stop the delivery: the snapshot stores values as read, unvalidated.
+    // Verifies that an empty HWID stops the delivery with a RegistrationErrorEvent: no request, no confirmation.
     @Test
-    public void registerDeviceIsSentWhenHwidIsEmpty() throws Exception {
+    public void registerDeviceIsNotSentWhenHwidIsEmpty() throws Exception {
         registrationPrefs.pushToken().set(TEST_ID);
         registrationPrefs.hwid().set("");
-        stubSyncSuccess();
+        EventListener<RegistrationErrorEvent> errorListener = EventListenerWrapper.spy();
+        EventBus.subscribe(RegistrationErrorEvent.class, errorListener);
 
-        deviceRegistrar.deliverFromWorker(null);
+        Result<Void, NetworkException> result = deviceRegistrar.deliverFromWorker(null);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
 
-        verify(requestManager).sendRequestSync(pushRequestArgumentCaptor.capture());
-        Assert.assertEquals(
-                "registerDevice", pushRequestArgumentCaptor.getValue().getMethod());
-        Assert.assertEquals(
-                "",
-                PushRequestHelper.getParams(pushRequestArgumentCaptor.getValue())
-                        .getString("hwid"));
-        Assert.assertTrue(registrationPrefs.registeredOnServer().get());
+        Assert.assertFalse(result.isSuccess());
+        Assert.assertFalse(result.getException() instanceof DeviceRegistrar.NothingToDeliverException);
+        verify(requestManager, never()).sendRequestSync(any(PushRequest.class));
+        verify(errorListener).onReceive(any());
+        Assert.assertFalse(registrationPrefs.registeredOnServer().get());
     }
 
     private static String repeat(String value, int count) {

@@ -48,6 +48,7 @@ import com.pushwoosh.internal.platform.AndroidPlatformModule;
 import com.pushwoosh.internal.utils.PWLog;
 import com.pushwoosh.internal.utils.PendingIntentUtils;
 import com.pushwoosh.notification.Action;
+import com.pushwoosh.notification.PushBundleDataProvider;
 import com.pushwoosh.notification.PushMessage;
 import com.pushwoosh.notification.SummaryNotificationUtils;
 import com.pushwoosh.repository.NotificationPrefs;
@@ -364,11 +365,19 @@ public class NotificationBuilderManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             List<StatusBarNotification> activeNotifications =
                     NotificationBuilderManager.getActiveNotificationsForGroup(groupId);
+            String tag = PushBundleDataProvider.getMessageTag(entry.getPushBundle());
+            // Tagged notifications are all posted with id=0, so the id alone matches every tagged child.
             for (StatusBarNotification statusBarNotification : activeNotifications) {
-                if (statusBarNotification.getId() == entry.getNotificationId()) {
-                    statusBarNotification.getNotification().deleteIntent.send();
-                    notificationManager.cancel(entry.getNotificationId());
+                if (statusBarNotification.getId() != entry.getNotificationId()
+                        || !TextUtils.equals(statusBarNotification.getTag(), tag)) {
+                    continue;
                 }
+                PendingIntent deleteIntent = statusBarNotification.getNotification().deleteIntent;
+                if (deleteIntent != null) {
+                    deleteIntent.send();
+                }
+                notificationManager.cancel(statusBarNotification.getTag(), statusBarNotification.getId());
+                break;
             }
             if (getActiveNotifications().isEmpty()) {
                 cancelGroupSummary(groupId);

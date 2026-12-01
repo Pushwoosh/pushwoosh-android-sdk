@@ -27,20 +27,32 @@
 package com.pushwoosh.inbox.ui
 
 import android.net.Uri
+import androidx.annotation.ColorInt
+import com.pushwoosh.inbox.data.InboxButton
+import com.pushwoosh.inbox.data.InboxButtonAction
 import com.pushwoosh.inbox.data.InboxMessage
 import com.pushwoosh.inbox.ui.presentation.view.adapter.inbox.InboxCardKind
+import com.pushwoosh.inbox.internal.data.InboxButtonParser
 import org.json.JSONObject
 
 /**
  * An inline CTA button rendered inside a rich inbox card, mirroring the iOS
  * PushwooshInboxButton contract. Buttons arrive from the server inside
  * `actionParams["buttons"]` (at the root, inside `u` as a dict, or inside `u`
- * as a JSON-encoded string) and are decoded by [decode].
+ * as a JSON-encoded string) and are decoded by [decode]. Buttons configured in the
+ * Control Panel carry a non-null [id] and optional server colors (ARGB ints).
  */
-class InboxCardButton(val title: String, val action: Action) {
+class InboxCardButton @JvmOverloads constructor(
+    val title: String,
+    val action: Action,
+    val id: String? = null,
+    @ColorInt val textColor: Int? = null,
+    @ColorInt val backgroundColor: Int? = null
+) {
 
     sealed class Action {
         class OpenUrl(val url: String) : Action()
+        class Copy(val text: String) : Action()
         object Dismiss : Action()
         object MarkRead : Action()
         class Custom(val payload: JSONObject) : Action()
@@ -49,7 +61,25 @@ class InboxCardButton(val title: String, val action: Action) {
     companion object {
 
         @JvmStatic
-        fun decode(message: InboxMessage): List<InboxCardButton> = decode(InboxCardKind.parseActionParams(message))
+        fun decode(message: InboxMessage): List<InboxCardButton> {
+            val server = message.buttons
+            if (server.isNotEmpty()) {
+                return server.map(::fromServer)
+            }
+            if (InboxButtonParser.hasServerButtons(message.actionParams)) {
+                return emptyList()
+            }
+            return decode(InboxCardKind.parseActionParams(message))
+        }
+
+        private fun fromServer(button: InboxButton): InboxCardButton {
+            val action = when (button.action) {
+                InboxButtonAction.OPEN -> Action.OpenUrl(button.url.orEmpty())
+                InboxButtonAction.COPY -> Action.Copy(button.copyText.orEmpty())
+                else -> Action.Custom(button.data ?: JSONObject())
+            }
+            return InboxCardButton(button.title, action, button.id, button.textColor, button.backgroundColor)
+        }
 
         internal fun decode(params: JSONObject?): List<InboxCardButton> {
             if (params == null) {

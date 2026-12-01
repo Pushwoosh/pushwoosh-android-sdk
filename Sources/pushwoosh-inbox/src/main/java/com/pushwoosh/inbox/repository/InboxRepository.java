@@ -41,12 +41,14 @@ import com.pushwoosh.PushStatisticsWorker;
 import com.pushwoosh.exception.PushwooshException;
 import com.pushwoosh.function.Callback;
 import com.pushwoosh.function.Result;
+import com.pushwoosh.inbox.data.InboxButton;
 import com.pushwoosh.inbox.data.InboxMessage;
 import com.pushwoosh.inbox.data.InboxTabs;
 import com.pushwoosh.inbox.event.InboxMessagesUpdatedEvent;
 import com.pushwoosh.inbox.event.InboxMessagesUpdatedEventBuilder;
 import com.pushwoosh.inbox.exception.InboxMessagesException;
 import com.pushwoosh.inbox.internal.InboxConfig;
+import com.pushwoosh.inbox.internal.data.InboxButtonParser;
 import com.pushwoosh.inbox.internal.data.InboxMessageImpl;
 import com.pushwoosh.inbox.internal.data.InboxMessageInternal;
 import com.pushwoosh.inbox.internal.data.InboxMessageSource;
@@ -56,6 +58,7 @@ import com.pushwoosh.inbox.internal.mapping.InternalInboxMessagesToInboxMessages
 import com.pushwoosh.inbox.network.checker.NeedUpdateChecker;
 import com.pushwoosh.inbox.network.data.GetInboxMessagesRequest;
 import com.pushwoosh.inbox.network.data.GetInboxMessagesResponse;
+import com.pushwoosh.inbox.network.data.InboxButtonClickRequest;
 import com.pushwoosh.inbox.network.data.UpdateInboxMessageStatusRequest;
 import com.pushwoosh.inbox.repository.data.LoadResult;
 import com.pushwoosh.inbox.storage.InboxStorage;
@@ -451,6 +454,22 @@ public class InboxRepository {
         if (actualInboxMessage != null && pushStatAllowed && status == InboxMessageStatus.OPEN) {
             sendPushStat(actualInboxMessage.getHash(), actualInboxMessage.getPushMetadata());
         }
+    }
+
+    public void sendButtonClick(@NonNull String code, @NonNull String buttonId) {
+        BackgroundExecutor.executeOnPool(() -> {
+            InboxMessageInternal message = inboxStorage.getActualInboxMessage(code);
+            if (message == null || message.getSource() != InboxMessageSource.SERVICE) {
+                return;
+            }
+            for (InboxButton button : InboxButtonParser.parse(message.getActionParams())) {
+                if (buttonId.equals(button.getId())) {
+                    NetworkModule.getRequestManager()
+                            .sendRequest(new InboxButtonClickRequest(message.getOrder(), message.getHash(), buttonId));
+                    return;
+                }
+            }
+        });
     }
 
     private void sendPushStat(String pushHash, String metadata) {

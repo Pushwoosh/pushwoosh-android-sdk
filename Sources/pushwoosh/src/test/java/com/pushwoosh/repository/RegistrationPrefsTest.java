@@ -21,6 +21,7 @@ import com.pushwoosh.internal.prefs.TestPrefsProvider;
 import com.pushwoosh.internal.utils.Config;
 import com.pushwoosh.internal.utils.MockConfig;
 
+import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -39,6 +40,7 @@ public class RegistrationPrefsTest {
 
     private static final String PREFERENCE = "com.pushwoosh.registration";
     private static final String PROPERTY_PUSH_TOKEN = "registration_id";
+    private static final String PROPERTY_CONFIRMED_REGISTRATION = "pw_confirmed_registration";
     private static final String PROPERTY_APP_VERSION = "app_version";
     private static final String PROPERTY_USER_ID = "user_id";
     private static final String PROPERTY_IS_REGISTERED_FOR_NOTIFICATION = "pw_registered_for_push";
@@ -358,6 +360,48 @@ public class RegistrationPrefsTest {
         assertThat(registrationPrefs.language().get(), is(equalTo("en")));
     }
 
+    // Verifies that setLanguage reports a change when the new value differs from the stored one.
+    @Test
+    public void setLanguage_newValue_reportsChange() {
+        RegistrationPrefs prefs = createWithAppId("APP");
+        prefs.setLanguage("de");
+
+        assertThat(prefs.setLanguage("es"), is(true));
+    }
+
+    // Verifies that setLanguage reports no change when the same value is set again.
+    @Test
+    public void setLanguage_sameValue_reportsNoChange() {
+        RegistrationPrefs prefs = createWithAppId("APP");
+        prefs.setLanguage("es");
+
+        assertThat(prefs.setLanguage("es"), is(false));
+    }
+
+    // Verifies that resetting an overridden language to the device language reports a change.
+    @Test
+    public void setLanguage_nullAfterOverride_reportsChange() {
+        Locale.setDefault(Locale.FRENCH);
+        Config config = MockConfig.createMock("APP");
+        when(config.isCollectingDeviceLocaleAllowed()).thenReturn(true);
+        registrationPrefs = RepositoryTestManager.createRegistrationPrefs(config);
+        registrationPrefs.setLanguage("de");
+
+        assertThat(registrationPrefs.setLanguage(null), is(true));
+    }
+
+    // A reset that lands on the value already in effect changes nothing the server would see.
+    @Test
+    public void setLanguage_nullWhenOverrideEqualsDeviceLanguage_reportsNoChange() {
+        Locale.setDefault(Locale.FRENCH);
+        Config config = MockConfig.createMock("APP");
+        when(config.isCollectingDeviceLocaleAllowed()).thenReturn(true);
+        registrationPrefs = RepositoryTestManager.createRegistrationPrefs(config);
+        registrationPrefs.setLanguage("fr");
+
+        assertThat(registrationPrefs.setLanguage(null), is(false));
+    }
+
     @Test
     public void setLocale_trimsWhitespaceAndReportsChange() {
         RegistrationPrefs prefs = createWithAppId("APP");
@@ -530,16 +574,16 @@ public class RegistrationPrefsTest {
         assertTrue(prefs.registeredOnServer().get());
     }
 
-    // removeAppId clears deliveredPushToken alongside registeredOnServer: both describe the old app code's
-    // delivery state and must not leak into the new one.
+    // removeAppId clears the confirmed registration alongside registeredOnServer: both describe the old app code's
+    // delivery state and must not leak into the new one (or into a switch back to the old one).
     @Test
-    public void removeAppId_clearsDeliveredToken() {
+    public void removeAppId_clearsConfirmedRegistration() throws Exception {
         RegistrationPrefs prefs = createWithAppId("APP");
-        prefs.deliveredPushToken().set("tkn");
+        prefs.confirmedRegistration().set(new JSONObject("{\"push_token\":\"tkn\"}"));
 
         prefs.removeAppId();
 
-        assertThat(prefs.deliveredPushToken().get(), is(equalTo("")));
+        assertNull(prefs.confirmedRegistration().get());
     }
 
     // provideMigrationScheme carries the existing IS_REGISTERED_FOR_NOTIFICATION flag verbatim.
@@ -557,6 +601,24 @@ public class RegistrationPrefsTest {
         SharedPreferences migrated = destinationProvider.providePrefs(PREFERENCE);
         assertTrue(migrated.contains(PROPERTY_IS_REGISTERED_FOR_NOTIFICATION));
         assertTrue(migrated.getBoolean(PROPERTY_IS_REGISTERED_FOR_NOTIFICATION, false));
+    }
+
+    // provideMigrationScheme carries the confirmed registration snapshot so a migration does not force a re-register.
+    @Test
+    public void provideMigrationScheme_confirmedRegistration_carriesSnapshot() throws Exception {
+        TestPrefsProvider sourceProvider = new TestPrefsProvider();
+        SharedPreferences raw = sourceProvider.providePrefs(PREFERENCE);
+        raw.edit()
+                .putString(PROPERTY_CONFIRMED_REGISTRATION, "{\"token\":\"tkn\"}")
+                .apply();
+
+        MigrationScheme scheme = RegistrationPrefs.provideMigrationScheme(sourceProvider);
+
+        TestPrefsProvider destinationProvider = new TestPrefsProvider();
+        new DefaultPrefsMigration(destinationProvider).migrate(Collections.singletonList(scheme));
+
+        SharedPreferences migrated = destinationProvider.providePrefs(PREFERENCE);
+        assertEquals("tkn", new JSONObject(migrated.getString(PROPERTY_CONFIRMED_REGISTRATION, "")).getString("token"));
     }
 
     // provideMigrationScheme infers IS_REGISTERED_FOR_NOTIFICATION=true from non-empty pushToken.

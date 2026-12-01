@@ -416,6 +416,12 @@ public class InboxDbHelper extends SQLiteOpenHelper {
                         cursor.getInt(cursor.getColumnIndexOrThrow(InboxTable.Column.STATUS)));
                 final InboxMessageSource source = InboxMessageSource.getByCode(
                         cursor.getInt(cursor.getColumnIndexOrThrow(InboxTable.Column.SOURCE)));
+                // A push carries no server order: letting a late one overwrite a synced row
+                // would stop every status request for the message until the next sync.
+                if (source == InboxMessageSource.SERVICE
+                        && inboxMessageInternal.getSource() == InboxMessageSource.PUSH) {
+                    return;
+                }
                 if (source == InboxMessageSource.PUSH
                         || byCode == null
                         || byCode.isLowerStatus(inboxMessageInternal.getInboxMessageStatus())) {

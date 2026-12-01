@@ -11,8 +11,9 @@ import com.bumptech.glide.Glide
 import com.pushwoosh.inbox.ui.R
 import com.pushwoosh.inbox.ui.presentation.view.style.ColorSchemeProvider
 import com.pushwoosh.inbox.ui.presentation.view.style.ColorSchemeProviderFactory
+import com.pushwoosh.internal.SdkScreen
 
-open class AttachmentActivity : AppCompatActivity() {
+open class AttachmentActivity : AppCompatActivity(), SdkScreen {
     companion object {
         const val attachmentUrlExtra: String = "ATTACHMENT_URL_EXTRA"
     }

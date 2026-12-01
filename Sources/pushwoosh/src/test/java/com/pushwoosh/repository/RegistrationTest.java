@@ -125,6 +125,7 @@ public class RegistrationTest {
 
         fake = platformTestManager.getRequestManager();
         registrationPrefs = platformTestManager.getRegistrationPrefs();
+        registrationPrefs.hwid().set("test-hwid");
         pushRegistrarMock = platformTestManager.getPushRegistrar();
         notificationManager = platformTestManager.getNotificationManager();
     }

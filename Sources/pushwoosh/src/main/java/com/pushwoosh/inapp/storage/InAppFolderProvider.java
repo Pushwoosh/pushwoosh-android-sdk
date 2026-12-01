@@ -26,9 +26,11 @@
 
 package com.pushwoosh.inapp.storage;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.io.File;
+import java.util.List;
 
 public interface InAppFolderProvider {
 
@@ -41,6 +43,8 @@ public interface InAppFolderProvider {
     @Nullable File getNativeConfigFile(String code);
 
     @Nullable File getCacheDir();
+
+    @NonNull List<File> listInAppFolders();
 
     boolean isInAppDownloaded(String code);
 }

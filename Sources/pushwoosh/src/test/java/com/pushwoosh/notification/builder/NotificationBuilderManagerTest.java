@@ -691,37 +691,69 @@ public class NotificationBuilderManagerTest {
         when(pushBundleStorage.getLastPushBundleEntryForGroup("g1")).thenReturn(entry);
 
         PendingIntent deleteIntent = mock(PendingIntent.class);
-        Notification notification = Mockito.spy(new Notification());
-        notification.deleteIntent = deleteIntent;
-        when(notification.getGroup()).thenReturn("g1");
-        StatusBarNotification active = mock(StatusBarNotification.class);
-        when(active.getNotification()).thenReturn(notification);
-        when(active.getId()).thenReturn(5);
-        when(active.isGroup()).thenReturn(true);
+        StatusBarNotification active = groupChild("g1", 5, null, deleteIntent);
 
         NotificationManager nm = mock(NotificationManager.class);
         // not empty -> no cascade to cancelGroupSummary
         when(nm.getActiveNotifications()).thenReturn(new StatusBarNotification[] {active});
-        ManagerProvider mp = mock(ManagerProvider.class);
-        when(mp.getNotificationManager()).thenReturn(nm);
         SummaryNotificationStorage summaryStorage = mock(SummaryNotificationStorage.class);
-        Context context = contextWithNotificationManager(nm);
 
-        try (MockedStatic<AndroidPlatformModule> platform =
-                        Mockito.mockStatic(AndroidPlatformModule.class, Mockito.CALLS_REAL_METHODS);
-                MockedStatic<RepositoryModule> repo = Mockito.mockStatic(RepositoryModule.class)) {
-            platform.when(AndroidPlatformModule::getApplicationContext).thenReturn(context);
-            platform.when(AndroidPlatformModule::getManagerProvider).thenReturn(mp);
-            repo.when(RepositoryModule::getPushBundleStorage).thenReturn(pushBundleStorage);
-            repo.when(RepositoryModule::getSummaryNotificationStorage).thenReturn(summaryStorage);
-
-            NotificationBuilderManager.cancelLastStatusBarNotificationForGroup("g1");
-        }
+        cancelLastForGroup("g1", nm, pushBundleStorage, summaryStorage);
 
         verify(deleteIntent).send();
-        verify(nm).cancel(5);
+        verify(nm).cancel(null, 5);
         verify(pushBundleStorage).removeGroupPushBundle(11L);
         verifyNoInteractions(summaryStorage);
+    }
+
+    // Tagged children share id=0: only the child whose tag matches the last bundle gets deleteIntent and cancel.
+    @Test
+    @Config(sdk = 24)
+    public void cancelLastStatusBarNotificationForGroup_taggedChildren_cancelsOnlyMatchingTag() throws Exception {
+        PushBundleStorage pushBundleStorage = mock(PushBundleStorage.class);
+        Bundle bundle = new Bundle();
+        bundle.putString("pw_msg_tag", "C");
+        when(pushBundleStorage.getLastPushBundleEntryForGroup("g1"))
+                .thenReturn(new PushBundleDatabaseEntry(0, 11L, bundle));
+
+        PendingIntent deleteA = mock(PendingIntent.class);
+        PendingIntent deleteC = mock(PendingIntent.class);
+        StatusBarNotification activeA = groupChild("g1", 0, "A", deleteA);
+        StatusBarNotification activeC = groupChild("g1", 0, "C", deleteC);
+
+        NotificationManager nm = mock(NotificationManager.class);
+        when(nm.getActiveNotifications()).thenReturn(new StatusBarNotification[] {activeA, activeC});
+
+        cancelLastForGroup("g1", nm, pushBundleStorage, null);
+
+        verify(deleteC).send();
+        verify(deleteA, never()).send();
+        verify(nm).cancel("C", 0);
+        verify(nm, never()).cancel(null, 0);
+        verify(nm, never()).cancel("A", 0);
+        verify(pushBundleStorage).removeGroupPushBundle(11L);
+    }
+
+    // A child posted with an empty tag must be cancelled with that same tag, otherwise cancel(id) misses it.
+    @Test
+    @Config(sdk = 24)
+    public void cancelLastStatusBarNotificationForGroup_emptyTag_cancelsWithPostedTag() throws Exception {
+        PushBundleStorage pushBundleStorage = mock(PushBundleStorage.class);
+        Bundle bundle = new Bundle();
+        bundle.putString("pw_msg_tag", "");
+        when(pushBundleStorage.getLastPushBundleEntryForGroup("g1"))
+                .thenReturn(new PushBundleDatabaseEntry(7, 11L, bundle));
+
+        PendingIntent deleteIntent = mock(PendingIntent.class);
+        StatusBarNotification active = groupChild("g1", 7, "", deleteIntent);
+
+        NotificationManager nm = mock(NotificationManager.class);
+        when(nm.getActiveNotifications()).thenReturn(new StatusBarNotification[] {active});
+
+        cancelLastForGroup("g1", nm, pushBundleStorage, null);
+
+        verify(deleteIntent).send();
+        verify(nm).cancel("", 7);
     }
 
     // Verifies that when the active list becomes empty after the cancel, cancelGroupSummary is invoked for the group.
@@ -734,13 +766,7 @@ public class NotificationBuilderManagerTest {
         when(pushBundleStorage.getLastPushBundleEntryForGroup("g1")).thenReturn(entry);
 
         PendingIntent deleteIntent = mock(PendingIntent.class);
-        Notification notification = Mockito.spy(new Notification());
-        notification.deleteIntent = deleteIntent;
-        when(notification.getGroup()).thenReturn("g1");
-        StatusBarNotification active = mock(StatusBarNotification.class);
-        when(active.getNotification()).thenReturn(notification);
-        when(active.getId()).thenReturn(5);
-        when(active.isGroup()).thenReturn(true);
+        StatusBarNotification active = groupChild("g1", 5, null, deleteIntent);
 
         NotificationManager nm = mock(NotificationManager.class);
         // first call: for getActiveNotificationsForGroup, returns the matching active.
@@ -748,28 +774,17 @@ public class NotificationBuilderManagerTest {
         when(nm.getActiveNotifications())
                 .thenReturn(new StatusBarNotification[] {active})
                 .thenReturn(new StatusBarNotification[] {});
-        ManagerProvider mp = mock(ManagerProvider.class);
-        when(mp.getNotificationManager()).thenReturn(nm);
         SummaryNotificationStorage summaryStorage = mock(SummaryNotificationStorage.class);
-        Context context = contextWithNotificationManager(nm);
 
-        try (MockedStatic<AndroidPlatformModule> platform =
-                        Mockito.mockStatic(AndroidPlatformModule.class, Mockito.CALLS_REAL_METHODS);
-                MockedStatic<RepositoryModule> repo = Mockito.mockStatic(RepositoryModule.class);
-                MockedStatic<SummaryNotificationUtils> summaryUtils =
-                        Mockito.mockStatic(SummaryNotificationUtils.class)) {
-            platform.when(AndroidPlatformModule::getApplicationContext).thenReturn(context);
-            platform.when(AndroidPlatformModule::getManagerProvider).thenReturn(mp);
-            repo.when(RepositoryModule::getPushBundleStorage).thenReturn(pushBundleStorage);
-            repo.when(RepositoryModule::getSummaryNotificationStorage).thenReturn(summaryStorage);
+        try (MockedStatic<SummaryNotificationUtils> summaryUtils = Mockito.mockStatic(SummaryNotificationUtils.class)) {
             summaryUtils
                     .when(() -> SummaryNotificationUtils.getNotificationIdForGroup("g1"))
                     .thenReturn(77);
 
-            NotificationBuilderManager.cancelLastStatusBarNotificationForGroup("g1");
+            cancelLastForGroup("g1", nm, pushBundleStorage, summaryStorage);
         }
 
-        verify(nm).cancel(5);
+        verify(nm).cancel(null, 5);
         verify(nm).cancel(77);
         verify(summaryStorage).remove("g1");
         verify(pushBundleStorage).removeGroupPushBundle(11L);
@@ -778,6 +793,40 @@ public class NotificationBuilderManagerTest {
     // ===========================================================================
     // Helpers
     // ===========================================================================
+
+    private static void cancelLastForGroup(
+            String groupId,
+            NotificationManager nm,
+            PushBundleStorage pushBundleStorage,
+            SummaryNotificationStorage summaryStorage)
+            throws Exception {
+        ManagerProvider mp = mock(ManagerProvider.class);
+        when(mp.getNotificationManager()).thenReturn(nm);
+        Context context = contextWithNotificationManager(nm);
+
+        try (MockedStatic<AndroidPlatformModule> platform =
+                        Mockito.mockStatic(AndroidPlatformModule.class, Mockito.CALLS_REAL_METHODS);
+                MockedStatic<RepositoryModule> repo = Mockito.mockStatic(RepositoryModule.class)) {
+            platform.when(AndroidPlatformModule::getApplicationContext).thenReturn(context);
+            platform.when(AndroidPlatformModule::getManagerProvider).thenReturn(mp);
+            repo.when(RepositoryModule::getPushBundleStorage).thenReturn(pushBundleStorage);
+            repo.when(RepositoryModule::getSummaryNotificationStorage).thenReturn(summaryStorage);
+
+            NotificationBuilderManager.cancelLastStatusBarNotificationForGroup(groupId);
+        }
+    }
+
+    private static StatusBarNotification groupChild(String group, int id, String tag, PendingIntent deleteIntent) {
+        Notification notification = Mockito.spy(new Notification());
+        notification.deleteIntent = deleteIntent;
+        when(notification.getGroup()).thenReturn(group);
+        StatusBarNotification active = mock(StatusBarNotification.class);
+        when(active.getNotification()).thenReturn(notification);
+        when(active.getId()).thenReturn(id);
+        when(active.getTag()).thenReturn(tag);
+        when(active.isGroup()).thenReturn(true);
+        return active;
+    }
 
     private static StatusBarNotification sbn(boolean isSummary, boolean isGroup) {
         return sbn(isSummary, isGroup, null);

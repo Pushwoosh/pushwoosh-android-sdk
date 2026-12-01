@@ -33,7 +33,9 @@ import static org.hamcrest.Matchers.is;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
@@ -45,9 +47,16 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -68,6 +77,9 @@ public class FileUtilsTest {
     // Deliberately not FileUtils.TRY_COUNT: reading the production constant makes the assert pass for
     // any budget. This copy going stale IS the signal — raising the budget must be a conscious choice.
     private static final int EXPECTED_ATTEMPTS = 3;
+
+    @Rule
+    public TemporaryFolder tmp = new TemporaryFolder();
 
     private int originalConnectTimeoutMs;
     private int originalReadTimeoutMs;
@@ -220,8 +232,10 @@ public class FileUtilsTest {
         File zipFile = new File(zipFilePath);
         createTestZip(zipFilePath);
 
-        File resulstFile = FileUtils.unzip(zipFile, destFolder);
+        AtomicBoolean entryLost = new AtomicBoolean();
+        File resulstFile = FileUtils.unzip(zipFile, destFolder, entryLost);
 
+        Assert.assertFalse(entryLost.get());
         Assert.assertNotNull(resulstFile);
         Assert.assertTrue(resulstFile.exists());
         Assert.assertEquals(destFolder, resulstFile);
@@ -319,5 +333,70 @@ public class FileUtilsTest {
         String path3 = "dir/dir2/dir3/File.txt/";
         String newPath3 = FileUtils.removeExtension(path3);
         Assert.assertEquals("dir/dir2/dir3/File", newPath3);
+    }
+
+    // Verifies that a nested tree is copied with identical relative paths and file contents.
+    @Test
+    public void copyDirectory_nestedTree_copiedByteForByte() throws Exception {
+        File source = tmp.newFolder("src");
+        writeBytes(new File(source, "index.html"), "<html/>".getBytes());
+        writeBytes(new File(source, "img/a.png"), new byte[] {1, 2, 3});
+        writeBytes(new File(source, "css/deep/x.css"), "body{}".getBytes());
+        File dst = new File(tmp.getRoot(), "dst");
+
+        FileUtils.copyDirectory(source, dst, f -> true);
+
+        Set<String> copied = relativeFiles(dst);
+        Assert.assertEquals(relativeFiles(source), copied);
+        Assert.assertEquals(3, copied.size());
+        for (String rel : copied) {
+            Assert.assertArrayEquals(
+                    Files.readAllBytes(new File(source, rel).toPath()),
+                    Files.readAllBytes(new File(dst, rel).toPath()));
+        }
+    }
+
+    // Verifies that an entry rejected by the filter is not copied while its siblings are.
+    @Test
+    public void copyDirectory_filterRejectsEntry_entrySkipped() throws Exception {
+        File source = tmp.newFolder("src");
+        writeBytes(new File(source, "keep.txt"), "k".getBytes());
+        writeBytes(new File(source, ".skip"), "s".getBytes());
+        File dst = new File(tmp.getRoot(), "dst");
+
+        FileUtils.copyDirectory(source, dst, f -> !f.equals(new File(source, ".skip")));
+
+        Assert.assertTrue(new File(dst, "keep.txt").exists());
+        Assert.assertFalse(new File(dst, ".skip").exists());
+    }
+
+    // Verifies that a stream failure on an unreadable entry is propagated as IOException.
+    @Test
+    public void copyDirectory_danglingSymlink_throwsIOException() throws Exception {
+        File source = tmp.newFolder("src");
+        writeBytes(new File(source, "ok.txt"), "ok".getBytes());
+        Files.createSymbolicLink(
+                new File(source, "broken").toPath(), Paths.get(tmp.getRoot().getPath(), "missing"));
+        File dst = new File(tmp.getRoot(), "dst");
+
+        Assert.assertThrows(IOException.class, () -> FileUtils.copyDirectory(source, dst, f -> true));
+    }
+
+    private static void writeBytes(File file, byte[] content) throws IOException {
+        File parent = file.getParentFile();
+        if (!parent.isDirectory() && !parent.mkdirs()) {
+            throw new IOException("mkdirs failed: " + parent);
+        }
+        Files.write(file.toPath(), content);
+    }
+
+    private static Set<String> relativeFiles(File root) throws IOException {
+        Path base = root.toPath();
+        try (Stream<Path> walk = Files.walk(base)) {
+            Set<String> result = new TreeSet<>();
+            walk.filter(Files::isRegularFile)
+                    .forEach(p -> result.add(base.relativize(p).toString()));
+            return result;
+        }
     }
 }

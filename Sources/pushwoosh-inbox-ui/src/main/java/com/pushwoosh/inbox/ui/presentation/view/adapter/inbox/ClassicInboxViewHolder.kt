@@ -112,7 +112,10 @@ class ClassicInboxViewHolder(adapter: InboxAdapter,
         bindUnreadDot(unreadDotView, model)
         bindPinIcon(InboxCardKind.isPinned(params))
 
-        renderButtons(buttonsRow, InboxCardButton.decode(params), model)
+        val decoded = InboxCardButton.decode(model)
+        // Server buttons are out of scope on wallet cards, which have no buttons on iOS.
+        val buttons = if (InboxCardKind.isWallet(params)) decoded.filter { it.id == null } else decoded
+        renderButtons(buttonsRow, buttons, model)
     }
 
     /** Message image, then the host app's launcher icon, then its first letter on a tinted circle. */

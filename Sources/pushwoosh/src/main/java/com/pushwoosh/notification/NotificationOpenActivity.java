@@ -3,9 +3,12 @@ package com.pushwoosh.notification;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+
 import androidx.annotation.Nullable;
 
-public class NotificationOpenActivity extends Activity {
+import com.pushwoosh.internal.SdkScreen;
+
+public class NotificationOpenActivity extends Activity implements SdkScreen {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {

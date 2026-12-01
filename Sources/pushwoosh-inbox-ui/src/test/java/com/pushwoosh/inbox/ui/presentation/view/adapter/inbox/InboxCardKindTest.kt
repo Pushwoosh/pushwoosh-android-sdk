@@ -28,6 +28,7 @@ package com.pushwoosh.inbox.ui.presentation.view.adapter.inbox
 
 import com.pushwoosh.inbox.data.InboxMessage
 import com.pushwoosh.inbox.ui.fakeInboxMessage
+import com.pushwoosh.inbox.ui.serverButtons
 import com.pushwoosh.inbox.ui.PushwooshInboxStyle
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -413,5 +414,44 @@ class InboxCardKindTest {
         assertFalse(InboxCardKind.isPinned(msg()))
         assertFalse(InboxCardKind.isPinned(msg(actionParams = """{"foo":"bar"}""")))
         assertFalse(InboxCardKind.isPinned(msg(actionParams = "broken {{{")))
+    }
+
+    // ---- server buttons ----
+
+    private val oneButton = """[{"id":"0","title":"Go","action":"open","url":"https://example.com"}]"""
+
+    private fun withButtons(
+        actionParams: String? = null,
+        imageUrl: String? = null,
+        title: String? = null
+    ): InboxMessage =
+        fakeInboxMessage(
+            actionParams = actionParams,
+            imageUrl = imageUrl,
+            title = title,
+            buttons = serverButtons(oneButton)
+        )
+
+    @Test
+    fun resolve_noDisplayTypeWithServerButtons_isClassic() {
+        assertEquals(InboxCardKind.CLASSIC, InboxCardKind.resolve(withButtons(title = "T")))
+    }
+
+    @Test
+    fun resolve_noDisplayTypeWithoutButtons_isDefault() {
+        assertEquals(InboxCardKind.DEFAULT, InboxCardKind.resolve(msg(title = "T")))
+    }
+
+    @Test
+    fun resolve_heuristicBannerWithServerButtons_isClassic() {
+        enableHeuristic()
+        val m = withButtons(imageUrl = "https://img.example/hero.png")
+        assertEquals(InboxCardKind.CLASSIC, InboxCardKind.resolve(m))
+    }
+
+    @Test
+    fun resolve_explicitBannerWithServerButtons_staysBanner() {
+        val m = withButtons(actionParams = """{"displayType":"banner","attachment":"https://img.example/hero.png"}""")
+        assertEquals(InboxCardKind.BANNER, InboxCardKind.resolve(m))
     }
 }

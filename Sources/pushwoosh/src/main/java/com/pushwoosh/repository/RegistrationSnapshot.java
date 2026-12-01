@@ -26,16 +26,28 @@
 
 package com.pushwoosh.repository;
 
+import android.text.TextUtils;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.pushwoosh.internal.specific.DeviceSpecificProvider;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * The values {@code registerDevice} reports about this device, read once so the request sends what existed when it
  * was created.
  */
 final class RegistrationSnapshot {
+    private static final String KEY_PUSH_TOKEN = "push_token";
+    private static final String KEY_APPLICATION = "application";
+    private static final String KEY_HWID = "hwid";
+    private static final String KEY_DEVICE_TYPE = "device_type";
+    private static final String KEY_LANGUAGE = "language";
+    private static final String KEY_LOCALE = "locale";
+
     @NonNull private final String pushToken;
 
     @NonNull private final String applicationCode;
@@ -69,12 +81,13 @@ final class RegistrationSnapshot {
      * {@code language} and {@code locale} are {@code null} when locale collection is not allowed at the moment of
      * reading. Values are stored as read, without normalisation.
      *
-     * @return the snapshot, or {@code null} when the SDK is not initialized or no push transport module is present
+     * @return the snapshot, or {@code null} when the SDK is not initialized, no push transport module is present or
+     *     the HWID is empty
      */
     @Nullable static RegistrationSnapshot current() {
         RegistrationPrefs prefs = RepositoryModule.getRegistrationPreferences();
         DeviceSpecificProvider provider = DeviceSpecificProvider.getInstance();
-        if (prefs == null || provider == null) {
+        if (prefs == null || provider == null || TextUtils.isEmpty(prefs.hwid().get())) {
             return null;
         }
 
@@ -86,6 +99,81 @@ final class RegistrationSnapshot {
                 provider.deviceType(),
                 collectingLocale ? prefs.language().get() : null,
                 collectingLocale ? prefs.localeForRequest() : null);
+    }
+
+    /**
+     * Restores a snapshot written by {@link #toJson()}.
+     *
+     * @return the snapshot, or {@code null} when {@code json} is {@code null} or a required field is missing or has
+     *     the wrong type
+     */
+    @Nullable static RegistrationSnapshot fromJson(@Nullable JSONObject json) {
+        if (json == null) {
+            return null;
+        }
+        String pushToken = stringOrNull(json, KEY_PUSH_TOKEN);
+        String application = stringOrNull(json, KEY_APPLICATION);
+        String hwid = stringOrNull(json, KEY_HWID);
+        Object deviceType = json.opt(KEY_DEVICE_TYPE);
+        if (pushToken == null || application == null || hwid == null || !(deviceType instanceof Integer)) {
+            return null;
+        }
+        return new RegistrationSnapshot(
+                pushToken,
+                application,
+                hwid,
+                (Integer) deviceType,
+                stringOrNull(json, KEY_LANGUAGE),
+                stringOrNull(json, KEY_LOCALE));
+    }
+
+    @Nullable private static String stringOrNull(@NonNull JSONObject json, @NonNull String key) {
+        Object value = json.opt(key);
+        return value instanceof String ? (String) value : null;
+    }
+
+    /**
+     * Serializes the snapshot for {@link #fromJson(JSONObject)}; a {@code null} language or locale omits its key.
+     */
+    @NonNull JSONObject toJson() {
+        JSONObject json = new JSONObject();
+        try {
+            json.put(KEY_PUSH_TOKEN, pushToken);
+            json.put(KEY_APPLICATION, applicationCode);
+            json.put(KEY_HWID, hwid);
+            json.put(KEY_DEVICE_TYPE, deviceType);
+            if (language != null) {
+                json.put(KEY_LANGUAGE, language);
+            }
+            if (locale != null) {
+                json.put(KEY_LOCALE, locale);
+            }
+        } catch (JSONException e) {
+            // unreachable: keys are non-null and values are strings or an int
+        }
+        return json;
+    }
+
+    /**
+     * True when {@code confirmed}, the snapshot of the last successful {@code registerDevice}, already describes
+     * this one, so the server holds the current registration.
+     * <p>
+     * Push token, application code, HWID and device type must be equal. Language and locale are absent on this
+     * side when locale collection is off: an absent value matches anything, since it is not sent; a present
+     * value must equal the confirmed one, so turning collection on delivers values the server never got.
+     *
+     * @param confirmed the confirmed snapshot, or {@code null} when there is none
+     */
+    boolean isConfirmedBy(@Nullable RegistrationSnapshot confirmed) {
+        if (confirmed == null) {
+            return false;
+        }
+        return pushToken.equals(confirmed.pushToken)
+                && applicationCode.equals(confirmed.applicationCode)
+                && hwid.equals(confirmed.hwid)
+                && deviceType == confirmed.deviceType
+                && (language == null || language.equals(confirmed.language))
+                && (locale == null || locale.equals(confirmed.locale));
     }
 
     @NonNull String pushToken() {

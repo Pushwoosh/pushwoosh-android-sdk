@@ -16,9 +16,10 @@ import androidx.core.view.WindowInsetsCompat
 import com.pushwoosh.calls.PushwooshCallReceiver
 import com.pushwoosh.calls.R
 import com.pushwoosh.calls.util.Constants
+import com.pushwoosh.internal.SdkScreen
 import com.pushwoosh.internal.utils.PWLog
 
-class IncomingCallActivity : AppCompatActivity() {
+class IncomingCallActivity : AppCompatActivity(), SdkScreen {
 
     companion object {
         private const val TAG = "IncomingCallActivity"

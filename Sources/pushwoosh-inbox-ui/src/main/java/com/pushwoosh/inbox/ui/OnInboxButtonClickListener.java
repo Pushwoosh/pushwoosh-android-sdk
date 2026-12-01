@@ -36,14 +36,22 @@ import com.pushwoosh.inbox.data.InboxMessage;
  * contract: the listener runs before the SDK's default handling and receives
  * the tapped button (including a {@code Custom} button's payload) on every
  * invocation, whatever it returns.
+ *
+ * <p>Buttons configured in the Control Panel (non-null {@code id}) also go
+ * through this listener. For them the SDK counts the open (the message becomes
+ * read) and reports the click before the listener runs, so returning
+ * {@code false} suppresses only the default action (open the URL, copy the
+ * text) and never the statistics.
  */
 public interface OnInboxButtonClickListener {
     /**
      * Called when the user taps an inline CTA button on a rich inbox card.
      *
-     * @return {@code true} to let the SDK perform the button's default action
-     * — open the URL, mark read, dismiss, and for a {@code Custom} button
-     * mark the message read; {@code false} to suppress all of that.
+     * @return {@code true} to let the SDK perform the button's default action:
+     * open the URL, copy the text, mark read, dismiss; a custom-data button
+     * without an id also marks the message read, while an inbox card button with the custom action
+     * does nothing by default. {@code false} suppresses the default action; for
+     * a button without an id that includes marking the message read.
      */
     boolean onInboxButtonClick(@NonNull InboxMessage message, @NonNull InboxCardButton button);
 }

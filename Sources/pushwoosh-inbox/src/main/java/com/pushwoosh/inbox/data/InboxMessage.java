@@ -30,7 +30,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.io.Serializable;
+import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 
 public interface InboxMessage extends Serializable, Comparable<InboxMessage> {
     @NonNull String getCode();
@@ -60,6 +62,17 @@ public interface InboxMessage extends Serializable, Comparable<InboxMessage> {
      * @return tab id matching {@link InboxTab#getId()}, or null when the message has no tab
      */
     @Nullable String getTabId();
+
+    /**
+     * Buttons configured for this message in the Pushwoosh Control Panel, at most three, in display order.
+     *
+     * <p>Inbox card buttons only: buttons an app puts into custom data are never in this list.
+     *
+     * @return the buttons, empty when the message has none
+     */
+    @NonNull default List<InboxButton> getButtons() {
+        return Collections.emptyList();
+    }
 
     /**
      * Inbox Message which is read, see {@link com.pushwoosh.inbox.PushwooshInbox#readMessage(String)}

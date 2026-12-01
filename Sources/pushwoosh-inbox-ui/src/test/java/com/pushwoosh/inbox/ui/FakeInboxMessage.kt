@@ -26,8 +26,10 @@
 
 package com.pushwoosh.inbox.ui
 
+import com.pushwoosh.inbox.data.InboxButton
 import com.pushwoosh.inbox.data.InboxMessage
 import com.pushwoosh.inbox.data.InboxMessageType
+import com.pushwoosh.inbox.internal.data.InboxButtonParser
 import java.util.Date
 
 /** Shared test fixture: a stub [InboxMessage] with every field overridable. */
@@ -41,7 +43,8 @@ fun fakeInboxMessage(
     tabId: String? = null,
     type: InboxMessageType = InboxMessageType.PLAIN,
     read: Boolean = false,
-    actionPerformed: Boolean = false
+    actionPerformed: Boolean = false,
+    buttons: List<InboxButton> = emptyList()
 ): InboxMessage =
     object : InboxMessage {
         override fun getCode(): String = code
@@ -68,5 +71,18 @@ fun fakeInboxMessage(
 
         override fun isActionPerformed(): Boolean = actionPerformed
 
+        override fun getButtons(): List<InboxButton> = buttons
+
         override fun compareTo(other: InboxMessage): Int = code.compareTo(other.code)
     }
+
+/** `u.buttons` of a typical server message: one button per action (copy with colors, open, custom). */
+const val THREE_SERVER_BUTTONS = """[
+    {"id":"0","title":"Copy code","text_color":"#FFFFFF","bg_color":"#1A73E8","action":"copy","copy_text":"WEEKEND20"},
+    {"id":"1","title":"Go to catalog","action":"open","url":"https://example.com/catalog"},
+    {"id":"2","title":"Remind later","action":"custom","data":{"remind":"1d"}}
+]"""
+
+/** Real parsed server buttons, so fakes carry what the core would deliver. */
+fun serverButtons(uButtonsJson: String): List<InboxButton> =
+    InboxButtonParser.parse("{\"u\":{\"buttons\":$uButtonsJson}}")

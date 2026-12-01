@@ -191,9 +191,18 @@ public class PushBundleStorageImpl extends SQLiteOpenHelper implements PushBundl
                 String[] columns = {Column.NOTIFICATION_ID, Column.PUSH_BUNDLE_JSON, Column.GROUP_ID, Column.ROW_ID};
                 String selection = Column.GROUP_ID + " = ?";
                 String[] selectionArgs = {groupId};
-                try (Cursor cursor =
-                        db.query(TABLE_GROUP_PUSH_BUNDLES, columns, selection, selectionArgs, null, null, null)) {
-                    if (cursor.moveToLast()) {
+                // Without ORDER BY SQLite walks idx_group_notif_tag, so "last" was the greatest tag, not the newest.
+                // REPLACE re-inserts a row, so rowid follows arrival order.
+                try (Cursor cursor = db.query(
+                        TABLE_GROUP_PUSH_BUNDLES,
+                        columns,
+                        selection,
+                        selectionArgs,
+                        null,
+                        null,
+                        Column.ROW_ID + " DESC",
+                        "1")) {
+                    if (cursor.moveToFirst()) {
                         return new PushBundleDatabaseEntry(
                                 cursor.getInt(cursor.getColumnIndexOrThrow(Column.NOTIFICATION_ID)),
                                 cursor.getLong(cursor.getColumnIndexOrThrow(Column.ROW_ID)),

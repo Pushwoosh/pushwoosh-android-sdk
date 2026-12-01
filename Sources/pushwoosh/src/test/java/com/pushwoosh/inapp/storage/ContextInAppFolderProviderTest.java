@@ -1,6 +1,7 @@
 package com.pushwoosh.inapp.storage;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 
@@ -12,6 +13,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.io.File;
+import java.util.Arrays;
+import java.util.HashSet;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest = Config.NONE)
@@ -29,5 +32,19 @@ public class ContextInAppFolderProviderTest {
 
         assertEquals("native-config.json", file.getName());
         assertEquals(provider.getInAppFolder("code1"), file.getParentFile());
+    }
+
+    // Verifies that listInAppFolders returns exactly the per-code folders and skips stray files.
+    @Test
+    public void listInAppFolders_returnsOnlyDirectories() throws Exception {
+        ContextInAppFolderProvider provider =
+                new ContextInAppFolderProvider(ApplicationProvider.getApplicationContext());
+        File a = provider.getInAppFolder("codeA");
+        File b = provider.getInAppFolder("codeB");
+        assertTrue(a.mkdirs());
+        assertTrue(b.mkdirs());
+        assertTrue(new File(a.getParentFile(), "stray.txt").createNewFile());
+
+        assertEquals(new HashSet<>(Arrays.asList(a, b)), new HashSet<>(provider.listInAppFolders()));
     }
 }

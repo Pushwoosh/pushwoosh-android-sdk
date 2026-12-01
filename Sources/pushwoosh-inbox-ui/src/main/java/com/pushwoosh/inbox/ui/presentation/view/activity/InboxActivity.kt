@@ -35,8 +35,9 @@ import androidx.core.view.WindowCompat
 import com.pushwoosh.inbox.ui.PushwooshInboxStyle
 import com.pushwoosh.inbox.ui.R
 import com.pushwoosh.inbox.ui.presentation.view.fragment.InboxFragment
+import com.pushwoosh.internal.SdkScreen
 
-open class InboxActivity : AppCompatActivity() {
+open class InboxActivity : AppCompatActivity(), SdkScreen {
 
     companion object {
         const val TAG = "pushwoosh.inbox.ui.InboxActivity"

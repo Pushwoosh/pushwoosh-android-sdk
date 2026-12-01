@@ -27,6 +27,7 @@
 package com.pushwoosh.repository;
 
 import static com.pushwoosh.internal.utils.MockConfig.APP_ID;
+import static com.pushwoosh.testutil.TestExecutors.awaitNetworkExecutor;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
@@ -186,11 +187,39 @@ public class ApplicationOpenEventTest {
         assertEquals(0, fake.count("registerDevice"));
     }
 
-    // Verifies that ApplicationOpenEvent sends nothing when lastPushRegistration is fresh (within cooldown).
+    // Verifies that ApplicationOpenEvent sends nothing within the cooldown once the server confirmed the registration.
     @Test
     public void applicationOpenEventWithinCooldownSendsNothing() throws Exception {
         platformTestManager = new PlatformTestManager(config);
         FakeRequestManager fake = platformTestManager.getRequestManager();
+        fake.respondWith("registerDevice", new JSONObject());
+        RegistrationPrefs registrationPrefs = platformTestManager.getRegistrationPrefs();
+
+        registrationPrefs.applicationId().set(APP_ID);
+        registrationPrefs.pushToken().set(PUSH_TOKEN);
+        platformTestManager.onApplicationCreated();
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        EventBus.sendEvent(new ApplicationOpenDetector.ApplicationOpenEvent());
+        fake.awaitCount("registerDevice", 1);
+        awaitNetworkExecutor();
+        registrationPrefs.lastPushRegistration().set(System.currentTimeMillis() - 10);
+
+        // Steps:
+        EventBus.sendEvent(new ApplicationOpenDetector.ApplicationOpenEvent());
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        awaitNetworkExecutor();
+
+        // Postconditions:
+        assertEquals(1, fake.count("registerDevice"));
+    }
+
+    // A token saved by an SDK version that kept no confirmed registration is delivered once, even within the
+    // cooldown.
+    @Test
+    public void applicationOpenEventWithinCooldownWithoutConfirmedRegistrationSendsOnce() throws Exception {
+        platformTestManager = new PlatformTestManager(config);
+        FakeRequestManager fake = platformTestManager.getRequestManager();
+        fake.respondWith("registerDevice", new JSONObject());
         RegistrationPrefs registrationPrefs = platformTestManager.getRegistrationPrefs();
 
         registrationPrefs.applicationId().set(APP_ID);
@@ -202,9 +231,11 @@ public class ApplicationOpenEventTest {
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
 
         EventBus.sendEvent(new ApplicationOpenDetector.ApplicationOpenEvent());
+        fake.awaitCount("registerDevice", 1);
+        awaitNetworkExecutor();
 
         // Postconditions:
-        assertEquals(0, fake.count("registerDevice"));
+        assertEquals(1, fake.count("registerDevice"));
     }
 
     // Verifies that ApplicationOpenEvent triggers registerDevice when lastPushRegistration is outdated.

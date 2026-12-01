@@ -100,7 +100,7 @@ public class DeviceRegistrar {
      * @param tagsJson tags to attach to the request, or {@code null}
      * @return the request result; a success without the server's answer when the token rotated
      *     mid-flight (the newer delivery owns the outcome); a non-transient error when there is no
-     *     token or push transport module
+     *     token, push transport module or HWID
      */
     @WorkerThread
     public Result<Void, NetworkException> deliverFromWorker(@Nullable String tagsJson) {
@@ -113,9 +113,9 @@ public class DeviceRegistrar {
     }
 
     /**
-     * True when {@code token} is both the saved push token and the one the server last accepted.
-     * Comparing against the saved token too: an app update wipes pushToken, and the device has to
-     * re-deliver the token it still holds.
+     * True when {@code token} is non-empty, is the saved push token, and the confirmed registration holds that same
+     * token under the saved application code. Comparing against the saved token too: an app update wipes pushToken,
+     * and the device has to re-deliver the token it still holds.
      */
     public boolean isDelivered(@NonNull String token) {
         RegistrationPrefs prefs = RepositoryModule.getRegistrationPreferences();
@@ -123,8 +123,34 @@ public class DeviceRegistrar {
             return false;
         }
 
+        RegistrationSnapshot confirmed = confirmedSnapshot();
         return token.equals(prefs.pushToken().get())
-                && token.equals(prefs.deliveredPushToken().get());
+                && confirmed != null
+                && token.equals(confirmed.pushToken())
+                && prefs.applicationId().get().equals(confirmed.applicationCode());
+    }
+
+    /**
+     * @return the current registration snapshot when it carries a push token, otherwise {@code null}: without a
+     *     token, transport module or HWID there is nothing to deliver
+     */
+    @Nullable private static RegistrationSnapshot deliverableSnapshot() {
+        RegistrationSnapshot current = RegistrationSnapshot.current();
+        return current == null || TextUtils.isEmpty(current.pushToken()) ? null : current;
+    }
+
+    /**
+     * @return {@code true} when the server does not hold {@code current}, i.e. it differs from the confirmed snapshot
+     */
+    private static boolean isUnconfirmed(@NonNull RegistrationSnapshot current) {
+        return !current.isConfirmedBy(confirmedSnapshot());
+    }
+
+    @Nullable private static RegistrationSnapshot confirmedSnapshot() {
+        RegistrationPrefs prefs = RepositoryModule.getRegistrationPreferences();
+        return prefs == null
+                ? null
+                : RegistrationSnapshot.fromJson(prefs.confirmedRegistration().get());
     }
 
     /**
@@ -159,16 +185,23 @@ public class DeviceRegistrar {
             return Result.fromException(new NothingToDeliverException());
         }
 
-        RegistrationSnapshot snapshot = RegistrationSnapshot.current();
-        if (snapshot == null) {
+        if (DeviceSpecificProvider.getInstance() == null) {
             String errorDescription = "can't register device: no push transport module";
             PWLog.error(TAG, errorDescription);
             EventBus.sendEvent(new RegistrationErrorEvent(errorDescription));
             return Result.fromException(new NetworkException(errorDescription));
         }
 
+        if (TextUtils.isEmpty(prefs.hwid().get())) {
+            String errorDescription = "can't register device: hwid is not ready";
+            PWLog.error(TAG, errorDescription);
+            EventBus.sendEvent(new RegistrationErrorEvent(errorDescription));
+            return Result.fromException(new NetworkException(errorDescription));
+        }
+
         // the snapshot re-reads the token, which may have been cleared since the guard above
-        if (TextUtils.isEmpty(snapshot.pushToken())) {
+        RegistrationSnapshot snapshot = RegistrationSnapshot.current();
+        if (snapshot == null || TextUtils.isEmpty(snapshot.pushToken())) {
             return Result.fromException(new NothingToDeliverException());
         }
 
@@ -181,15 +214,14 @@ public class DeviceRegistrar {
         boolean appCodeChanged = !TextUtils.isEmpty(sentAppCode)
                 && !sentAppCode.equals(prefs.applicationId().get());
         if (!sentToken.equals(prefs.pushToken().get()) || appCodeChanged) {
-            // the newer delivery owns the outcome: stamping it here would hide the new code behind the cooldown;
-            // a first app code is not a change — nothing re-delivers after it
+            // the newer delivery owns the outcome; a first app code has none — the snapshot mismatch delivers it
             return Result.fromData(null);
         }
 
         if (result.isSuccess()) {
             PushPermissionStatusTracker.onStatusDelivered(request.getSentPushPermissionStatus());
             prefs.registeredOnServer().set(true);
-            prefs.deliveredPushToken().set(sentToken);
+            prefs.confirmedRegistration().set(snapshot.toJson());
             prefs.lastPushRegistration().set(new Date().getTime());
             EventBus.sendEvent(new RegistrationSuccessEvent(
                     new RegisterForPushNotificationsResultData(sentToken, areNotificationsEnabled())));
@@ -258,7 +290,7 @@ public class DeviceRegistrar {
         try {
             // not in the explicit-appCode overload: after an app code change it would stomp the new app's flag
             prefs.registeredOnServer().set(false);
-            prefs.deliveredPushToken().set("");
+            prefs.confirmedRegistration().set(null);
             reportUnregistration(
                     NetworkModule.getRequestManager().sendRequestSync(request), deviceRegistrationId, prefs);
         } finally {
@@ -327,19 +359,39 @@ public class DeviceRegistrar {
     }
 
     /**
-     * Reports that the app was opened and, respecting the cooldown of {@link #neededToRequestPushwooshServer()},
-     * sends the saved token to the server when there is one to deliver.
+     * Reports that the app was opened. When the server does not hold the current registration snapshot,
+     * delivers it right away like {@link #sync()}; when it does, still sends a heartbeat once the cooldown of
+     * {@link #neededToRequestPushwooshServer()} has elapsed.
      */
     public void onAppOpened() {
         PWLog.noise(TAG, "onAppOpened()");
 
-        if (!hasSavedToken()) {
+        RegistrationSnapshot current = deliverableSnapshot();
+        if (current == null) {
             return;
         }
 
-        if (neededToRequestPushwooshServer()) {
+        if (isUnconfirmed(current)) {
+            sendNowIfStillMismatched();
+        } else if (neededToRequestPushwooshServer()) {
             sendNow(null);
         }
+    }
+
+    /**
+     * Reports a point where the registration snapshot may have changed and, when the server does not hold the
+     * current snapshot, sends the saved token right away, ignoring the cooldown of {@link #onAppOpened()}.
+     * Does nothing without a push token, push transport module or HWID.
+     */
+    public void sync() {
+        PWLog.noise(TAG, "sync()");
+
+        RegistrationSnapshot current = deliverableSnapshot();
+        if (current == null || !isUnconfirmed(current)) {
+            return;
+        }
+
+        sendNowIfStillMismatched();
     }
 
     /**
@@ -349,29 +401,6 @@ public class DeviceRegistrar {
      */
     public void onAppCodeChanged() {
         PWLog.noise(TAG, "onAppCodeChanged()");
-
-        if (!hasSavedToken()) {
-            return;
-        }
-
-        sendNow(null);
-    }
-
-    /**
-     * Reports that the language changed. Zeroes {@code lastPushRegistration} first — the freshness
-     * check {@code PushwooshNotificationManager} runs before registering reads it even when there is
-     * no token to send — then, when there is a token to deliver, sends it right away, ignoring the
-     * cooldown of {@link #onAppOpened()}.
-     */
-    public void onLanguageChanged() {
-        PWLog.noise(TAG, "onLanguageChanged()");
-
-        RegistrationPrefs prefs = RepositoryModule.getRegistrationPreferences();
-        if (prefs == null) {
-            return;
-        }
-
-        prefs.lastPushRegistration().set(0);
 
         if (!hasSavedToken()) {
             return;
@@ -432,6 +461,30 @@ public class DeviceRegistrar {
                 if (onDone != null) {
                     onDone.run();
                 }
+            }
+        });
+    }
+
+    /**
+     * Same as {@link #sendNow(Runnable)}, but once the delivery lock is held re-reads both snapshots and sends
+     * nothing when the server already holds the current one: another delivery queued before this one may have
+     * confirmed the same change.
+     */
+    private void sendNowIfStillMismatched() {
+        BackgroundExecutor.network(() -> {
+            if (!deliveryLock.tryLock()) {
+                PWLog.debug(TAG, "device registration is already in flight, scheduling a follow-up");
+                schedule(null);
+                return;
+            }
+            try {
+                RegistrationSnapshot current = deliverableSnapshot();
+                if (current == null || !isUnconfirmed(current)) {
+                    return;
+                }
+                deliverSavedToken(null);
+            } finally {
+                deliveryLock.unlock();
             }
         });
     }

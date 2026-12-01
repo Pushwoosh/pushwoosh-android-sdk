@@ -31,8 +31,9 @@ import androidx.fragment.app.Fragment
 import android.view.View
 import com.pushwoosh.inbox.ui.presentation.lifecycle.Lifecycle
 import com.pushwoosh.inbox.ui.presentation.lifecycle.LifecycleListener
+import com.pushwoosh.internal.SdkScreen
 
-open class BaseFragment : androidx.fragment.app.Fragment(), Lifecycle {
+open class BaseFragment : androidx.fragment.app.Fragment(), Lifecycle, SdkScreen {
     private val lifecycleListeners = mutableListOf<LifecycleListener>()
 
     override fun addLifecycleListener(lifecycleListener: LifecycleListener) {

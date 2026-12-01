@@ -12,6 +12,7 @@ import com.pushwoosh.inapp.ui.model.InAppAction
 import com.pushwoosh.inapp.ui.parser.InAppConfigParser
 import com.pushwoosh.inapp.ui.view.InAppTemplateView
 import com.pushwoosh.inapp.ui.view.InAppViewFactory
+import com.pushwoosh.internal.SdkScreen
 import com.pushwoosh.richmedia.RichMediaColorSchemeResolver
 
 /**
@@ -26,7 +27,7 @@ import com.pushwoosh.richmedia.RichMediaColorSchemeResolver
  * hence the [isChangingConfigurations] guard in [onDestroy] and the savedInstanceState
  * guard in [onCreate].
  */
-class InAppOverlayActivity : Activity() {
+class InAppOverlayActivity : Activity(), SdkScreen {
 
     private var messageId: String? = null
     private var rawJson: String? = null

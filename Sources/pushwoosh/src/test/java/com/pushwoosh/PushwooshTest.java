@@ -1,5 +1,6 @@
 package com.pushwoosh;
 
+import static com.pushwoosh.testutil.TestExecutors.awaitNetworkExecutor;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
@@ -35,7 +36,6 @@ import com.pushwoosh.internal.network.FakeRequestManager;
 import com.pushwoosh.internal.network.NetworkModule;
 import com.pushwoosh.internal.platform.AndroidPlatformModule;
 import com.pushwoosh.internal.registrar.RegisterDeviceWorker;
-import com.pushwoosh.internal.utils.BackgroundExecutor;
 import com.pushwoosh.internal.utils.Config;
 import com.pushwoosh.internal.utils.MockConfig;
 import com.pushwoosh.notification.PushwooshNotificationManager;
@@ -64,9 +64,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
 
 @RunWith(RobolectricTestRunner.class)
 @LooperMode(LooperMode.Mode.LEGACY)
@@ -435,7 +433,7 @@ public class PushwooshTest {
         assertThat(fake.count("registerDevice"), equalTo(2));
     }
 
-    // onLanguageChanged bypasses the cooldown onAppOpened uses: a language change delivers the new
+    // sync() bypasses the cooldown onAppOpened uses: a language change delivers the new
     // value right away, even right after a delivery just set lastPushRegistration to now.
     @Test
     public void setLanguage_withinCooldownAfterDelivery_sendsRegisterDeviceWithNewLanguage() throws Exception {
@@ -474,7 +472,7 @@ public class PushwooshTest {
         assertThat(fake.last("registerDevice").params.getString("language"), equalTo("en"));
     }
 
-    // onLanguageChanged bypasses the cooldown for a locale change too: within the cooldown window
+    // sync() bypasses the cooldown for a locale change too: within the cooldown window
     // right after a delivery, the new locale still goes out immediately.
     @Test
     public void setLocale_withTokenAndWithinCooldown_sendsRegisterDeviceWithNewLocale() throws Exception {
@@ -555,6 +553,76 @@ public class PushwooshTest {
         assertThat(fake.count("registerDevice"), equalTo(1));
     }
 
+    // A repeated language is already confirmed by the first delivery, so the second call sends nothing.
+    // An unchanged language must also keep the delivery stamp: zeroing it would defeat the onAppOpened cooldown and the
+    // registerForPushNotifications fast path on every app start that re-sets the same value.
+    @Test
+    public void setLanguage_sameValueAfterDelivery_keepsLastPushRegistration() throws Exception {
+        FakeRequestManager fake = registerTokenAndDeliver();
+        Pushwoosh.getInstance().setLanguage("es");
+        fake.awaitCount("registerDevice", 2);
+        drainNetworkExecutor();
+        long stamp = registrationPrefs.lastPushRegistration().get();
+        assertTrue("delivery did not stamp lastPushRegistration", stamp > 0);
+
+        Pushwoosh.getInstance().setLanguage("es");
+        drainNetworkExecutor();
+
+        assertThat(fake.count("registerDevice"), equalTo(2));
+        assertThat(registrationPrefs.lastPushRegistration().get(), equalTo(stamp));
+    }
+
+    // An unchanged value whose earlier delivery failed is still unconfirmed, so setting it again delivers it.
+    @Test
+    public void setLanguage_sameValueAfterFailedDelivery_sendsItAgain() throws Exception {
+        FakeRequestManager fake = registerTokenAndDeliver();
+        fake.failWith("registerDevice", new ConnectionException("Bad Request", 400, 0));
+        Pushwoosh.getInstance().setLanguage("es");
+        fake.awaitCount("registerDevice", 2);
+        drainNetworkExecutor();
+
+        Pushwoosh.getInstance().setLanguage("es");
+
+        fake.awaitCount("registerDevice", 3);
+        assertThat(fake.last("registerDevice").params.getString("language"), equalTo("es"));
+    }
+
+    // setLanguage goes through executeOrQueue: nothing is sent until the SDK is ready, then the latest value goes out
+    // once.
+    @Test
+    public void setLanguage_duringInitialization_deliversLatestValueWhenReady() throws Exception {
+        FakeRequestManager fake = registerTokenAndDeliver();
+        try {
+            SdkStateProvider.getInstance().resetForTesting();
+
+            Pushwoosh.getInstance().setLanguage("de");
+            Pushwoosh.getInstance().setLanguage("es");
+            drainNetworkExecutor();
+            assertThat(fake.count("registerDevice"), equalTo(1));
+
+            SdkStateProvider.getInstance().setReady();
+            drainNetworkExecutor();
+
+            assertThat(fake.count("registerDevice"), equalTo(2));
+            assertThat(fake.last("registerDevice").params.getString("language"), equalTo("es"));
+        } finally {
+            SdkStateProvider.getInstance().setReady();
+        }
+    }
+
+    // A changed language still expires the stamp: the 14-day registerForPushNotifications fast path ignores snapshots.
+    @Test
+    public void setLanguage_withoutToken_zeroesLastPushRegistration() throws Exception {
+        registrationPrefs.pushToken().set("");
+        registrationPrefs.lastPushRegistration().set(System.currentTimeMillis());
+
+        Pushwoosh.getInstance().setLanguage("de");
+        drainNetworkExecutor();
+
+        assertThat(registrationPrefs.lastPushRegistration().get(), equalTo(0L));
+        assertThat(platformTestManager.getRequestManager().count("registerDevice"), equalTo(0));
+    }
+
     private FakeRequestManager registerTokenAndDeliver() throws Exception {
         FakeRequestManager fake = platformTestManager.getRequestManager();
         fake.alwaysRespondWith("registerDevice", new JSONObject());
@@ -568,9 +636,7 @@ public class PushwooshTest {
     // DeviceRegistrar sends on BackgroundExecutor.network: a "nothing sent" assert is only
     // meaningful once anything queued there has run.
     private static void drainNetworkExecutor() throws InterruptedException {
-        CountDownLatch drained = new CountDownLatch(1);
-        BackgroundExecutor.network(drained::countDown);
-        assertTrue("network executor did not drain", drained.await(5, TimeUnit.SECONDS));
+        awaitNetworkExecutor();
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
     }
 

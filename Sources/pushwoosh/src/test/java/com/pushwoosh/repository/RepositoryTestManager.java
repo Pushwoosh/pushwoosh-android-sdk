@@ -38,7 +38,7 @@ public class RepositoryTestManager {
 
     public static void destroyRegistrationPrefs(RegistrationPrefs registrationPrefs) {
         registrationPrefs.pushToken().set(null);
-        registrationPrefs.deliveredPushToken().set(null);
+        registrationPrefs.confirmedRegistration().set(null);
         registrationPrefs.registeredOnServer().set(false);
         registrationPrefs.applicationId().set(null);
         registrationPrefs.lastPushRegistration().set(0);

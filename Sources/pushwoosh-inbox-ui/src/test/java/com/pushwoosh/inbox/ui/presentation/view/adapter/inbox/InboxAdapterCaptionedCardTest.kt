@@ -34,6 +34,8 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import com.pushwoosh.inbox.data.InboxMessage
 import com.pushwoosh.inbox.ui.fakeInboxMessage
+import com.pushwoosh.inbox.ui.THREE_SERVER_BUTTONS
+import com.pushwoosh.inbox.ui.serverButtons
 import com.pushwoosh.inbox.ui.OnInboxButtonClickListener
 import com.pushwoosh.inbox.ui.PushwooshInboxStyle
 import com.pushwoosh.inbox.ui.PushwooshInboxUi
@@ -211,6 +213,26 @@ class InboxAdapterCaptionedCardTest {
         assertEquals("Open", (row.getChildAt(0) as TextView).text.toString())
         assertEquals("Later", (row.getChildAt(1) as TextView).text.toString())
         assertTrue(row.getChildAt(0).hasOnClickListeners())
+    }
+
+    @Test
+    fun fillView_serverButtons_renderedOnCaptioned() {
+        val adapter = newAdapter()
+        val holder = adapter.onCreateViewHolder(FrameLayout(ctx()), InboxAdapter.CAPTIONED_VIEW_TYPE)
+        val buttons = serverButtons(THREE_SERVER_BUTTONS)
+        holder.fillView(
+            fakeInboxMessage(
+                title = "t",
+                imageUrl = "https://img.example/i.png",
+                message = "body text",
+                actionParams = """{"displayType":"captioned"}""",
+                buttons = buttons
+            ),
+            0
+        )
+        val row = buttonsRow(holder.itemView)
+        assertEquals(3, row.childCount)
+        assertEquals(0xFFFFFFFF.toInt(), (row.getChildAt(0) as TextView).currentTextColor)
     }
 
     @Test

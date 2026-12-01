@@ -40,10 +40,11 @@ import androidx.core.view.WindowCompat;
 
 import com.pushwoosh.PushwooshPlatform;
 import com.pushwoosh.inapp.network.model.Resource;
+import com.pushwoosh.internal.SdkScreen;
 import com.pushwoosh.internal.utils.PWLog;
 import com.pushwoosh.richmedia.RichMediaStyle;
 
-public abstract class WebActivity extends Activity implements InAppView {
+public abstract class WebActivity extends Activity implements InAppView, SdkScreen {
     private static final String TAG = "WebActivity";
 
     static final String EXTRA_INAPP = "extraInApp";

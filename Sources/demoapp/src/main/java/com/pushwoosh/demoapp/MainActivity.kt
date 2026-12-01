@@ -11,6 +11,7 @@ import androidx.navigation.NavOptions
 import androidx.navigation.Navigation.findNavController
 import androidx.navigation.ui.NavigationUI.setupWithNavController
 import com.pushwoosh.demoapp.ui.deeplink.DeepLinkFragment
+import com.pushwoosh.demoapp.utils.DemoInboxButtons
 import com.pushwoosh.demoapp.utils.InboxStyleHelper
 import com.pushwoosh.inapp.view.config.ModalRichmediaConfig
 import com.pushwoosh.inapp.view.config.enums.ModalRichMediaDismissAnimationType
@@ -18,6 +19,7 @@ import com.pushwoosh.inapp.view.config.enums.ModalRichMediaPresentAnimationType
 import com.pushwoosh.inapp.view.config.enums.ModalRichMediaSwipeGesture
 import com.pushwoosh.inapp.view.config.enums.ModalRichMediaViewPosition
 import com.pushwoosh.inapp.view.config.enums.ModalRichMediaWindowWidth
+import com.pushwoosh.inbox.ui.presentation.view.activity.InboxActivity
 import com.pushwoosh.internal.utils.PWLog
 import com.pushwoosh.richmedia.RichMediaManager
 import com.pushwoosh.sampleapp.R
@@ -58,7 +60,7 @@ class MainActivity : AppCompatActivity() {
                 if (destination.id == R.id.navigation_deep_link) View.GONE else View.VISIBLE
         }
 
-        setupPushwooshSdk()
+        setupPushwooshSdk(savedInstanceState == null)
 
         // Guard against replaying the deep link after rotation, since the intent survives
         // recreation.
@@ -72,14 +74,19 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleDeepLink(intent, "onNewIntent")
+        DemoInboxButtons.install(this, intent, runOneShotHooks = true)
         handleOpenExtra(intent)
     }
 
-    // `--es open inline` is the adb entry point to the Inline test screen.
+    // `--es open inline` is the adb entry point to the Inline test screen,
+    // `--es open inbox_activity` to the SDK's standalone InboxActivity.
     private fun handleOpenExtra(intent: Intent?) {
-        if (intent?.getStringExtra(EXTRA_OPEN) != "inline") return
-        findNavController(this, R.id.nav_host_fragment_activity_main)
-            .navigate(R.id.navigation_inline)
+        when (intent?.getStringExtra(EXTRA_OPEN)) {
+            "inline" ->
+                findNavController(this, R.id.nav_host_fragment_activity_main)
+                    .navigate(R.id.navigation_inline)
+            "inbox_activity" -> startActivity(Intent(this, InboxActivity::class.java))
+        }
     }
 
     private fun handleDeepLink(intent: Intent?, source: String) {
@@ -100,7 +107,7 @@ class MainActivity : AppCompatActivity() {
             .navigate(R.id.navigation_deep_link, args, navOptions)
     }
 
-    private fun setupPushwooshSdk() {
+    private fun setupPushwooshSdk(freshLaunch: Boolean) {
         // Configure Rich Media appearance
         RichMediaManager.setDefaultRichMediaConfig(
             ModalRichmediaConfig()
@@ -114,6 +121,7 @@ class MainActivity : AppCompatActivity() {
 
         // Configure Inbox style
         InboxStyleHelper.setupCustomInboxStyle(this)
+        DemoInboxButtons.install(this, intent, runOneShotHooks = freshLaunch)
 
         // VoIP permission request is deferred to Settings — surfacing a system dialog on first
         // launch interrupts the demo flow before the user has any context for it.

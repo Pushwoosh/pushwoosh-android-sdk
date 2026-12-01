@@ -495,6 +495,10 @@
     protected *;
 }
 
+# Marker implemented by the screens of pushwoosh-inbox-ui, pushwoosh-calls and pushwoosh-inapp-ui
+# (separately minified AARs reference it by name).
+-keep public interface com.pushwoosh.internal.SdkScreen { *; }
+
 # Used by pushwoosh-inbox for background task execution
 -keep class com.pushwoosh.internal.utils.BackgroundExecutor {
     public *;

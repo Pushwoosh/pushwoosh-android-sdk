@@ -29,15 +29,20 @@ package com.pushwoosh.inbox.ui.presentation.view.adapter.inbox
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.pushwoosh.inbox.ui.presentation.view.adapter.BaseRecyclerAdapter
 import com.pushwoosh.inbox.data.InboxMessage
 import com.pushwoosh.inbox.ui.PushwooshInboxStyle
 import com.pushwoosh.inbox.ui.PushwooshInboxUi
 import com.pushwoosh.inbox.ui.R
 import com.pushwoosh.inbox.ui.fakeInboxMessage
+import com.pushwoosh.inbox.ui.THREE_SERVER_BUTTONS
+import com.pushwoosh.inbox.ui.serverButtons
 import com.pushwoosh.inbox.ui.presentation.view.style.ColorSchemeProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -260,6 +265,106 @@ class InboxAdapterClassicCardTest {
         val holder = holder(newAdapter())
         holder.fillView(msg(title = "t"), 0)
         assertEquals(View.GONE, holder.itemView.findViewById<LinearLayout>(R.id.inboxClassicButtonsRow).visibility)
+    }
+
+    private fun bindServerButtons(holder: BaseRecyclerAdapter.ViewHolder<InboxMessage>, json: String = THREE_SERVER_BUTTONS): LinearLayout {
+        holder.fillView(fakeInboxMessage(title = "t", message = "body text", buttons = serverButtons(json)), 0)
+        return holder.itemView.findViewById(R.id.inboxClassicButtonsRow)
+    }
+
+    @Test
+    fun fillView_serverButtons_threeInRowWithServerColors() {
+        val row = bindServerButtons(holder(newAdapter()))
+        assertEquals(View.VISIBLE, row.visibility)
+        assertEquals(3, row.childCount)
+        assertEquals(
+            listOf("Copy code", "Go to catalog", "Remind later"),
+            (0 until 3).map { (row.getChildAt(it) as TextView).text.toString() }
+        )
+        val first = row.getChildAt(0) as TextView
+        assertEquals(0xFFFFFFFF.toInt(), first.currentTextColor)
+        assertEquals(0xFF1A73E8.toInt(), (first.background as GradientDrawable).color?.defaultColor)
+    }
+
+    @Test
+    fun fillView_serverButtonWithoutColors_isUnfilledAccentText() {
+        val second = bindServerButtons(holder(newAdapter())).getChildAt(1) as TextView
+        assertNull(second.background)
+        assertEquals(0xFF2196F3.toInt(), second.currentTextColor)
+    }
+
+    @Test
+    fun fillView_serverButtonLongTitle_singleLineEllipsized() {
+        val title = "x".repeat(200)
+        val row = bindServerButtons(
+            holder(newAdapter()),
+            """[{"id":"0","title":"$title","action":"open","url":"https://example.com"}]"""
+        )
+        val button = row.getChildAt(0) as TextView
+        assertEquals(1, button.maxLines)
+        assertEquals(TextUtils.TruncateAt.END, button.ellipsize)
+        assertEquals(title, button.text.toString())
+    }
+
+    @Test
+    fun fillView_oldButtonsAfterServerButtons_recycledHolderShowsOldLook() {
+        val holder = holder(newAdapter())
+        bindServerButtons(holder)
+        holder.fillView(
+            msg(actionParams = """{"buttons":[{"title":"Open","url":"https://example.com"}]}""", title = "t"),
+            0
+        )
+        val row = holder.itemView.findViewById<LinearLayout>(R.id.inboxClassicButtonsRow)
+        val button = row.getChildAt(0) as TextView
+        assertEquals(1, row.childCount)
+        assertEquals(0xFF2196F3.toInt(), button.currentTextColor)
+        assertTrue(button.background is GradientDrawable)
+    }
+
+    @Test
+    fun adapter_noDisplayTypeMessageWithServerButtons_rendersButtonsRow() {
+        val adapter = newAdapter()
+        val message = fakeInboxMessage(title = "t", message = "body text", buttons = serverButtons(THREE_SERVER_BUTTONS))
+        adapter.setCollection(listOf(message))
+        assertEquals(InboxAdapter.CLASSIC_VIEW_TYPE, adapter.getItemViewType(0))
+        val holder = holder(adapter)
+        holder.fillView(message, 0)
+        val row = holder.itemView.findViewById<LinearLayout>(R.id.inboxClassicButtonsRow)
+        assertEquals(View.VISIBLE, row.visibility)
+        assertEquals(3, row.childCount)
+    }
+
+    @Test
+    fun adapter_walletMessageWithServerButtons_rendersNoButtons() {
+        val adapter = newAdapter()
+        val message = fakeInboxMessage(
+            title = "t",
+            message = "body text",
+            actionParams = """{"displayType":"wallet","u":{"buttons":$THREE_SERVER_BUTTONS}}""",
+            buttons = serverButtons(THREE_SERVER_BUTTONS)
+        )
+        adapter.setCollection(listOf(message))
+        assertEquals(InboxAdapter.CLASSIC_VIEW_TYPE, adapter.getItemViewType(0))
+        val holder = holder(adapter)
+        holder.fillView(message, 0)
+        val row = holder.itemView.findViewById<LinearLayout>(R.id.inboxClassicButtonsRow)
+        assertEquals(View.GONE, row.visibility)
+        assertEquals(0, row.childCount)
+    }
+
+    @Test
+    fun fillView_walletMessageWithOldButtons_rendersThemAsBefore() {
+        val holder = holder(newAdapter())
+        holder.fillView(
+            msg(
+                actionParams = """{"displayType":"wallet","buttons":[{"title":"Open","url":"https://example.com"}]}""",
+                title = "t"
+            ),
+            0
+        )
+        val row = holder.itemView.findViewById<LinearLayout>(R.id.inboxClassicButtonsRow)
+        assertEquals(View.VISIBLE, row.visibility)
+        assertEquals("Open", (row.getChildAt(0) as TextView).text.toString())
     }
 
 }

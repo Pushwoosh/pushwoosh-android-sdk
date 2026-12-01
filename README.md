@@ -48,7 +48,7 @@ plugins {
 }
 
 dependencies {
-    implementation 'com.pushwoosh:pushwoosh-firebase:6.17.4'
+    implementation 'com.pushwoosh:pushwoosh-firebase:6.17.5'
 }
 ```
 

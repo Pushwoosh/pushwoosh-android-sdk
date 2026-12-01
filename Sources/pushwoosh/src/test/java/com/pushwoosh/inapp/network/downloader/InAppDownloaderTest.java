@@ -102,7 +102,9 @@ public class InAppDownloaderTest {
         fileUtilsMock
                 .when(() -> FileUtils.downloadFile(eq("http://example/r1.zip"), any(File.class)))
                 .thenReturn(zipFile);
-        fileUtilsMock.when(() -> FileUtils.unzip(eq(zipFile), eq(deployDir))).thenReturn(deployDir);
+        fileUtilsMock
+                .when(() -> FileUtils.unzip(eq(zipFile), eq(deployDir), any()))
+                .thenReturn(deployDir);
 
         Resource resource = newResource("r1", "http://example/r1.zip", "");
 
@@ -155,7 +157,7 @@ public class InAppDownloaderTest {
         assertTrue(result.getSuccess().isEmpty());
         assertEquals(1, result.getFailed().size());
 
-        fileUtilsMock.verify(() -> FileUtils.unzip(any(), any()), never());
+        fileUtilsMock.verify(() -> FileUtils.unzip(any(), any(), any()), never());
 
         List<InAppEvent.EventType> types = capturedEventTypesFor("r1");
         assertTrue(types.contains(InAppEvent.EventType.DEPLOY_FAILED));
@@ -166,7 +168,7 @@ public class InAppDownloaderTest {
     @Test
     public void downloadAndDeploy_hashMismatch_zipDeletedAndResourceFails() throws Exception {
         File cacheDir = tempFolder.newFolder("cache");
-        File zipFile = tempFolder.newFile("r1.zip");
+        File zipFile = new File(cacheDir, "r1.zip");
         try (FileWriter w = new FileWriter(zipFile)) {
             w.write("payload");
         }
@@ -183,16 +185,16 @@ public class InAppDownloaderTest {
         assertTrue(result.getSuccess().isEmpty());
         assertEquals(1, result.getFailed().size());
 
-        fileUtilsMock.verify(() -> FileUtils.unzip(any(), any()), never());
+        fileUtilsMock.verify(() -> FileUtils.unzip(any(), any(), any()), never());
         assertFalse(zipFile.exists());
 
         List<InAppEvent.EventType> types = capturedEventTypesFor("r1");
         assertTrue(types.contains(InAppEvent.EventType.DEPLOY_FAILED));
     }
 
-    // Verifies that empty hash skips validation and the resource is deployed.
+    // Verifies that a hashless resource whose archive md5 cannot be computed is deployed without a marker.
     @Test
-    public void downloadAndDeploy_emptyHash_skipsValidation() throws Exception {
+    public void downloadAndDeploy_emptyHash_md5Unavailable_deployedWithoutMarker() throws Exception {
         File cacheDir = tempFolder.newFolder("cache");
         File deployDir = tempFolder.newFolder("deploy");
         File zipFile = tempFolder.newFile("r1.zip");
@@ -200,15 +202,18 @@ public class InAppDownloaderTest {
         when(inAppFolderProvider.getCacheDir()).thenReturn(cacheDir);
         when(inAppFolderProvider.getInAppFolder("r1")).thenReturn(deployDir);
         fileUtilsMock.when(() -> FileUtils.downloadFile(any(), any(File.class))).thenReturn(zipFile);
-        fileUtilsMock.when(() -> FileUtils.unzip(eq(zipFile), eq(deployDir))).thenReturn(deployDir);
+        fileUtilsMock
+                .when(() -> FileUtils.unzip(eq(zipFile), eq(deployDir), any()))
+                .thenReturn(deployDir);
+        fileUtilsMock.when(() -> FileUtils.getMd5Hash(zipFile)).thenReturn("");
 
         Resource resource = newResource("r1", "http://example/r1.zip", "");
 
         DownloadResult result = downloader.downloadAndDeploy(Collections.singletonList(resource));
 
         assertEquals(1, result.getSuccess().size());
-        assertTrue(result.getFailed().isEmpty());
-        fileUtilsMock.verify(() -> FileUtils.getMd5Hash(any()), never());
+        assertTrue(capturedEventTypesFor("r1").contains(InAppEvent.EventType.DEPLOYED));
+        assertFalse(new File(deployDir, InAppDownloader.ARCHIVE_MD5_MARKER).exists());
     }
 
     // Verifies that a null unzip result reports failure while DOWNLOADED_ZIP still fires.
@@ -221,7 +226,9 @@ public class InAppDownloaderTest {
         when(inAppFolderProvider.getCacheDir()).thenReturn(cacheDir);
         when(inAppFolderProvider.getInAppFolder("r1")).thenReturn(deployDir);
         fileUtilsMock.when(() -> FileUtils.downloadFile(any(), any(File.class))).thenReturn(zipFile);
-        fileUtilsMock.when(() -> FileUtils.unzip(eq(zipFile), eq(deployDir))).thenReturn(null);
+        fileUtilsMock
+                .when(() -> FileUtils.unzip(eq(zipFile), eq(deployDir), any()))
+                .thenReturn(null);
 
         Resource resource = newResource("r1", "http://example/r1.zip", "");
 
@@ -251,7 +258,9 @@ public class InAppDownloaderTest {
         fileUtilsMock
                 .when(() -> FileUtils.downloadFile(eq("http://example/bad.zip"), any(File.class)))
                 .thenReturn(null);
-        fileUtilsMock.when(() -> FileUtils.unzip(eq(zipFile), eq(deployDirOk))).thenReturn(deployDirOk);
+        fileUtilsMock
+                .when(() -> FileUtils.unzip(eq(zipFile), eq(deployDirOk), any()))
+                .thenReturn(deployDirOk);
 
         Resource ok = newResource("ok", "http://example/ok.zip", "");
         Resource bad = newResource("bad", "http://example/bad.zip", "");
@@ -280,12 +289,28 @@ public class InAppDownloaderTest {
         when(inAppFolderProvider.getCacheDir()).thenReturn(cacheDir);
         when(inAppFolderProvider.getInAppFolder("r1")).thenReturn(deployDir);
         fileUtilsMock.when(() -> FileUtils.downloadFile(any(), any(File.class))).thenReturn(zipFile);
-        fileUtilsMock.when(() -> FileUtils.unzip(eq(zipFile), eq(deployDir))).thenReturn(deployDir);
+        fileUtilsMock
+                .when(() -> FileUtils.unzip(eq(zipFile), eq(deployDir), any()))
+                .thenReturn(deployDir);
 
         Resource resource = newResource("r1", "http://example/r1.zip", "");
 
         downloader.downloadAndDeploy(Collections.singletonList(resource));
 
         fileUtilsMock.verify(() -> FileUtils.deleteDirectory(deployDir), times(1));
+    }
+
+    // Verifies that the marker is dropped before the folder, so a folder delete cut short leaves no copy source.
+    @Test
+    public void removeResourceFiles_folderDeleteInterrupted_markerAlreadyDropped() throws Exception {
+        File deployDir = tempFolder.newFolder("deploy-r1");
+        File marker = new File(deployDir, InAppDownloader.ARCHIVE_MD5_MARKER);
+        assertTrue(marker.createNewFile());
+        when(inAppFolderProvider.getInAppFolder("r1")).thenReturn(deployDir);
+
+        downloader.removeResourceFiles("r1");
+
+        assertFalse(marker.exists());
+        assertTrue(deployDir.exists());
     }
 }
