@@ -37,7 +37,7 @@ import java.util.List;
 @LooperMode(LooperMode.Mode.LEGACY)
 @org.robolectric.annotation.Config(manifest = "AndroidManifest.xml")
 public abstract class FeatureFlagsManagerFixture {
-    static final String APP = "70699-8A0F4";
+    static final String APP = "XXXXX-XXXXX";
     static final String HWID = "hwid-1";
     static final String METHOD = GetFeatureFlagsRequest.METHOD;
     static final String FLAGS_V1 =

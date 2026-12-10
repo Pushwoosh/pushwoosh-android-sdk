@@ -43,7 +43,7 @@ import org.robolectric.annotation.LooperMode;
 @Config(manifest = Config.NONE)
 public class InboxPayloadRichMediaTest {
 
-    private static final String ZIP = "https://richmedia.pushwoosh.com/0/6/06883-1BC29.zip";
+    private static final String ZIP = "https://richmedia.pushwoosh.com/0/6/XXXXX-XXXXX.zip";
 
     /** Verifies that an rm object from the push builder is returned as it is. */
     @Test

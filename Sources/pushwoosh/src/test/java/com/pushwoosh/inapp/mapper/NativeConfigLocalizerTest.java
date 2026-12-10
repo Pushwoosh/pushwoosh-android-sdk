@@ -219,7 +219,7 @@ public class NativeConfigLocalizerTest {
         assertEquals("50%", new JSONObject(out).getString("a"));
     }
 
-    // Ground truth from rich media 0F765-A7953: the config points at pushwoosh.json, and the translation
+    // Ground truth from rich media XXXXX-XXXXX: the config points at pushwoosh.json, and the translation
     // carries the tag placeholder. This is the shape the editor actually exports.
     @Test
     public void localize_tagInsideTranslatedValue_tagPresent_usesTagValue() throws Exception {

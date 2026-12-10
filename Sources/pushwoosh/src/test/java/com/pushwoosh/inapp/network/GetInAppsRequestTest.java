@@ -105,14 +105,14 @@ public class GetInAppsRequestTest {
     @Test
     public void testParseResponse() throws Exception {
         JSONObject response = new JSONObject(
-                "{\"inApps\":[{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/5\\/9\\/59D14-A0C23.zip\","
-                        + "\"code\":\"CE545-99A0A\",\"layout\":\"topbanner\",\"updated\":1548402966,\"closeButtonType\":1,"
+                "{\"inApps\":[{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/5\\/9\\/XXXXX-XXXXX.zip\","
+                        + "\"code\":\"XXXXX-XXXXX\",\"layout\":\"topbanner\",\"updated\":1548402966,\"closeButtonType\":1,"
                         + "\"hash\":\"ae274622772dc8fee4fda8e653de1a81\",\"required\":true,\"priority\":0,"
                         + "\"businessCase\":\"app-update-message\",\"gdpr\":\"\"},"
-                        + "{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/7\\/0\\/70949-07AA8.zip\",\"code\":\"C6360-00FA8\","
+                        + "{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/7\\/0\\/XXXXX-XXXXX.zip\",\"code\":\"XXXXX-XXXXX\","
                         + "\"layout\":\"topbanner\",\"updated\":1548402985,\"closeButtonType\":1,\"hash\":\"dd3554c4dc2099962514e23c12cc019f\","
                         + "\"required\":true,\"priority\":0,\"businessCase\":\"push-register\",\"gdpr\":\"\"},"
-                        + "{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/B\\/5\\/B5EFB-7D128.zip\",\"code\":\"8B699-A1F47\","
+                        + "{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/B\\/5\\/XXXXX-XXXXX.zip\",\"code\":\"XXXXX-XXXXX\","
                         + "\"layout\":\"topbanner\",\"updated\":1548402974,\"closeButtonType\":1,\"hash\":\"6da40bc86072402a6114d79a1db39eb5\","
                         + "\"required\":false,\"priority\":1,\"businessCase\":\"\",\"gdpr\":\"\"}]}");
 
@@ -122,8 +122,8 @@ public class GetInAppsRequestTest {
         assertEquals(3, inApps.size());
 
         Resource firstInApp = inApps.get(0);
-        assertEquals("https://richmedia.pushwoosh.com/5/9/59D14-A0C23.zip", firstInApp.getUrl());
-        assertEquals("CE545-99A0A", firstInApp.getCode());
+        assertEquals("https://richmedia.pushwoosh.com/5/9/XXXXX-XXXXX.zip", firstInApp.getUrl());
+        assertEquals("XXXXX-XXXXX", firstInApp.getCode());
         assertEquals(InAppLayout.of("topbanner"), firstInApp.getLayout());
         assertEquals(1548402966, firstInApp.getUpdated());
         assertEquals("ae274622772dc8fee4fda8e653de1a81", firstInApp.getHash());
@@ -131,8 +131,8 @@ public class GetInAppsRequestTest {
         assertEquals(0, firstInApp.getPriority());
 
         Resource secondInApp = inApps.get(1);
-        assertEquals("https://richmedia.pushwoosh.com/7/0/70949-07AA8.zip", secondInApp.getUrl());
-        assertEquals("C6360-00FA8", secondInApp.getCode());
+        assertEquals("https://richmedia.pushwoosh.com/7/0/XXXXX-XXXXX.zip", secondInApp.getUrl());
+        assertEquals("XXXXX-XXXXX", secondInApp.getCode());
         assertEquals(InAppLayout.of("topbanner"), secondInApp.getLayout());
         assertEquals(1548402985, secondInApp.getUpdated());
         assertEquals("dd3554c4dc2099962514e23c12cc019f", secondInApp.getHash());
@@ -140,8 +140,8 @@ public class GetInAppsRequestTest {
         assertEquals(0, secondInApp.getPriority());
 
         Resource thirdInApp = inApps.get(2);
-        assertEquals("https://richmedia.pushwoosh.com/B/5/B5EFB-7D128.zip", thirdInApp.getUrl());
-        assertEquals("8B699-A1F47", thirdInApp.getCode());
+        assertEquals("https://richmedia.pushwoosh.com/B/5/XXXXX-XXXXX.zip", thirdInApp.getUrl());
+        assertEquals("XXXXX-XXXXX", thirdInApp.getCode());
         assertEquals(InAppLayout.of("topbanner"), thirdInApp.getLayout());
         assertEquals(1548402974, thirdInApp.getUpdated());
         assertEquals("6da40bc86072402a6114d79a1db39eb5", thirdInApp.getHash());
@@ -169,7 +169,7 @@ public class GetInAppsRequestTest {
 
     @Test(expected = JSONException.class)
     public void testNoUrl() throws Exception {
-        JSONObject response = new JSONObject("{\"inApps\":[{\"code\":\"CE545-99A0A\",\"layout\":\"topbanner\","
+        JSONObject response = new JSONObject("{\"inApps\":[{\"code\":\"XXXXX-XXXXX\",\"layout\":\"topbanner\","
                 + "\"updated\":1548402966,\"closeButtonType\":1,\"hash\":\"ae274622772dc8fee4fda8e653de1a81\","
                 + "\"required\":true,\"priority\":0,\"businessCase\":\"app-update-message\",\"gdpr\":\"\"}]}");
 
@@ -183,7 +183,7 @@ public class GetInAppsRequestTest {
     @Test(expected = JSONException.class)
     public void testNoCode() throws Exception {
         JSONObject response = new JSONObject(
-                "{\"inApps\":[{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/5\\/9\\/59D14-A0C23.zip\","
+                "{\"inApps\":[{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/5\\/9\\/XXXXX-XXXXX.zip\","
                         + "\"layout\":\"topbanner\",\"updated\":1548402966,\"closeButtonType\":1,\"hash\":\"ae274622772dc8fee4fda8e653de1a81\","
                         + "\"required\":true,\"priority\":0,\"businessCase\":\"app-update-message\",\"gdpr\":\"\"}]}");
 
@@ -197,8 +197,8 @@ public class GetInAppsRequestTest {
     @Test
     public void testNoLayout() throws Exception {
         JSONObject response = new JSONObject(
-                "{\"inApps\":[{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/5\\/9\\/59D14-A0C23.zip\","
-                        + "\"code\":\"CE545-99A0A\",\"updated\":1548402966,\"closeButtonType\":1,\"hash\":\"ae274622772dc8fee4fda8e653de1a81\","
+                "{\"inApps\":[{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/5\\/9\\/XXXXX-XXXXX.zip\","
+                        + "\"code\":\"XXXXX-XXXXX\",\"updated\":1548402966,\"closeButtonType\":1,\"hash\":\"ae274622772dc8fee4fda8e653de1a81\","
                         + "\"required\":true,\"priority\":0,\"businessCase\":\"app-update-message\",\"gdpr\":\"\"}]}");
         GetInAppsRequest request = new GetInAppsRequest();
         Resource inApp = request.parseResponse(response).get(0);
@@ -208,8 +208,8 @@ public class GetInAppsRequestTest {
     @Test(expected = JSONException.class)
     public void testNoUpdatedField() throws Exception {
         JSONObject response = new JSONObject(
-                "{\"inApps\":[{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/5\\/9\\/59D14-A0C23.zip\","
-                        + "\"code\":\"CE545-99A0A\",\"layout\":\"topbanner\",\"closeButtonType\":1,\"hash\":\"ae274622772dc8fee4fda8e653de1a81\","
+                "{\"inApps\":[{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/5\\/9\\/XXXXX-XXXXX.zip\","
+                        + "\"code\":\"XXXXX-XXXXX\",\"layout\":\"topbanner\",\"closeButtonType\":1,\"hash\":\"ae274622772dc8fee4fda8e653de1a81\","
                         + "\"required\":true,\"priority\":0,\"businessCase\":\"app-update-message\",\"gdpr\":\"\"}]}");
         GetInAppsRequest request = new GetInAppsRequest();
         request.parseResponse(response);
@@ -218,8 +218,8 @@ public class GetInAppsRequestTest {
     @Test
     public void testNoHash() throws Exception {
         JSONObject response = new JSONObject(
-                "{\"inApps\":[{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/5\\/9\\/59D14-A0C23.zip\","
-                        + "\"code\":\"CE545-99A0A\",\"layout\":\"topbanner\",\"updated\":1548402966,\"closeButtonType\":1,"
+                "{\"inApps\":[{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/5\\/9\\/XXXXX-XXXXX.zip\","
+                        + "\"code\":\"XXXXX-XXXXX\",\"layout\":\"topbanner\",\"updated\":1548402966,\"closeButtonType\":1,"
                         + "\"required\":true,\"priority\":0,\"businessCase\":\"app-update-message\",\"gdpr\":\"\"}]}");
         GetInAppsRequest request = new GetInAppsRequest();
         List<Resource> inApps = request.parseResponse(response);
@@ -231,8 +231,8 @@ public class GetInAppsRequestTest {
     @Test
     public void testNoRequiredField() throws Exception {
         JSONObject response = new JSONObject(
-                "{\"inApps\":[{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/5\\/9\\/59D14-A0C23.zip\","
-                        + "\"code\":\"CE545-99A0A\",\"layout\":\"topbanner\",\"updated\":1548402966,\"closeButtonType\":1,"
+                "{\"inApps\":[{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/5\\/9\\/XXXXX-XXXXX.zip\","
+                        + "\"code\":\"XXXXX-XXXXX\",\"layout\":\"topbanner\",\"updated\":1548402966,\"closeButtonType\":1,"
                         + "\"hash\":\"ae274622772dc8fee4fda8e653de1a81\",\"priority\":0,\"gdpr\":\"\"}]}");
         GetInAppsRequest request = new GetInAppsRequest();
         List<Resource> inApps = request.parseResponse(response);
@@ -244,8 +244,8 @@ public class GetInAppsRequestTest {
     @Test
     public void testNoPriority() throws Exception {
         JSONObject response = new JSONObject(
-                "{\"inApps\":[{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/5\\/9\\/59D14-A0C23.zip\","
-                        + "\"code\":\"CE545-99A0A\",\"layout\":\"topbanner\",\"updated\":1548402966,\"closeButtonType\":1,"
+                "{\"inApps\":[{\"url\":\"https:\\/\\/richmedia.pushwoosh.com\\/5\\/9\\/XXXXX-XXXXX.zip\","
+                        + "\"code\":\"XXXXX-XXXXX\",\"layout\":\"topbanner\",\"updated\":1548402966,\"closeButtonType\":1,"
                         + "\"hash\":\"ae274622772dc8fee4fda8e653de1a81\",\"required\":true,\"businessCase\":\"app-update-message\",\"gdpr\":\"\"}]}");
         GetInAppsRequest request = new GetInAppsRequest();
         List<Resource> inApps = request.parseResponse(response);

@@ -1,3 +1,9 @@
 *.iml
 Samples/Android-Advanced/.idea
 Samples/Android-Simple/.idea
+
+# Firebase/HMS configs and service account keys stay out of the public repository
+google-services.json
+agconnect-services.json
+*firebase-adminsdk*.json
+firebase-production/

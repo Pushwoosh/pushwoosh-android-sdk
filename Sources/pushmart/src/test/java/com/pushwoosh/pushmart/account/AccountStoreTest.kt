@@ -22,13 +22,13 @@ class AccountStoreTest {
     @Test
     fun persistsUnderIosKeys() {
         store.onboarded = true
-        store.personalCode = "ABCDE-12345"
+        store.personalCode = "XXXXX-XXXXX"
         store.smsNumber = "+15550100"
         store.whatsappNumber = "+15550101"
         store.userEmail = "ada@example.com"
         store.pushNotificationEnabled = true
         assertTrue(prefs.getBoolean("nuvo.onboarded"))
-        assertEquals("ABCDE-12345", prefs.getString("nuvo.appCode"))
+        assertEquals("XXXXX-XXXXX", prefs.getString("nuvo.appCode"))
         assertEquals("+15550100", prefs.getString("pushmart.smsNumber"))
         assertEquals("+15550101", prefs.getString("pushmart.whatsappNumber"))
         assertEquals("ada@example.com", prefs.getString("nuvo.userEmail"))
@@ -40,14 +40,14 @@ class AccountStoreTest {
 
     @Test
     fun storedCodeReadsAsGuestUnlessPersonal() {
-        prefs.putString("nuvo.appCode", "5DF3B-09018")
+        prefs.putString("nuvo.appCode", "XXXXX-XXXXX")
         assertNull(store.personalCode)
         assertTrue(store.isGuest)
         prefs.putString("nuvo.appCode", "nope")
         assertNull(store.personalCode)
         assertTrue(store.isGuest)
-        prefs.putString("nuvo.appCode", "ABCDE-12345")
-        assertEquals("ABCDE-12345", store.personalCode)
+        prefs.putString("nuvo.appCode", "XXXXX-XXXXX")
+        assertEquals("XXXXX-XXXXX", store.personalCode)
         assertFalse(store.isGuest)
     }
 }

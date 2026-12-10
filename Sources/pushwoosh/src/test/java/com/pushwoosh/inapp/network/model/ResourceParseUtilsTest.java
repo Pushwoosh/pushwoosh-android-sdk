@@ -51,13 +51,13 @@ public class ResourceParseUtilsTest {
     @Test
     public void parseRichMedia() throws Exception {
         String richMediaString =
-                "{\"url\":\"https:\\/\\/inapp.pushwoosh.com\\/json\\/1.3\\/getInApp\\/FE293-BA62E-1\",\"ts\":1000, \"hash\":\"hash_test\","
-                        + "\"code\":\"FE293-BA62E\",\"layout\":\"centerbox\",\"updated\":1465292957,\"closeButtonType\":\"1\", "
+                "{\"url\":\"https:\\/\\/inapp.pushwoosh.com\\/json\\/1.3\\/getInApp\\/XXXXX-XXXXX-1\",\"ts\":1000, \"hash\":\"hash_test\","
+                        + "\"code\":\"XXXXX-XXXXX\",\"layout\":\"centerbox\",\"updated\":1465292957,\"closeButtonType\":\"1\", "
                         + "\"tags\": {\"key1\":1, \"key2\":true, \"key3\":\"value\"}}";
         Resource resource = ResourceParseUtils.parseRichMedia(richMediaString);
 
-        Assert.assertEquals("r-FE293-BA62E-1", resource.getCode());
-        Assert.assertEquals("https://inapp.pushwoosh.com/json/1.3/getInApp/FE293-BA62E-1", resource.getUrl());
+        Assert.assertEquals("r-XXXXX-XXXXX-1", resource.getCode());
+        Assert.assertEquals("https://inapp.pushwoosh.com/json/1.3/getInApp/XXXXX-XXXXX-1", resource.getUrl());
         Assert.assertEquals("hash_test", resource.getHash());
         InAppLayout layout = resource.getLayout();
         Assert.assertEquals("topbanner", layout.getCode());
@@ -90,13 +90,13 @@ public class ResourceParseUtilsTest {
     // Verifies that parseRichMedia strips file extension from URL last path segment and prefixes code with "r-".
     @Test
     public void parseRichMedia_stripsFileExtensionFromCode() throws Exception {
-        String richMedia = "{\"url\":\"https://richmedia.pushwoosh.com/C/A/CAF38-1F50B.zip?ts=1730321891\","
+        String richMedia = "{\"url\":\"https://richmedia.pushwoosh.com/C/A/XXXXX-XXXXX.zip?ts=1730321891\","
                 + "\"ts\":1730321891,\"hash\":\"d16cfc240fdbb9530acdb9908f4c0204\"}";
 
         Resource resource = ResourceParseUtils.parseRichMedia(richMedia);
 
-        Assert.assertEquals("r-CAF38-1F50B", resource.getCode());
-        Assert.assertEquals("https://richmedia.pushwoosh.com/C/A/CAF38-1F50B.zip?ts=1730321891", resource.getUrl());
+        Assert.assertEquals("r-XXXXX-XXXXX", resource.getCode());
+        Assert.assertEquals("https://richmedia.pushwoosh.com/C/A/XXXXX-XXXXX.zip?ts=1730321891", resource.getUrl());
         Assert.assertEquals("d16cfc240fdbb9530acdb9908f4c0204", resource.getHash());
         Assert.assertEquals(1730321891L, resource.getUpdated());
         Assert.assertTrue(resource.getTags().isEmpty());
@@ -120,12 +120,12 @@ public class ResourceParseUtilsTest {
     @Test
     public void parseRichMedia_missingTagsField_returnsEmptyTags() throws Exception {
         String richMedia =
-                "{\"ts\":1761804213,\"url\":\"https://richmedia.pushwoosh.com/8/5/8516C-47D37.zip?ts=1761804213\"}";
+                "{\"ts\":1761804213,\"url\":\"https://richmedia.pushwoosh.com/8/5/XXXXX-XXXXX.zip?ts=1761804213\"}";
 
         Resource resource = ResourceParseUtils.parseRichMedia(richMedia);
 
         Assert.assertTrue(resource.getTags().isEmpty());
-        Assert.assertEquals("r-8516C-47D37", resource.getCode());
+        Assert.assertEquals("r-XXXXX-XXXXX", resource.getCode());
     }
 
     // Verifies that parseRichMedia wraps invalid JSON into ResourceParseException with non-null cause.

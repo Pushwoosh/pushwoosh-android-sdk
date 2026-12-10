@@ -290,7 +290,7 @@ public class PushwooshTest {
         PushwooshFeatureFlags flags = Pushwoosh.getInstance().getFeatureFlags();
         assertNull(flags.get("new_checkout"));
         RegistrationPrefs prefs = PushwooshPlatform.getInstance().getRegistrationPrefs();
-        prefs.applicationId().set("70699-8A0F4");
+        prefs.applicationId().set("XXXXX-XXXXX");
         prefs.hwid().set("hwid-1");
         prefs.baseUrl().set("https://api.pushwoosh.com/json/1.3/");
         SdkStateProvider.getInstance().setReady();

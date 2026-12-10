@@ -126,15 +126,15 @@ class NativeInAppPresenterImplTest {
 
     @Test
     fun fallsBackToResourceCodeWhenNoInAppId() {
-        val patched = ensureInAppId(modalNoId, "r-46121-729A9")
-        assertEquals("r-46121-729A9", parsedId(patched))
+        val patched = ensureInAppId(modalNoId, "r-XXXXX-XXXXX")
+        assertEquals("r-XXXXX-XXXXX", parsedId(patched))
     }
 
     @Test
     fun keepsExplicitInAppId() {
         val json =
             """{"displayType":"modal","inAppId":"promo","modal":{"showClose":true,"dimBackground":true,"background":"#FFFFFFFF","buttons":[]}}"""
-        val patched = ensureInAppId(json, "r-46121-729A9")
+        val patched = ensureInAppId(json, "r-XXXXX-XXXXX")
         assertEquals("promo", parsedId(patched))
     }
 
@@ -142,16 +142,16 @@ class NativeInAppPresenterImplTest {
     fun overwritesEmptyStringInAppId() {
         val json =
             """{"displayType":"modal","inAppId":"","modal":{"showClose":true,"dimBackground":true,"background":"#FFFFFFFF","buttons":[]}}"""
-        val patched = ensureInAppId(json, "58B65-0DB37")
-        assertEquals("58B65-0DB37", parsedId(patched))
+        val patched = ensureInAppId(json, "XXXXX-XXXXX")
+        assertEquals("XXXXX-XXXXX", parsedId(patched))
     }
 
     @Test
     fun overwritesNumericInAppId() {
         val json =
             """{"displayType":"modal","inAppId":123,"modal":{"showClose":true,"dimBackground":true,"background":"#FFFFFFFF","buttons":[]}}"""
-        val patched = ensureInAppId(json, "58B65-0DB37")
-        assertEquals("58B65-0DB37", parsedId(patched))
+        val patched = ensureInAppId(json, "XXXXX-XXXXX")
+        assertEquals("XXXXX-XXXXX", parsedId(patched))
     }
 
     @Test
@@ -166,19 +166,19 @@ class NativeInAppPresenterImplTest {
 
     @Test
     fun returnsOriginalAndNeverThrowsOnGarbageJson() {
-        assertEquals("not json", ensureInAppId("not json", "58B65-0DB37"))
-        assertNull(InAppConfigParser.parse(ensureInAppId("not json", "58B65-0DB37")))
-        assertFalse(presenter.present("not json", Resource("58B65-0DB37", false)))
+        assertEquals("not json", ensureInAppId("not json", "XXXXX-XXXXX"))
+        assertNull(InAppConfigParser.parse(ensureInAppId("not json", "XXXXX-XXXXX")))
+        assertFalse(presenter.present("not json", Resource("XXXXX-XXXXX", false)))
     }
 
     @Test
     fun roundTripIdSurvivesOverlayReparse() {
         // Overlay re-parses message.rawJson and reads .id; prove it equals the queue's id
         // (no queue/overlay drift). parse() sets rawJson == its input, so reparse must agree.
-        val patched = ensureInAppId(modalNoId, "r-46121-729A9")
+        val patched = ensureInAppId(modalNoId, "r-XXXXX-XXXXX")
         val message = InAppConfigParser.parse(patched)!!
         val overlayReparseId = InAppConfigParser.parse(message.rawJson)!!.id
-        assertEquals("r-46121-729A9", message.id)
+        assertEquals("r-XXXXX-XXXXX", message.id)
         assertEquals(message.id, overlayReparseId)
     }
 }

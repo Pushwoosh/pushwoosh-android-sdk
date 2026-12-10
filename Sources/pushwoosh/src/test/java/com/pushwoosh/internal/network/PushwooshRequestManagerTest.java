@@ -1007,7 +1007,7 @@ public class PushwooshRequestManagerTest {
         Constructor<?> ctor = Class.forName("com.pushwoosh.featureflags.GetFeatureFlagsRequest")
                 .getDeclaredConstructor(String.class, String.class, String.class);
         ctor.setAccessible(true);
-        PushRequest<?> flagsRequest = (PushRequest<?>) ctor.newInstance("70699-8A0F4", "hwid-1", "");
+        PushRequest<?> flagsRequest = (PushRequest<?>) ctor.newInstance("XXXXX-XXXXX", "hwid-1", "");
         transport.respondWith(200, "{\"status_code\":200,\"response\":{\"flags\":{}}}");
 
         Result<?, NetworkException> result = requestManager.sendRequestSync(flagsRequest);
@@ -1016,7 +1016,7 @@ public class PushwooshRequestManagerTest {
         assertEquals("https://api.pushwoosh.com/api/v2/device-api/", transport.last().url);
         assertEquals("getFeatureFlags", transport.last().method);
         JSONAssert.assertEquals(
-                "{\"application\":\"70699-8A0F4\",\"hwid\":\"hwid-1\"}", transport.last().payload, true);
+                "{\"application\":\"XXXXX-XXXXX\",\"hwid\":\"hwid-1\"}", transport.last().payload, true);
     }
 
     @Test(timeout = TIMEOUT_TEST)
@@ -1033,13 +1033,13 @@ public class PushwooshRequestManagerTest {
 
     @Test(timeout = TIMEOUT_TEST)
     public void pathRequest_appCodeHostBase_resolvesDeviceApiUnderSameRoot() throws Exception {
-        requestManager.updateBaseUrl("https://70699-8A0F4.api.pushwoosh.com/json/1.3/");
+        requestManager.updateBaseUrl("https://XXXXX-XXXXX.api.pushwoosh.com/json/1.3/");
         transport.respondWith(200, PATH_OK_BODY);
 
         Result<Void, NetworkException> result = requestManager.sendRequestSync(new PathTestRequest());
 
         assertThat(result.isSuccess(), is(true));
-        assertEquals("https://70699-8A0F4.api.pushwoosh.com/api/v2/device-api/", transport.last().url);
+        assertEquals("https://XXXXX-XXXXX.api.pushwoosh.com/api/v2/device-api/", transport.last().url);
     }
 
     @Test(timeout = TIMEOUT_TEST)
@@ -1080,10 +1080,10 @@ public class PushwooshRequestManagerTest {
         requestManager.updateBaseUrl("https://www.google.com/");
         transport.respondWith(200, PATH_OK_BODY);
 
-        Result<Void, NetworkException> result = requestManager.sendRequestSync(new PathTestRequest("70699-8A0F4"));
+        Result<Void, NetworkException> result = requestManager.sendRequestSync(new PathTestRequest("XXXXX-XXXXX"));
 
         assertThat(result.isSuccess(), is(true));
-        assertEquals("https://70699-8A0F4.api.pushwoosh.com/api/v2/device-api/", transport.last().url);
+        assertEquals("https://XXXXX-XXXXX.api.pushwoosh.com/api/v2/device-api/", transport.last().url);
     }
 
     // An empty base URL is the same situation as a base URL that cannot carry the path: both route to
@@ -1094,10 +1094,10 @@ public class PushwooshRequestManagerTest {
                 new PushwooshRequestManager(registrationPrefs, allowingCommunication(), false, transport);
         transport.respondWith(200, PATH_OK_BODY);
 
-        Result<Void, NetworkException> result = bare.sendRequestSync(new PathTestRequest("70699-8A0F4"));
+        Result<Void, NetworkException> result = bare.sendRequestSync(new PathTestRequest("XXXXX-XXXXX"));
 
         assertThat(result.isSuccess(), is(true));
-        assertEquals("https://70699-8A0F4.api.pushwoosh.com/api/v2/device-api/", transport.last().url);
+        assertEquals("https://XXXXX-XXXXX.api.pushwoosh.com/api/v2/device-api/", transport.last().url);
     }
 
     @Test(timeout = TIMEOUT_TEST)
@@ -1118,7 +1118,7 @@ public class PushwooshRequestManagerTest {
         requestManager.updateBaseUrl("https://api.pushwoosh.com/json/1.3/");
         requestManager.setReverseProxyUrl("https://proxy.example/pushwoosh/", null);
 
-        Result<Void, NetworkException> result = requestManager.sendRequestSync(new PathTestRequest("70699-8A0F4"));
+        Result<Void, NetworkException> result = requestManager.sendRequestSync(new PathTestRequest("XXXXX-XXXXX"));
 
         assertThat(result.isSuccess(), is(false));
         assertEquals(0, transport.count());
@@ -1166,7 +1166,7 @@ public class PushwooshRequestManagerTest {
     @Test(timeout = TIMEOUT_TEST)
     public void pathRequest_baseWithoutLegacyPathAndNoAppCodeOnRequest_isBlocked() throws Exception {
         // A registered app code is deliberately present: it is not a source for the fallback host.
-        registrationPrefs.applicationId().set("70699-8A0F4");
+        registrationPrefs.applicationId().set("XXXXX-XXXXX");
         requestManager.updateBaseUrl("https://www.google.com/");
 
         Result<Void, NetworkException> result = requestManager.sendRequestSync(new PathTestRequest());

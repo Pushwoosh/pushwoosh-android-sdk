@@ -12,8 +12,8 @@ class LaunchArgsTest {
     @Test
     fun skipFlagWithCode() {
         val args =
-            LaunchArgs.from(mapOf("pw_skip_onboarding" to true, "pw_app_code" to "5DF3B-09018"))
-        assertEquals(LaunchArgs(skipOnboarding = true, appCode = "5DF3B-09018"), args)
+            LaunchArgs.from(mapOf("pw_skip_onboarding" to true, "pw_app_code" to "XXXXX-XXXXX"))
+        assertEquals(LaunchArgs(skipOnboarding = true, appCode = "XXXXX-XXXXX"), args)
     }
 
     @Test
@@ -30,8 +30,8 @@ class LaunchArgsTest {
     @Test
     fun codeAloneDoesNotSkip() {
         assertEquals(
-            LaunchArgs(skipOnboarding = false, appCode = "5DF3B-09018"),
-            LaunchArgs.from(mapOf("pw_app_code" to "5DF3B-09018")))
+            LaunchArgs(skipOnboarding = false, appCode = "XXXXX-XXXXX"),
+            LaunchArgs.from(mapOf("pw_app_code" to "XXXXX-XXXXX")))
     }
 
     @Test

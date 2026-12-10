@@ -38,7 +38,7 @@ import org.robolectric.annotation.Config;
 public class RichMediaPushNotificationOpenHandlerTest {
 
     private static final String VALID_RICH_MEDIA =
-            "{\"ts\":1730321891,\"url\":\"https://richmedia.pushwoosh.com/C/A/CAF38-1F50B.zip?ts=1730321891\"}";
+            "{\"ts\":1730321891,\"url\":\"https://richmedia.pushwoosh.com/C/A/XXXXX-XXXXX.zip?ts=1730321891\"}";
     private static final String CUSTOM_DATA = "{\"k\":\"v\"}";
     private static final int RICH_MEDIA_DELAY_MS = 500;
 
@@ -112,7 +112,7 @@ public class RichMediaPushNotificationOpenHandlerTest {
             assertEquals(RICH_MEDIA_DELAY_MS, captured.getDelay());
             assertNotNull("Resource should be parsed from richMedia", captured.getResource());
             assertEquals(
-                    "https://richmedia.pushwoosh.com/C/A/CAF38-1F50B.zip?ts=1730321891",
+                    "https://richmedia.pushwoosh.com/C/A/XXXXX-XXXXX.zip?ts=1730321891",
                     captured.getResource().getUrl());
         }
     }

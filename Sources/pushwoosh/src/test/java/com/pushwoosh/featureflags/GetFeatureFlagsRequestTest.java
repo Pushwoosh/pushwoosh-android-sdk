@@ -28,15 +28,15 @@ public class GetFeatureFlagsRequestTest {
 
     @Test
     public void body_withoutEtag_hasOnlyApplicationAndHwid() throws Exception {
-        JSONObject params = PushRequestHelper.getParams(new GetFeatureFlagsRequest("70699-8A0F4", "hwid-1", ""));
+        JSONObject params = PushRequestHelper.getParams(new GetFeatureFlagsRequest("XXXXX-XXXXX", "hwid-1", ""));
         assertEquals(new HashSet<>(Arrays.asList("application", "hwid")), keysOf(params));
-        assertEquals("70699-8A0F4", params.getString("application"));
+        assertEquals("XXXXX-XXXXX", params.getString("application"));
         assertEquals("hwid-1", params.getString("hwid"));
     }
 
     @Test
     public void body_withEtag_hasExactlyThreeFields() throws Exception {
-        JSONObject params = PushRequestHelper.getParams(new GetFeatureFlagsRequest("70699-8A0F4", "hwid-1", "e1"));
+        JSONObject params = PushRequestHelper.getParams(new GetFeatureFlagsRequest("XXXXX-XXXXX", "hwid-1", "e1"));
         assertEquals(new HashSet<>(Arrays.asList("application", "hwid", "etag")), keysOf(params));
         assertEquals("e1", params.getString("etag"));
     }

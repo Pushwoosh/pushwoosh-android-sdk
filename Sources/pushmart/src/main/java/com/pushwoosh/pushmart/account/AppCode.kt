@@ -1,7 +1,7 @@
 package com.pushwoosh.pushmart.account
 
 object AppCode {
-    const val DEMO = "5DF3B-09018"
+    const val DEMO = "XXXXX-XXXXX"
 
     private val pattern = Regex("^[A-Za-z0-9]{5}-[A-Za-z0-9]{5}$")
 

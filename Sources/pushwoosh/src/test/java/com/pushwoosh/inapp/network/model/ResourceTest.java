@@ -122,7 +122,7 @@ public class ResourceTest {
     @Test
     public void isInApp_classifiesByPrefixAndEmptiness() {
         List<Object[]> cases = Arrays.asList(
-                new Object[] {"abc123", true}, new Object[] {"r-CAF38-1F50B", false}, new Object[] {"", false});
+                new Object[] {"abc123", true}, new Object[] {"r-XXXXX-XXXXX", false}, new Object[] {"", false});
 
         for (Object[] row : cases) {
             String code = (String) row[0];
@@ -164,7 +164,7 @@ public class ResourceTest {
     // Verifies that parseRichMedia delegates to ResourceParseUtils and yields a Resource with the "r-" prefix.
     @Test
     public void parseRichMedia_delegatesToParseUtils() throws ResourceParseException {
-        String json = "{\"url\":\"https://richmedia.pushwoosh.com/8/5/8516C-47D37.zip?ts=1761804213\","
+        String json = "{\"url\":\"https://richmedia.pushwoosh.com/8/5/XXXXX-XXXXX.zip?ts=1761804213\","
                 + "\"ts\":1761804213}";
 
         Resource resource = Resource.parseRichMedia(json);
@@ -173,7 +173,7 @@ public class ResourceTest {
         assertTrue(
                 "code must start with r-: " + resource.getCode(),
                 resource.getCode().startsWith("r-"));
-        assertEquals("https://richmedia.pushwoosh.com/8/5/8516C-47D37.zip?ts=1761804213", resource.getUrl());
+        assertEquals("https://richmedia.pushwoosh.com/8/5/XXXXX-XXXXX.zip?ts=1761804213", resource.getUrl());
         assertEquals(1761804213L, resource.getUpdated());
         assertEquals(InAppLayout.TOP, resource.getLayout());
     }

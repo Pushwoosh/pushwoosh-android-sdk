@@ -48,7 +48,7 @@ class DeepLinkRouterTest {
     fun ignoresForeignSchemesUnknownHostsAndGarbage() {
         assertNull(DeepLinkRouter.fromUri("https://pushwoosh.com/sale"))
         assertNull(DeepLinkRouter.fromUri("pushwoosh://inbox"))
-        assertNull(DeepLinkRouter.fromUri("pushwoosh-5DF3B-09018://createTestDevice"))
+        assertNull(DeepLinkRouter.fromUri("pushwoosh-XXXXX-XXXXX://createTestDevice"))
         assertNull(DeepLinkRouter.fromUri("not a uri at all"))
         assertNull(DeepLinkRouter.fromUri(""))
         assertNull(DeepLinkRouter.fromUri("pushon-open-tab://shop"))

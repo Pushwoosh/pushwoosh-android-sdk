@@ -110,7 +110,7 @@ public class InAppRepositoryTest {
     public static final NetworkException EXCEPTION = new NetworkException(TEST_EXCEPTION_STRING);
     public static final String TEST_EXCEPTION = "TEST_EXCEPTION";
     public static final String RICH_MEDIA =
-            "{\"url\":\"https:\\/\\/richmedia-01.pushwoosh.com\\/9\\/F\\/9F5CD-8579F.zip\",\"code\":\"9AFBB-234CC\",\"layout\":\"topbanner\",\"updated\":1524913801,\"closeButtonType\":0,\"hash\":\"2b690544a8d9da7cd7f7340b40251ea5\",\"required\":true,\"priority\":0, \"ts\":0, \"businessCase\":\"\",\"gdpr\":\"Delete\"}";
+            "{\"url\":\"https:\\/\\/richmedia-01.pushwoosh.com\\/9\\/F\\/XXXXX-XXXXX.zip\",\"code\":\"XXXXX-XXXXX\",\"layout\":\"topbanner\",\"updated\":1524913801,\"closeButtonType\":0,\"hash\":\"2b690544a8d9da7cd7f7340b40251ea5\",\"required\":true,\"priority\":0, \"ts\":0, \"businessCase\":\"\",\"gdpr\":\"Delete\"}";
     private InAppRepository inAppRepository;
 
     private RequestManager requestManagerMock;
@@ -736,7 +736,7 @@ public class InAppRepositoryTest {
         Result<Resource, ResourceParseException> result = inAppRepository.prefetchRichMedia(RICH_MEDIA);
 
         Assert.assertEquals(
-                "Can't download or update richMedia: r-9F5CD-8579F",
+                "Can't download or update richMedia: r-XXXXX-XXXXX",
                 result.getException().getMessage());
         verify(inAppStorageMock, Mockito.never()).saveOrUpdateResources(anyList());
     }

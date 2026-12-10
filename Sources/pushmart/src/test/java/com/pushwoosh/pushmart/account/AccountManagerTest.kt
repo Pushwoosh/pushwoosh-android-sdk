@@ -136,7 +136,7 @@ class AccountManagerTest {
 
         gateway.calls.clear()
         gateway.deferCallbacks = true
-        manager.applyCode("ABCDE-12345") {}
+        manager.applyCode("XXXXX-XXXXX") {}
         val busy = mutableListOf<Boolean>()
         manager.setPushEnabled(false) { busy.add(it) }
         manager.setPushEnabled(true) { busy.add(it) }
@@ -146,9 +146,9 @@ class AccountManagerTest {
 
     @Test
     fun applyOnLaunchUsesStoredPersonalCode() {
-        store.personalCode = "ABCDE-12345"
+        store.personalCode = "XXXXX-XXXXX"
         manager.applyOnLaunch()
-        assertEquals(listOf("setAppId:ABCDE-12345", "resetUserId"), gateway.calls)
+        assertEquals(listOf("setAppId:XXXXX-XXXXX", "resetUserId"), gateway.calls)
 
         gateway.calls.clear()
         manager.skipOnboarding("fghij67890")
@@ -159,7 +159,7 @@ class AccountManagerTest {
 
     @Test
     fun applyOnLaunchFallsBackToGuest() {
-        for (raw in listOf("", "5DF3B-09018", "nope")) {
+        for (raw in listOf("", "XXXXX-XXXXX", "nope")) {
             val prefs = InMemoryKeyValueStore()
             prefs.putString("nuvo.appCode", raw)
             val gateway = FakePushwooshGateway()
@@ -167,19 +167,19 @@ class AccountManagerTest {
                     true
                 }
                 .applyOnLaunch()
-            assertEquals(raw, listOf("setAppId:5DF3B-09018", "resetUserId"), gateway.calls)
+            assertEquals(raw, listOf("setAppId:XXXXX-XXXXX", "resetUserId"), gateway.calls)
         }
 
-        for (raw in listOf(null, "nope", "5DF3B-09018")) {
+        for (raw in listOf(null, "nope", "XXXXX-XXXXX")) {
             val prefs = InMemoryKeyValueStore()
-            prefs.putString("nuvo.appCode", "ABCDE-12345")
+            prefs.putString("nuvo.appCode", "XXXXX-XXXXX")
             val store = AccountStore(prefs)
             val gateway = FakePushwooshGateway()
             AccountManager(store, gateway, FakeInboxGateway(), FakePushPermission()) { true }
                 .skipOnboarding(raw)
             assertTrue(raw, store.onboarded)
             assertNull(raw, store.personalCode)
-            assertEquals(raw, listOf("setAppId:5DF3B-09018", "resetUserId"), gateway.calls)
+            assertEquals(raw, listOf("setAppId:XXXXX-XXXXX", "resetUserId"), gateway.calls)
         }
     }
 
@@ -187,10 +187,10 @@ class AccountManagerTest {
     fun applyCodeUnregistersSetsAppIdRegistersAndReloadsInbox() {
         var result: CodeSwitch? = null
         manager.applyCode("abcde12345") { result = it }
-        assertEquals(CodeSwitch.Applied("ABCDE-12345"), result)
-        assertEquals(listOf("unregister", "setAppId:ABCDE-12345", "register"), gateway.calls)
+        assertEquals(CodeSwitch.Applied("XXXXX-XXXXX"), result)
+        assertEquals(listOf("unregister", "setAppId:XXXXX-XXXXX", "register"), gateway.calls)
         assertEquals(listOf("resync"), inbox.calls)
-        assertEquals("ABCDE-12345", store.personalCode)
+        assertEquals("XXXXX-XXXXX", store.personalCode)
         assertTrue(store.pushNotificationEnabled)
         assertEquals(0, permission.prompts)
 
@@ -228,9 +228,9 @@ class AccountManagerTest {
     @Test
     fun applyingCurrentCodeIsUnchanged() {
         val results = mutableListOf<CodeSwitch>()
-        manager.applyCode("5df3b-09018") { results.add(it) }
-        store.personalCode = "ABCDE-12345"
-        manager.applyCode("ABCDE-12345") { results.add(it) }
+        manager.applyCode("XXXXX-XXXXX") { results.add(it) }
+        store.personalCode = "XXXXX-XXXXX"
+        manager.applyCode("XXXXX-XXXXX") { results.add(it) }
         assertEquals(listOf(CodeSwitch.Unchanged, CodeSwitch.Unchanged), results)
         assertTrue(gateway.calls.isEmpty())
         assertTrue(inbox.calls.isEmpty())
@@ -238,22 +238,22 @@ class AccountManagerTest {
 
     @Test
     fun applyingGuestCodeRemovesPersonalCode() {
-        store.personalCode = "ABCDE-12345"
+        store.personalCode = "XXXXX-XXXXX"
         var result: CodeSwitch? = null
-        manager.applyCode("5DF3B-09018") { result = it }
+        manager.applyCode("XXXXX-XXXXX") { result = it }
         assertEquals(CodeSwitch.Removed, result)
-        assertEquals(listOf("unregister", "setAppId:5DF3B-09018", "register"), gateway.calls)
+        assertEquals(listOf("unregister", "setAppId:XXXXX-XXXXX", "register"), gateway.calls)
         assertNull(store.personalCode)
         assertEquals("", prefs.getString("nuvo.appCode"))
     }
 
     @Test
     fun removeCodeReturnsToGuest() {
-        store.personalCode = "ABCDE-12345"
+        store.personalCode = "XXXXX-XXXXX"
         var result: CodeSwitch? = null
         manager.removeCode { result = it }
         assertEquals(CodeSwitch.Removed, result)
-        assertEquals(listOf("unregister", "setAppId:5DF3B-09018", "register"), gateway.calls)
+        assertEquals(listOf("unregister", "setAppId:XXXXX-XXXXX", "register"), gateway.calls)
         assertNull(store.personalCode)
         assertEquals("", prefs.getString("nuvo.appCode"))
     }
@@ -268,7 +268,7 @@ class AccountManagerTest {
 
     @Test
     fun unregisterFailureKeepsCurrentProject() {
-        store.personalCode = "ABCDE-12345"
+        store.personalCode = "XXXXX-XXXXX"
         store.pushNotificationEnabled = true
         val states = mutableListOf<Boolean>()
         manager.addSwitchListener { states.add(manager.isSwitching) }
@@ -288,7 +288,7 @@ class AccountManagerTest {
         manager.applyCode("FGHIJ-67890") { result = it }
         assertEquals(CodeSwitch.NoConnection, result)
         assertEquals(listOf("unregister"), gateway.calls)
-        assertEquals("ABCDE-12345", store.personalCode)
+        assertEquals("XXXXX-XXXXX", store.personalCode)
         assertFalse(manager.isSwitching)
         assertEquals(listOf(true, false), states)
         assertFalse(store.pushNotificationEnabled)
@@ -303,17 +303,17 @@ class AccountManagerTest {
         manager.addSwitchListener(listener)
         var first: CodeSwitch? = null
         var second: CodeSwitch? = null
-        manager.applyCode("ABCDE-12345") { first = it }
+        manager.applyCode("XXXXX-XXXXX") { first = it }
         manager.applyCode("FGHIJ-67890") { second = it }
         assertEquals(CodeSwitch.Busy, second)
         assertNull(first)
         assertTrue(manager.isSwitching)
         assertEquals(listOf(true to null), states)
         gateway.flush()
-        assertEquals(CodeSwitch.Applied("ABCDE-12345"), first)
+        assertEquals(CodeSwitch.Applied("XXXXX-XXXXX"), first)
         assertEquals(1, gateway.calls.count { it == "unregister" })
         assertFalse(manager.isSwitching)
-        assertEquals(listOf(true to null, false to "ABCDE-12345"), states)
+        assertEquals(listOf(true to null, false to "XXXXX-XXXXX"), states)
 
         manager.removeSwitchListener(listener)
         manager.removeCode {}
@@ -325,9 +325,9 @@ class AccountManagerTest {
     fun registerFailureStillAppliesCode() {
         gateway.registerResult = GatewayResult.failure("denied")
         var result: CodeSwitch? = null
-        manager.applyCode("ABCDE-12345") { result = it }
-        assertEquals(CodeSwitch.Applied("ABCDE-12345"), result)
-        assertEquals("ABCDE-12345", store.personalCode)
+        manager.applyCode("XXXXX-XXXXX") { result = it }
+        assertEquals(CodeSwitch.Applied("XXXXX-XXXXX"), result)
+        assertEquals("XXXXX-XXXXX", store.personalCode)
         assertFalse(store.pushNotificationEnabled)
         assertEquals(listOf("resync"), inbox.calls)
     }
