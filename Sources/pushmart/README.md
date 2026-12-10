@@ -188,8 +188,8 @@ Differences from iOS that the Android SDK imposes (documented, not worked around
 
 The Profile tab, as iOS `ProfileTabView`: "Hi there" with the profile photo (otherwise the email's
 first letter, otherwise a person icon) and the email, which opens Your details; the Orders and
-Offers shortcut cards, which switch tabs; the Personal code card; then the rows, each opening its
-screen:
+Offers shortcut cards, which switch tabs;
+then the rows, each opening its screen:
 
 | Section | Row | Opens |
 |---|---|---|
@@ -202,15 +202,11 @@ screen:
 | Developer (debug builds only) | Native in-apps | Native in-apps |
 | Developer (debug builds only) | Developer tools | Developer tools |
 
-The footer is "PushMart version" with the app's `versionName`. The header, the photo and the
-personal code are read again on every return to the tab.
+The footer is "PushMart version" with the app's `versionName`.
 
 ## Push Primer
 
-Every push opt-in goes through `PushPermission.enable` (`PushPrimer`), as iOS `PushPermission.enable`:
-the Offers & order updates switch, Reminders > Enable notifications, a reminder (Reminders > Remind
-me, the Inbox snooze button) and a Personal code switch while the permission was never asked. The
-Android SDK has no push primer, so the primer is PushMart's own bottom sheet (`PushPrimerSheet`)
+The Android SDK has no push primer, so the primer is PushMart's own bottom sheet (`PushPrimerSheet`)
 with the iOS copy and colors: "Don't miss a thing", Turn on notifications, Not now.
 
 - Notifications already allowed (`NotificationManagerCompat.areNotificationsEnabled()`, which also
