@@ -64,7 +64,6 @@ class ContextColorSchemeProvider(private val context: Context) : ColorSchemeProv
     override val divider: Drawable?
         get() = _divider
 
-
     private val _accentColor: Int
     override val accentColor: Int
         get() = _accentColor
@@ -80,57 +79,76 @@ class ContextColorSchemeProvider(private val context: Context) : ColorSchemeProv
     private val colorResources: Map<Int, Int>
     private val drawableResources: Map<Int, Drawable?>
 
-    private val states: Array<IntArray> = arrayOf(
-        intArrayOf(android.R.attr.state_selected),
-        intArrayOf()
-    )
+    private val states: Array<IntArray> =
+        arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf())
 
-    @ColorRes
-    private var highlightColor: Int
+    @ColorRes private var highlightColor: Int
 
-    @ColorRes
-    private var background: Int
+    @ColorRes private var background: Int
 
     init {
         colorResources = provideColorMap()
         drawableResources = provideDrawableMap()
 
-        highlightColor = PushwooshInboxStyle.highlightColor ?: provideColorByAttr(R.attr.inboxHighlightColor)
-        background = PushwooshInboxStyle.backgroundColor ?: provideColorByAttr(R.attr.inboxBackgroundColor)
+        highlightColor =
+            PushwooshInboxStyle.highlightColor ?: provideColorByAttr(R.attr.inboxHighlightColor)
+        background =
+            PushwooshInboxStyle.backgroundColor ?: provideColorByAttr(R.attr.inboxBackgroundColor)
 
-
-        _accentColor = PushwooshInboxStyle.accentColor ?: provideColorByAttr(R.attr.inboxAccentColor)
+        _accentColor =
+            PushwooshInboxStyle.accentColor ?: provideColorByAttr(R.attr.inboxAccentColor)
 
         val inboxDividerColor = PushwooshInboxStyle.dividerColor
-        _divider = if (inboxDividerColor != null) {
-            val shapeDrawable = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(inboxDividerColor, inboxDividerColor))
-            shapeDrawable.setSize(context.resources.displayMetrics.widthPixels, context.resources.getDimensionPixelSize(R.dimen.pw_divider_size))
-            shapeDrawable
-        } else {
-            drawableResources[android.R.attr.listDivider]
-        }
+        _divider =
+            if (inboxDividerColor != null) {
+                val shapeDrawable =
+                    GradientDrawable(
+                        GradientDrawable.Orientation.LEFT_RIGHT,
+                        intArrayOf(inboxDividerColor, inboxDividerColor))
+                shapeDrawable.setSize(
+                    context.resources.displayMetrics.widthPixels,
+                    context.resources.getDimensionPixelSize(R.dimen.pw_divider_size))
+                shapeDrawable
+            } else {
+                drawableResources[android.R.attr.listDivider]
+            }
 
-        _imageColor = generateStateList(arrayOf(
-            Pair(PushwooshInboxStyle.imageTypeColor ?: PushwooshInboxStyle.accentColor,
-                provideColorByAttr(R.attr.inboxImageTypeColor)),
-            Pair(PushwooshInboxStyle.readImageTypeColor ?: PushwooshInboxStyle.readDateColor,
-                provideColorByAttr(R.attr.inboxReadImageTypeColor))
-        ))
+        _imageColor =
+            generateStateList(
+                arrayOf(
+                    Pair(
+                        PushwooshInboxStyle.imageTypeColor ?: PushwooshInboxStyle.accentColor,
+                        provideColorByAttr(R.attr.inboxImageTypeColor)),
+                    Pair(
+                        PushwooshInboxStyle.readImageTypeColor ?: PushwooshInboxStyle.readDateColor,
+                        provideColorByAttr(R.attr.inboxReadImageTypeColor))))
 
-        _titleColor = generateStateList(arrayOf(
-            Pair(PushwooshInboxStyle.titleColor, provideColorByAttr(R.attr.inboxTitleColor)),
-            Pair(PushwooshInboxStyle.readTitleColor, provideColorByAttr(R.attr.inboxReadTitleColor))
-        ))
+        _titleColor =
+            generateStateList(
+                arrayOf(
+                    Pair(
+                        PushwooshInboxStyle.titleColor, provideColorByAttr(R.attr.inboxTitleColor)),
+                    Pair(
+                        PushwooshInboxStyle.readTitleColor,
+                        provideColorByAttr(R.attr.inboxReadTitleColor))))
 
-        _descriptionColor = generateStateList(arrayOf(
-            Pair(PushwooshInboxStyle.descriptionColor, provideColorByAttr(R.attr.inboxDescriptionColor)),
-            Pair(PushwooshInboxStyle.readDescriptionColor, provideColorByAttr(R.attr.inboxReadDescriptionColor))
-        ))
+        _descriptionColor =
+            generateStateList(
+                arrayOf(
+                    Pair(
+                        PushwooshInboxStyle.descriptionColor,
+                        provideColorByAttr(R.attr.inboxDescriptionColor)),
+                    Pair(
+                        PushwooshInboxStyle.readDescriptionColor,
+                        provideColorByAttr(R.attr.inboxReadDescriptionColor))))
 
-        _dateColor = generateStateList(arrayOf(
-            Pair(PushwooshInboxStyle.dateColor, provideColorByAttr(R.attr.inboxDateColor)),
-            Pair(PushwooshInboxStyle.readDateColor, provideColorByAttr(R.attr.inboxReadDateColor))
-        ))
+        _dateColor =
+            generateStateList(
+                arrayOf(
+                    Pair(PushwooshInboxStyle.dateColor, provideColorByAttr(R.attr.inboxDateColor)),
+                    Pair(
+                        PushwooshInboxStyle.readDateColor,
+                        provideColorByAttr(R.attr.inboxReadDateColor))))
 
         _cellBackground = provideCellBackground()
 
@@ -138,12 +156,16 @@ class ContextColorSchemeProvider(private val context: Context) : ColorSchemeProv
 
         val styleDefaultIcon = drawableResources[R.attr.inboxDefaultIcon]
         val loadIcon = context.applicationInfo.loadIcon(context.packageManager)
-        _defaultIcon = when {
-            PushwooshInboxStyle.defaultImageIconDrawable != null -> PushwooshInboxStyle.defaultImageIconDrawable
-            PushwooshInboxStyle.defaultImageIcon != -1 -> ContextCompat.getDrawable(context, PushwooshInboxStyle.defaultImageIcon) ?: loadIcon
-            styleDefaultIcon != null -> styleDefaultIcon
-            else -> loadIcon
-        }
+        _defaultIcon =
+            when {
+                PushwooshInboxStyle.defaultImageIconDrawable != null ->
+                    PushwooshInboxStyle.defaultImageIconDrawable
+                PushwooshInboxStyle.defaultImageIcon != -1 ->
+                    ContextCompat.getDrawable(context, PushwooshInboxStyle.defaultImageIcon)
+                        ?: loadIcon
+                styleDefaultIcon != null -> styleDefaultIcon
+                else -> loadIcon
+            }
     }
 
     private fun provideColorByAttr(@AttrRes attr: Int): Int {
@@ -161,43 +183,44 @@ class ContextColorSchemeProvider(private val context: Context) : ColorSchemeProv
     }
 
     private fun provideColorMap(): Map<Int, Int> {
-        val colorArray = intArrayOf(R.attr.inboxAccentColor,
-            R.attr.inboxBackgroundColor,
-            R.attr.inboxHighlightColor,
-            R.attr.inboxImageTypeColor,
-            R.attr.inboxReadImageTypeColor,
-            R.attr.inboxTitleColor,
-            R.attr.inboxReadTitleColor,
-            R.attr.inboxDescriptionColor,
-            R.attr.inboxReadDescriptionColor,
-            R.attr.inboxDateColor,
-            R.attr.inboxReadDateColor,
-            androidx.appcompat.R.attr.colorAccent,
-            androidx.appcompat.R.attr.colorControlHighlight,
-            android.R.attr.windowBackground,
-            android.R.attr.textColorPrimary,
-            android.R.attr.textColorSecondary)
+        val colorArray =
+            intArrayOf(
+                R.attr.inboxAccentColor,
+                R.attr.inboxBackgroundColor,
+                R.attr.inboxHighlightColor,
+                R.attr.inboxImageTypeColor,
+                R.attr.inboxReadImageTypeColor,
+                R.attr.inboxTitleColor,
+                R.attr.inboxReadTitleColor,
+                R.attr.inboxDescriptionColor,
+                R.attr.inboxReadDescriptionColor,
+                R.attr.inboxDateColor,
+                R.attr.inboxReadDateColor,
+                androidx.appcompat.R.attr.colorAccent,
+                androidx.appcompat.R.attr.colorControlHighlight,
+                android.R.attr.windowBackground,
+                android.R.attr.textColorPrimary,
+                android.R.attr.textColorSecondary)
 
         val result = mutableMapOf<Int, Int>()
-        provideFromResource(colorArray, { index, attr, typedArray ->
-            result[attr] = typedArray.getColor(index, 0)
-        })
+        provideFromResource(
+            colorArray, { index, attr, typedArray -> result[attr] = typedArray.getColor(index, 0) })
 
         return result
     }
 
     private fun provideDrawableMap(): Map<Int, Drawable> {
-        val drawableArray = intArrayOf(
-            android.R.attr.listDivider,
-            R.attr.inboxDefaultIcon)
+        val drawableArray = intArrayOf(android.R.attr.listDivider, R.attr.inboxDefaultIcon)
 
         val result = mutableMapOf<Int, Drawable>()
-        provideFromResource(drawableArray, { index, attr, typedArray ->
-            val drawable = typedArray.getDrawable(index)
-            if (drawable != null) {
-                result[attr] = drawable
-            }
-        })
+        provideFromResource(
+            drawableArray,
+            { index, attr, typedArray ->
+                val drawable = typedArray.getDrawable(index)
+                if (drawable != null) {
+                    result[attr] = drawable
+                }
+            })
 
         return result
     }
@@ -206,9 +229,7 @@ class ContextColorSchemeProvider(private val context: Context) : ColorSchemeProv
         val theme = context.theme
         val typedArray = theme.obtainStyledAttributes(attrs)
         try {
-            attrs.forEachIndexed { index, attr ->
-                callback(index, attr, typedArray)
-            }
+            attrs.forEachIndexed { index, attr -> callback(index, attr, typedArray) }
         } finally {
             typedArray.recycle()
         }
@@ -219,38 +240,35 @@ class ContextColorSchemeProvider(private val context: Context) : ColorSchemeProv
     }
 
     private fun generateStateList(colorsState: Array<Pair<Int?, Int>>): ColorStateList {
-        val colors: IntArray = colorsState
-            .map { it.first ?: it.second }
-            .toIntArray()
+        val colors: IntArray = colorsState.map { it.first ?: it.second }.toIntArray()
 
         return ColorStateList(states, colors)
     }
 
     private fun provideDefaultColor(@AttrRes attr: Int): Int {
-        val defaultColor = when (attr) {
-            R.attr.inboxAccentColor -> provideColorByAttr(androidx.appcompat.R.attr.colorAccent)
-            R.attr.inboxBackgroundColor -> provideColorByAttr(android.R.attr.windowBackground)
-            R.attr.inboxHighlightColor -> provideColorByAttr(androidx.appcompat.R.attr.colorControlHighlight)
-            R.attr.inboxImageTypeColor -> provideColorByAttr(R.attr.inboxAccentColor)
-            R.attr.inboxReadImageTypeColor -> provideColorByAttr(R.attr.inboxReadDateColor)
-            R.attr.inboxTitleColor -> provideColorByAttr(android.R.attr.textColorPrimary)
-            R.attr.inboxReadTitleColor,
-            R.attr.inboxReadDescriptionColor,
-            R.attr.inboxDescriptionColor,
-            R.attr.inboxDateColor,
-            R.attr.inboxReadDateColor -> provideColorByAttr(android.R.attr.textColorSecondary)
-            else -> null
-        }
+        val defaultColor =
+            when (attr) {
+                R.attr.inboxAccentColor -> provideColorByAttr(androidx.appcompat.R.attr.colorAccent)
+                R.attr.inboxBackgroundColor -> provideColorByAttr(android.R.attr.windowBackground)
+                R.attr.inboxHighlightColor ->
+                    provideColorByAttr(androidx.appcompat.R.attr.colorControlHighlight)
+                R.attr.inboxImageTypeColor -> provideColorByAttr(R.attr.inboxAccentColor)
+                R.attr.inboxReadImageTypeColor -> provideColorByAttr(R.attr.inboxReadDateColor)
+                R.attr.inboxTitleColor -> provideColorByAttr(android.R.attr.textColorPrimary)
+                R.attr.inboxReadTitleColor,
+                R.attr.inboxReadDescriptionColor,
+                R.attr.inboxDescriptionColor,
+                R.attr.inboxDateColor,
+                R.attr.inboxReadDateColor -> provideColorByAttr(android.R.attr.textColorSecondary)
+                else -> null
+            }
 
-        // A host app may embed the inbox under a theme that defines neither the inbox* attrs nor
-        // their android/appcompat fallbacks. An unresolved attr must degrade to a neutral color
-        // rather than throw IllegalArgumentException out of the Fragment/Activity lifecycle and
-        // crash the host process.
+        // A host theme may define neither inbox* attrs nor their fallbacks: degrade to a neutral
+        // color instead of throwing out of the lifecycle and crashing the host.
         return defaultColor ?: FALLBACK_COLOR
     }
 
     companion object {
-        @ColorInt
-        private const val FALLBACK_COLOR: Int = Color.GRAY
+        @ColorInt private const val FALLBACK_COLOR: Int = Color.GRAY
     }
 }

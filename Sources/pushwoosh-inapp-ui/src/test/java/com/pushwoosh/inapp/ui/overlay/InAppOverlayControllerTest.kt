@@ -62,11 +62,12 @@ class InAppOverlayControllerTest {
         Mockito.`when`(mockPlatform.topActivity).thenReturn(activity)
         platform = Mockito.mockStatic(PushwooshPlatform::class.java)
         platform.`when`<PushwooshPlatform>(PushwooshPlatform::getInstance).thenReturn(mockPlatform)
-        delegate = object : InAppMessageDelegate {
-            override fun didClose(messageId: String?) {
-                closedIds.add(messageId)
+        delegate =
+            object : InAppMessageDelegate {
+                override fun didClose(messageId: String?) {
+                    closedIds.add(messageId)
+                }
             }
-        }
         InAppModule.delegate = delegate
     }
 
@@ -91,30 +92,40 @@ class InAppOverlayControllerTest {
         id: String,
         rawJson: String = """{"displayType":"banner","id":"$id"}""",
         autoDismissMs: Long = 0L
-    ) = InAppMessage(
-        id,
-        InAppLayout.Banner(
-            BannerContent(
-                BannerPosition.BOTTOM, null, InAppText(id, Color.WHITE), null,
-                Color.BLACK, InAppAction.Close, autoDismissMs, true
-            )
-        ),
-        null,
-        null,
-        null,
-        rawJson
-    )
+    ) =
+        InAppMessage(
+            id,
+            InAppLayout.Banner(
+                BannerContent(
+                    BannerPosition.BOTTOM,
+                    null,
+                    InAppText(id, Color.WHITE),
+                    null,
+                    Color.BLACK,
+                    InAppAction.Close,
+                    autoDismissMs,
+                    true)),
+            null,
+            null,
+            null,
+            rawJson)
 
-    private fun sheet(id: String) = InAppMessage(
-        id,
-        InAppLayout.Sheet(
-            SheetContent(Color.WHITE, InAppText(id, Color.BLACK), null, null, true, emptyList(), dimsBackground = false)
-        ),
-        null,
-        null,
-        null,
-        """{"displayType":"sheet","id":"$id"}"""
-    )
+    private fun sheet(id: String) =
+        InAppMessage(
+            id,
+            InAppLayout.Sheet(
+                SheetContent(
+                    Color.WHITE,
+                    InAppText(id, Color.BLACK),
+                    null,
+                    null,
+                    true,
+                    emptyList(),
+                    dimsBackground = false)),
+            null,
+            null,
+            null,
+            """{"displayType":"sheet","id":"$id"}""")
 
     /// Routing sends a floating sheet here, so show() must be able to build it: the branch is in
     /// manual lockstep with InAppRoutingChannel.isNonBlocking, and a layout routed but not built
@@ -144,7 +155,8 @@ class InAppOverlayControllerTest {
 
         Robolectric.getForegroundThreadScheduler().advanceBy(1500, TimeUnit.MILLISECONDS)
 
-        assertFalse("an elapsed autoDismiss must dismiss the overlay", InAppOverlayController.isActive)
+        assertFalse(
+            "an elapsed autoDismiss must dismiss the overlay", InAppOverlayController.isActive)
     }
 
     /// A host-Activity death (view detached without a dismiss) reports the dismissal to the queue:
@@ -159,8 +171,12 @@ class InAppOverlayControllerTest {
         val appContext = RuntimeEnvironment.getApplication()
 
         Mockito.mockStatic(AndroidPlatformModule::class.java).use { platformModule ->
-            platformModule.`when`<Context> { AndroidPlatformModule.getApplicationContext() }.thenReturn(appContext)
-            platformModule.`when`<Boolean> { AndroidPlatformModule.isApplicationInForeground() }.thenReturn(true)
+            platformModule
+                .`when`<Context> { AndroidPlatformModule.getApplicationContext() }
+                .thenReturn(appContext)
+            platformModule
+                .`when`<Boolean> { AndroidPlatformModule.isApplicationInForeground() }
+                .thenReturn(true)
 
             val inApp = Mockito.mock(PushwooshInAppImpl::class.java)
             Mockito.`when`(mockPlatform.pushwooshInApp()).thenReturn(inApp)
@@ -170,7 +186,8 @@ class InAppOverlayControllerTest {
             assertTrue(InAppOverlayController.isActive)
 
             val closeEvents = mutableListOf<RichMediaCloseEvent>()
-            val subscription = EventBus.subscribe(RichMediaCloseEvent::class.java) { closeEvents.add(it) }
+            val subscription =
+                EventBus.subscribe(RichMediaCloseEvent::class.java) { closeEvents.add(it) }
             try {
                 val root = activity.window.decorView as ViewGroup
                 val overlay = root.getChildAt(root.childCount - 1)
@@ -202,8 +219,12 @@ class InAppOverlayControllerTest {
         val appContext = RuntimeEnvironment.getApplication()
 
         Mockito.mockStatic(AndroidPlatformModule::class.java).use { platformModule ->
-            platformModule.`when`<Context> { AndroidPlatformModule.getApplicationContext() }.thenReturn(appContext)
-            platformModule.`when`<Boolean> { AndroidPlatformModule.isApplicationInForeground() }.thenReturn(true)
+            platformModule
+                .`when`<Context> { AndroidPlatformModule.getApplicationContext() }
+                .thenReturn(appContext)
+            platformModule
+                .`when`<Boolean> { AndroidPlatformModule.isApplicationInForeground() }
+                .thenReturn(true)
 
             val first = banner("first")
             NativeInAppAnalytics.register(first.rawJson, Resource("first-code", false))
@@ -232,8 +253,10 @@ class InAppOverlayControllerTest {
     /// S2 regression: a confirmed overlay's dismissal must reach the queue even when the
     /// application-context global has gone null (a dying process). The dismissal callback is bound
     /// at present time to the queue the channel already holds a strong reference to, so a detach
-    /// releases the slot — fires didClose and advances — without re-resolving getApplicationContext()
-    /// from inside the controller. Before the fix the controller re-resolved that nullable global on
+    /// releases the slot — fires didClose and advances — without re-resolving
+    // getApplicationContext()
+    /// from inside the controller. Before the fix the controller re-resolved that nullable global
+    // on
     /// dismiss and silently returned, stranding the slot and blocking every later in-app.
     @Test
     fun detachReleasesSlotWhenAppContextGoesNull() {
@@ -242,15 +265,21 @@ class InAppOverlayControllerTest {
         val appContext = RuntimeEnvironment.getApplication()
 
         Mockito.mockStatic(AndroidPlatformModule::class.java).use { platformModule ->
-            platformModule.`when`<Context> { AndroidPlatformModule.getApplicationContext() }.thenReturn(appContext)
-            platformModule.`when`<Boolean> { AndroidPlatformModule.isApplicationInForeground() }.thenReturn(true)
+            platformModule
+                .`when`<Context> { AndroidPlatformModule.getApplicationContext() }
+                .thenReturn(appContext)
+            platformModule
+                .`when`<Boolean> { AndroidPlatformModule.isApplicationInForeground() }
+                .thenReturn(true)
 
             InAppModule.queueManager(appContext).enqueueForeground(banner("first"))
             assertTrue(InAppOverlayController.isActive)
 
             // Process is dying: the application-context global is now null. The old dismiss path
             // re-resolved it here and bailed, wedging the slot.
-            platformModule.`when`<Context> { AndroidPlatformModule.getApplicationContext() }.thenReturn(null)
+            platformModule
+                .`when`<Context> { AndroidPlatformModule.getApplicationContext() }
+                .thenReturn(null)
 
             val root = activity.window.decorView as ViewGroup
             root.removeView(root.getChildAt(root.childCount - 1))
@@ -296,10 +325,11 @@ class InAppOverlayControllerTest {
         assertTrue(InAppOverlayController.isActive)
 
         Mockito.mockStatic(BackgroundExecutor::class.java).use { bg ->
-            bg.`when`<Unit> { BackgroundExecutor.main(any()) }.thenAnswer {
-                (it.getArgument(0) as Runnable).run()
-                null
-            }
+            bg.`when`<Unit> { BackgroundExecutor.main(any()) }
+                .thenAnswer {
+                    (it.getArgument(0) as Runnable).run()
+                    null
+                }
             PushwooshInAppUi.dismiss()
         }
 
@@ -326,31 +356,38 @@ class InAppOverlayControllerTest {
     @Test
     fun dismissFromWillPresentIsDeferredUntilShowCompletes() {
         val trace = mutableListOf<String>()
-        val closer = object : InAppMessageDelegate {
-            override fun willPresent(messageId: String?) {
-                trace.add("willPresent")
-                InAppOverlayController.dismissActive()
-            }
+        val closer =
+            object : InAppMessageDelegate {
+                override fun willPresent(messageId: String?) {
+                    trace.add("willPresent")
+                    InAppOverlayController.dismissActive()
+                }
 
-            override fun didPresent(messageId: String?) {
-                trace.add("didPresent")
+                override fun didPresent(messageId: String?) {
+                    trace.add("didPresent")
+                }
             }
-        }
         InAppModule.delegate = closer
 
         // Captured, not run: BackgroundExecutor.main posts to the main looper, so the deferred
         // dismiss belongs to the next message — after the channel's onPresentConfirmed().
         val deferred = mutableListOf<Runnable>()
         Mockito.mockStatic(BackgroundExecutor::class.java).use { bg ->
-            bg.`when`<Unit> { BackgroundExecutor.main(any()) }.thenAnswer {
-                deferred.add(it.getArgument(0) as Runnable)
-                null
-            }
-            assertTrue(InAppOverlayController.show(banner("reentrant")) { trace.add("onDismissed") })
+            bg.`when`<Unit> { BackgroundExecutor.main(any()) }
+                .thenAnswer {
+                    deferred.add(it.getArgument(0) as Runnable)
+                    null
+                }
+            assertTrue(
+                InAppOverlayController.show(banner("reentrant")) { trace.add("onDismissed") })
         }
 
-        assertEquals("the present block must run to its end untouched", listOf("willPresent", "didPresent"), trace)
-        assertTrue("the overlay must survive its own present block", InAppOverlayController.isActive)
+        assertEquals(
+            "the present block must run to its end untouched",
+            listOf("willPresent", "didPresent"),
+            trace)
+        assertTrue(
+            "the overlay must survive its own present block", InAppOverlayController.isActive)
         val root = activity.window.decorView as ViewGroup
         val top = root.getChildAt(root.childCount - 1)
         assertTrue("the view must still be attached when show() returns", top is InAppTemplateView)
@@ -374,28 +411,36 @@ class InAppOverlayControllerTest {
         val appContext = RuntimeEnvironment.getApplication()
 
         Mockito.mockStatic(AndroidPlatformModule::class.java).use { platformModule ->
-            platformModule.`when`<Context> { AndroidPlatformModule.getApplicationContext() }.thenReturn(appContext)
-            platformModule.`when`<Boolean> { AndroidPlatformModule.isApplicationInForeground() }.thenReturn(true)
+            platformModule
+                .`when`<Context> { AndroidPlatformModule.getApplicationContext() }
+                .thenReturn(appContext)
+            platformModule
+                .`when`<Boolean> { AndroidPlatformModule.isApplicationInForeground() }
+                .thenReturn(true)
 
-            val closer = object : InAppMessageDelegate {
-                override fun willPresent(messageId: String?) = InAppOverlayController.dismissActive()
+            val closer =
+                object : InAppMessageDelegate {
+                    override fun willPresent(messageId: String?) =
+                        InAppOverlayController.dismissActive()
 
-                override fun didClose(messageId: String?) {
-                    closedIds.add(messageId)
+                    override fun didClose(messageId: String?) {
+                        closedIds.add(messageId)
+                    }
                 }
-            }
             delegate = closer
             InAppModule.delegate = closer
 
             val deferred = mutableListOf<Runnable>()
             Mockito.mockStatic(BackgroundExecutor::class.java).use { bg ->
-                bg.`when`<Unit> { BackgroundExecutor.main(any()) }.thenAnswer {
-                    deferred.add(it.getArgument(0) as Runnable)
-                    null
-                }
+                bg.`when`<Unit> { BackgroundExecutor.main(any()) }
+                    .thenAnswer {
+                        deferred.add(it.getArgument(0) as Runnable)
+                        null
+                    }
                 InAppModule.queueManager(appContext).enqueueForeground(banner("reentrant"))
             }
-            assertTrue("the show must have been confirmed, not unwound", InAppOverlayController.isActive)
+            assertTrue(
+                "the show must have been confirmed, not unwound", InAppOverlayController.isActive)
 
             deferred.single().run()
             // Robolectric does not drive animateOut to completion; the detach is what finalizes.
@@ -408,7 +453,8 @@ class InAppOverlayControllerTest {
             // left in place would re-enter show() through the real BackgroundExecutor forever.
             InAppModule.delegate = null
             InAppModule.queueManager(appContext).enqueueForeground(banner("next"))
-            assertTrue("the freed slot must accept the next in-app", InAppOverlayController.isActive)
+            assertTrue(
+                "the freed slot must accept the next in-app", InAppOverlayController.isActive)
         }
     }
 
@@ -418,9 +464,11 @@ class InAppOverlayControllerTest {
     /// advance() cannot stack the next overlay over an unreachable orphan.
     @Test
     fun showDetachesViewWhenPresentCallbackThrows() {
-        val throwing = object : InAppMessageDelegate {
-            override fun willPresent(messageId: String?) = throw RuntimeException("integrator blew up")
-        }
+        val throwing =
+            object : InAppMessageDelegate {
+                override fun willPresent(messageId: String?) =
+                    throw RuntimeException("integrator blew up")
+            }
         InAppModule.delegate = throwing
 
         try {
@@ -439,15 +487,18 @@ class InAppOverlayControllerTest {
         assertEquals(0, overlays)
     }
 
-    /// S3 regression: the same orphan-detach guarantee must hold when the present side effect throws
+    /// S3 regression: the same orphan-detach guarantee must hold when the present side effect
+    // throws
     /// an Error (a TODO()/assert), not an Exception. The catch is widened to Throwable, so an Error
     /// still detaches the view and clears activeView before propagating — without it the widened
     /// channel catch would release the slot but leave an unreachable orphan on the decorView.
     @Test
     fun showDetachesViewWhenPresentCallbackThrowsError() {
-        val throwing = object : InAppMessageDelegate {
-            override fun willPresent(messageId: String?): Unit = throw NotImplementedError("integrator not done")
-        }
+        val throwing =
+            object : InAppMessageDelegate {
+                override fun willPresent(messageId: String?): Unit =
+                    throw NotImplementedError("integrator not done")
+            }
         InAppModule.delegate = throwing
 
         try {
@@ -473,14 +524,14 @@ class InAppOverlayControllerTest {
     /// the channel's catch logs and drops it. No view is attached (the throw precedes addView).
     @Test
     fun showThrowsForNonOverlayLayout() {
-        val carousel = InAppMessage(
-            "carousel",
-            InAppLayout.Carousel(CarouselContent(emptyList(), false)),
-            null,
-            null,
-            null,
-            "{}"
-        )
+        val carousel =
+            InAppMessage(
+                "carousel",
+                InAppLayout.Carousel(CarouselContent(emptyList(), false)),
+                null,
+                null,
+                null,
+                "{}")
 
         try {
             InAppOverlayController.show(carousel, {})

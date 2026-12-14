@@ -12,10 +12,10 @@ import org.json.JSONObject
 internal class NativeInAppPresenterImpl : NativeInAppPresenter {
 
     override fun present(configJson: String, resource: Resource): Boolean {
-        val message = InAppConfigParser.parse(
-            ensureInAppId(configJson, resource.code),
-            PushwooshInAppUi.isCurrentSchemeDark()
-        ) ?: return false
+        val message =
+            InAppConfigParser.parse(
+                ensureInAppId(configJson, resource.code), PushwooshInAppUi.isCurrentSchemeDark())
+                ?: return false
         NativeInAppAnalytics.register(message.rawJson, resource)
         PushwooshInAppUi.route(message)
         return true
@@ -32,11 +32,12 @@ internal class NativeInAppPresenterImpl : NativeInAppPresenter {
  */
 internal fun ensureInAppId(configJson: String, code: String?): String {
     if (code.isNullOrEmpty()) return configJson
-    val root = try {
-        JSONObject(configJson)
-    } catch (e: Exception) {
-        return configJson
-    }
+    val root =
+        try {
+            JSONObject(configJson)
+        } catch (e: Exception) {
+            return configJson
+        }
     val existing = root.opt("inAppId")
     if (existing is String && existing.isNotEmpty()) return configJson
     // JSONObject.toString() is declared @Nullable on Android (returns null if serialization

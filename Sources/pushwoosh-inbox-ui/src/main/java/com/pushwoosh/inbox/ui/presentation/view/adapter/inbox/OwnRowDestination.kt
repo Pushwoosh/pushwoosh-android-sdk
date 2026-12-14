@@ -31,8 +31,8 @@ import com.pushwoosh.inbox.data.InboxMessageType
 
 /**
  * A card kind that carries its own destination — a video to play, a pass to add — and therefore
- * owns the whole row: the destination opens wherever the tap lands, and the message-level
- * `l` / `rm` payload is not performed on top of it.
+ * owns the whole row: the destination opens wherever the tap lands, and the message-level `l` /
+ * `rm` payload is not performed on top of it.
  *
  * Cards without a destination of their own do not implement this and fall through to the row
  * action, which performs the message payload.

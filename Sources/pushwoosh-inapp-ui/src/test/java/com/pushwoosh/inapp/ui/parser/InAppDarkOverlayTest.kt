@@ -14,7 +14,8 @@ class InAppDarkOverlayTest {
 
     private fun block(json: String) = JSONObject(json)
 
-    private val modalBlock = """
+    private val modalBlock =
+        """
         {"showClose":true,"dimBackground":true,"background":"#FFFFFFFF","image":"light.png",
          "title":{"text":"Hi","color":"#111111FF"},
          "message":{"text":"body","color":"#333333FF"},
@@ -22,14 +23,17 @@ class InAppDarkOverlayTest {
                      "border":{"color":"#0E72E5FF","radius":12},
                      "action":{"type":"url","url":"app://x"}}],
          "dark":%s}
-    """.trimIndent()
+    """
+            .trimIndent()
 
     private fun modalWithDark(dark: String) = block(modalBlock.format(dark))
 
     @Test
     fun mergesVisualLeavesAndNestedColors() {
-        val merged = InAppDarkOverlay.merge(modalWithDark(
-            """{"background":"#101014FF","image":"dark.png","title":{"color":"#F2F2F7FF"}}"""))!!
+        val merged =
+            InAppDarkOverlay.merge(
+                modalWithDark(
+                    """{"background":"#101014FF","image":"dark.png","title":{"color":"#F2F2F7FF"}}"""))!!
         assertEquals("#101014FF", merged.getString("background"))
         assertEquals("dark.png", merged.getString("image"))
         assertEquals("#F2F2F7FF", merged.getJSONObject("title").getString("color"))
@@ -54,8 +58,10 @@ class InAppDarkOverlayTest {
 
     @Test
     fun textActionUnknownAndNestedDarkKeysAreIgnored() {
-        val merged = InAppDarkOverlay.merge(modalWithDark(
-            """{"title":{"text":"Dark Hi"},"action":{"type":"close"},"wat":42,
+        val merged =
+            InAppDarkOverlay.merge(
+                modalWithDark(
+                    """{"title":{"text":"Dark Hi"},"action":{"type":"close"},"wat":42,
                 "dark":{"background":"#000000FF"}}"""))!!
         assertEquals("Hi", merged.getJSONObject("title").getString("text"))
         assertFalse(merged.has("wat"))
@@ -65,8 +71,10 @@ class InAppDarkOverlayTest {
 
     @Test
     fun buttonsMergePositionallyVisualKeysOnly() {
-        val merged = InAppDarkOverlay.merge(modalWithDark(
-            """{"buttons":[{"background":"#8AB4F8FF","text":{"color":"#000000FF","text":"Stop"},
+        val merged =
+            InAppDarkOverlay.merge(
+                modalWithDark(
+                    """{"buttons":[{"background":"#8AB4F8FF","text":{"color":"#000000FF","text":"Stop"},
                             "border":{"color":"#8AB4F8FF","radius":99},
                             "action":{"type":"close"}}]}"""))!!
         val button = merged.getJSONArray("buttons").getJSONObject(0)
@@ -81,8 +89,10 @@ class InAppDarkOverlayTest {
     @Test
     fun arrayLengthMismatchIsBroken() {
         assertNull(InAppDarkOverlay.merge(modalWithDark("""{"buttons":[]}""")))
-        assertNull(InAppDarkOverlay.merge(modalWithDark(
-            """{"buttons":[{"background":"#000000FF"},{"background":"#000000FF"}]}""")))
+        assertNull(
+            InAppDarkOverlay.merge(
+                modalWithDark(
+                    """{"buttons":[{"background":"#000000FF"},{"background":"#000000FF"}]}""")))
     }
 
     @Test
@@ -93,8 +103,9 @@ class InAppDarkOverlayTest {
 
     @Test
     fun nestedItemsButtonsMergePositionally() {
-        val stories = block(
-            """{"showClose":true,"loop":false,
+        val stories =
+            block(
+                """{"showClose":true,"loop":false,
                 "items":[{"duration":5,"image":"s1.png",
                           "buttons":[{"text":{"text":"Buy","color":"#FFFFFFFF"},"background":"#0E72E5FF",
                                       "border":{"color":"#0E72E5FF","radius":8},
@@ -105,15 +116,18 @@ class InAppDarkOverlayTest {
         val item = merged.getJSONArray("items").getJSONObject(0)
         assertEquals("s1-dark.png", item.getString("image"))
         assertEquals(5, item.getInt("duration"))
-        assertEquals("#8AB4F8FF", item.getJSONArray("buttons").getJSONObject(0).getString("background"))
-        assertEquals("Buy",
+        assertEquals(
+            "#8AB4F8FF", item.getJSONArray("buttons").getJSONObject(0).getString("background"))
+        assertEquals(
+            "Buy",
             item.getJSONArray("buttons").getJSONObject(0).getJSONObject("text").getString("text"))
     }
 
     @Test
     fun videoContentUrlIsNotThemable() {
-        val video = block(
-            """{"showClose":true,"loop":false,"muted":true,"url":"v.mp4","poster":"p.png",
+        val video =
+            block(
+                """{"showClose":true,"loop":false,"muted":true,"url":"v.mp4","poster":"p.png",
                 "fallback":"f.png","buttons":[],
                 "dark":{"url":"dark.mp4","poster":"p-dark.png","fallback":"f-dark.png"}}""")
         val merged = InAppDarkOverlay.merge(video)!!
@@ -124,8 +138,9 @@ class InAppDarkOverlayTest {
 
     @Test
     fun coverMergesRecursively() {
-        val fullscreen = block(
-            """{"showClose":true,"buttons":[],
+        val fullscreen =
+            block(
+                """{"showClose":true,"buttons":[],
                 "cover":{"background":"#FFFFFFFF","image":"hero.png"},
                 "dark":{"cover":{"background":"#101014FF","image":"hero-dark.png"}}}""")
         val merged = InAppDarkOverlay.merge(fullscreen)!!
@@ -166,8 +181,8 @@ class InAppDarkOverlayTest {
 
     @Test
     fun scalarInDarkOverObjectInLightIsIgnored() {
-        val merged = InAppDarkOverlay.merge(modalWithDark(
-            """{"title":"#FFF","background":"#101014FF"}"""))!!
+        val merged =
+            InAppDarkOverlay.merge(modalWithDark("""{"title":"#FFF","background":"#101014FF"}"""))!!
         assertNotNull(merged)
         assertEquals("#101014FF", merged.getString("background"))
         assertEquals("Hi", merged.getJSONObject("title").getString("text"))

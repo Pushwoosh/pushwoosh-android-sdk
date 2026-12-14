@@ -10,12 +10,12 @@ import com.pushwoosh.internal.network.NetworkException
 import com.pushwoosh.internal.network.NetworkModule
 import com.pushwoosh.internal.network.RequestBlockedException
 import com.pushwoosh.internal.utils.PWLog
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executor
 import kotlin.math.ln
 import kotlin.random.Random
+import org.json.JSONArray
+import org.json.JSONObject
 
 internal interface InlineEventSink {
     /** [onResult] runs on the main thread; `false` means the event was queued or dropped. */
@@ -29,19 +29,22 @@ internal interface InlineEventSender {
 internal class CoreInlineEventSender(private val metaData: () -> Bundle?) : InlineEventSender {
     override fun send(event: JSONObject, root: String?, callback: (NetworkException?) -> Unit) {
         val request = TrackInlineEventRequest(event, InlineEndpoint.overrideUrl(metaData()) == null)
-        NetworkModule.getRequestManager().sendRequest(request, root) { result -> callback(result.exception) }
+        NetworkModule.getRequestManager().sendRequest(request, root) { result ->
+            callback(result.exception)
+        }
     }
 }
 
 /**
- * Delivers `trackInlineEvent` calls and keeps the ones that could not be delivered on disk. A queued event
- * stays on the root of its first attempt, waits for the network without spending attempts, and is retried
- * with a growing backoff until it is delivered, refused for good, out of attempts or older than 3 days.
- * While connectivity cannot be read ([isOnline] = `null`) a lost request spends no attempt either: the
- * event is retried with the backoff until it is delivered or too old.
- * An event core refuses to send (stopped server communication, missing reverse proxy) spends no attempt
- * and is retried only by [flush], not by the queue's own timer; once device data is removed the queue is
- * cleared and nothing is kept. All methods run on the main thread; [writer] only persists snapshots.
+ * Delivers `trackInlineEvent` calls and keeps the ones that could not be delivered on disk. A
+ * queued event stays on the root of its first attempt, waits for the network without spending
+ * attempts, and is retried with a growing backoff until it is delivered, refused for good, out of
+ * attempts or older than 3 days. While connectivity cannot be read ([isOnline] = `null`) a lost
+ * request spends no attempt either: the event is retried with the backoff until it is delivered or
+ * too old. An event core refuses to send (stopped server communication, missing reverse proxy)
+ * spends no attempt and is retried only by [flush], not by the queue's own timer; once device data
+ * is removed the queue is cleared and nothing is kept. All methods run on the main thread; [writer]
+ * only persists snapshots.
  */
 internal class InlineEventQueue(
     file: File,
@@ -64,7 +67,10 @@ internal class InlineEventQueue(
     ) {
         var inFlight = false
 
-        /** Requests lost while connectivity could not be read; they time the backoff instead of [attempts]. */
+        /**
+         * Requests lost while connectivity could not be read; they time the backoff instead of
+         * [attempts].
+         */
         var unknownLosses = 0
 
         /** Refused by core's gates; retried by the next [flush], not by the timer. */
@@ -93,13 +99,15 @@ internal class InlineEventQueue(
     }
 
     /**
-     * Sends every entry that is due, blocked ones too; call when the network is back, a session starts, the
-     * process starts or core starts server communication again.
-     * [networkBack] = the system just reported a network, which the connectivity state may not show yet.
+     * Sends every entry that is due, blocked ones too; call when the network is back, a session
+     * starts, the process starts or core starts server communication again. [networkBack] = the
+     * system just reported a network, which the connectivity state may not show yet.
      */
     fun flush(networkBack: Boolean = false) = sendDue(networkBack, withBlocked = true)
 
-    /** Device data was removed: every queued event is deleted from memory and file and never sent. */
+    /**
+     * Device data was removed: every queued event is deleted from memory and file and never sent.
+     */
     fun clear() {
         entries.forEach { it.dropped = true }
         entries.clear()
@@ -113,9 +121,14 @@ internal class InlineEventQueue(
         if (entries.removeAll { now - it.createdAt >= TTL_MS && !it.inFlight }) persist()
         val online = networkBack || isOnline() != false
         if (online) {
-            entries.filter { it.nextAt <= now && !it.inFlight && (withBlocked || !it.blocked) }.forEach { entry ->
-                if (!entry.dropped) attempt(entry) { delivered -> if (delivered) onQueuedDelivered?.invoke(entry.event) }
-            }
+            entries
+                .filter { it.nextAt <= now && !it.inFlight && (withBlocked || !it.blocked) }
+                .forEach { entry ->
+                    if (!entry.dropped)
+                        attempt(entry) { delivered ->
+                            if (delivered) onQueuedDelivered?.invoke(entry.event)
+                        }
+                }
         }
         reschedule(online)
     }
@@ -174,8 +187,9 @@ internal class InlineEventQueue(
     }
 
     /**
-     * Keeps a refused event for the next [flush], without a timer; on a removed device the event is dropped
-     * and the queue cleared. A held event's stored state does not change, so only a new one is written.
+     * Keeps a refused event for the next [flush], without a timer; on a removed device the event is
+     * dropped and the queue cleared. A held event's stored state does not change, so only a new one
+     * is written.
      */
     private fun holdBlocked(entry: Entry) {
         if (isDeviceRemoved()) {
@@ -201,11 +215,13 @@ internal class InlineEventQueue(
     }
 
     /**
-     * True when core's request manager is not initialised yet: it answers with a bare [NetworkException].
-     * Such an event is held for a while without spending an attempt. A request refused by core's gates is a
-     * [RequestBlockedException]; every other failure is a [ConnectionException].
+     * True when core's request manager is not initialised yet: it answers with a bare
+     * [NetworkException]. Such an event is held for a while without spending an attempt. A request
+     * refused by core's gates is a [RequestBlockedException]; every other failure is a
+     * [ConnectionException].
      */
-    private fun isNotReady(error: NetworkException) = error.javaClass == NetworkException::class.java
+    private fun isNotReady(error: NetworkException) =
+        error.javaClass == NetworkException::class.java
 
     private fun backoffMillis(attempts: Int): Long {
         val base = BASE_BACKOFF_MS * (1 + ln(attempts.toDouble()) / ln(2.0))
@@ -217,8 +233,12 @@ internal class InlineEventQueue(
         wakeUp?.cancel()
         wakeUp = null
         if (!online) return
-        val next = entries.filter { !it.inFlight && !it.blocked }.minOfOrNull { it.nextAt } ?: return
-        wakeUp = scheduler.postDelayed(next - clock.nowMillis()) { sendDue(networkBack = false, withBlocked = false) }
+        val next =
+            entries.filter { !it.inFlight && !it.blocked }.minOfOrNull { it.nextAt } ?: return
+        wakeUp =
+            scheduler.postDelayed(next - clock.nowMillis()) {
+                sendDue(networkBack = false, withBlocked = false)
+            }
     }
 
     private fun persist() {
@@ -239,18 +259,23 @@ internal class InlineEventQueue(
 
     private fun load(): List<Entry> {
         val json = queueFile.read { JSONArray(it) } ?: return emptyList()
-        return (0 until json.length()).mapNotNull { index ->
-            json.optJSONObject(index)?.let { item ->
-                val event = item.optJSONObject("event") ?: return@let null
-                Entry(
-                    event = event,
-                    root = item.optString("root").takeIf { !item.isNull("root") && it.isNotEmpty() },
-                    attempts = item.optInt("attempts", 0),
-                    createdAt = item.optLong("createdAt", 0),
-                    nextAt = item.optLong("nextAt", 0),
-                )
+        return (0 until json.length())
+            .mapNotNull { index ->
+                json.optJSONObject(index)?.let { item ->
+                    val event = item.optJSONObject("event") ?: return@let null
+                    Entry(
+                        event = event,
+                        root =
+                            item.optString("root").takeIf {
+                                !item.isNull("root") && it.isNotEmpty()
+                            },
+                        attempts = item.optInt("attempts", 0),
+                        createdAt = item.optLong("createdAt", 0),
+                        nextAt = item.optLong("nextAt", 0),
+                    )
+                }
             }
-        }.takeLast(CAP)
+            .takeLast(CAP)
     }
 
     private companion object {

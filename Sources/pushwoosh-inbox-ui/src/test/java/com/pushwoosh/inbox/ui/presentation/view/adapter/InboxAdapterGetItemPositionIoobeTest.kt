@@ -145,7 +145,8 @@ class InboxAdapterGetItemPositionIoobeTest {
         assertEquals(false, removed)
     }
 
-    // ---- Row tap after a swipe: the click resolves the item the row shows now, not at bind time ----
+    // ---- Row tap after a swipe: the click resolves the item the row shows now, not at bind time
+    // ----
     // A swipe removes with notifyItemRemoved, so the rows below are moved, not rebound.
 
     @Test

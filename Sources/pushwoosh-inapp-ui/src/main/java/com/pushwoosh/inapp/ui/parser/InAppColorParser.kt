@@ -3,10 +3,10 @@ package com.pushwoosh.inapp.ui.parser
 import androidx.annotation.ColorInt
 
 /**
- * Parses the CSS hex forms `#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA` into an ARGB [Int]. The
- * leading `#` is mandatory (matches what the native-rich-media preview renders); anything else
- * — a bare hex string, a bad length, non-hex characters, empty or null — returns `null` so the
- * strict parser can reject the whole config.
+ * Parses the CSS hex forms `#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA` into an ARGB [Int]. The leading
+ * `#` is mandatory (matches what the native-rich-media preview renders); anything else — a bare hex
+ * string, a bad length, non-hex characters, empty or null — returns `null` so the strict parser can
+ * reject the whole config.
  *
  * Not `Color.parseColor`: that throws on `#RGB`/`#RGBA`, rejects `#RRGGBBAA`, and is awkward to
  * guard. `toLong(16)` here requires the whole string to be valid hex.
@@ -25,7 +25,12 @@ object InAppColorParser {
             3 -> argb(0xFF, nibble(value, 2), nibble(value, 1), nibble(value, 0))
             4 -> argb(nibble(value, 0), nibble(value, 3), nibble(value, 2), nibble(value, 1))
             6 -> argb(0xFF, (value shr 16) and 0xFF, (value shr 8) and 0xFF, value and 0xFF)
-            8 -> argb(value and 0xFF, (value shr 24) and 0xFF, (value shr 16) and 0xFF, (value shr 8) and 0xFF)
+            8 ->
+                argb(
+                    value and 0xFF,
+                    (value shr 24) and 0xFF,
+                    (value shr 16) and 0xFF,
+                    (value shr 8) and 0xFF)
             else -> null
         }
     }
@@ -34,5 +39,6 @@ object InAppColorParser {
     private fun nibble(value: Long, index: Int): Long = ((value shr (index * 4)) and 0xF) * 0x11
 
     private fun argb(a: Long, r: Long, g: Long, b: Long): Int =
-        (((a and 0xFF) shl 24) or ((r and 0xFF) shl 16) or ((g and 0xFF) shl 8) or (b and 0xFF)).toInt()
+        (((a and 0xFF) shl 24) or ((r and 0xFF) shl 16) or ((g and 0xFF) shl 8) or (b and 0xFF))
+            .toInt()
 }

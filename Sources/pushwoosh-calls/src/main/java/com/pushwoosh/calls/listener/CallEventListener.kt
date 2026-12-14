@@ -7,8 +7,8 @@ import com.pushwoosh.calls.PushwooshVoIPMessage
  * Callback interface for handling VoIP call lifecycle events.
  *
  * Implement this interface to integrate your VoIP calling solution (WebRTC, Twilio, Agora, etc.)
- * with Pushwoosh VoIP push notifications. The SDK invokes these callbacks when users interact
- * with incoming calls or when system events occur.
+ * with Pushwoosh VoIP push notifications. The SDK invokes these callbacks when users interact with
+ * incoming calls or when system events occur.
  *
  * **Registration:**
  *
@@ -22,6 +22,7 @@ import com.pushwoosh.calls.PushwooshVoIPMessage
  * ```
  *
  * **Typical Implementation:**
+ *
  * ```kotlin
  * class YourCallEventListener : CallEventListener {
  *     override fun onAnswer(voIPMessage: PushwooshVoIPMessage, videoState: Int) {
@@ -104,8 +105,8 @@ interface CallEventListener {
     /**
      * Called when the remote party cancels the call before it's answered.
      *
-     * Triggered by a push notification with `cancelCall=true`. Use this to show
-     * a missed call notification or update your call history.
+     * Triggered by a push notification with `cancelCall=true`. Use this to show a missed call
+     * notification or update your call history.
      *
      * @param voIPMessage call details including callId
      */
@@ -114,8 +115,8 @@ interface CallEventListener {
     /**
      * Called when call cancellation fails.
      *
-     * Triggered when the system cannot cancel the call (e.g., already answered).
-     * Use for error logging if needed.
+     * Triggered when the system cannot cancel the call (e.g., already answered). Use for error
+     * logging if needed.
      *
      * @param callId the call ID that failed to cancel
      * @param reason why cancellation failed

@@ -26,6 +26,8 @@
 
 package com.pushwoosh.inbox.internal.action;
 
+import androidx.annotation.Nullable;
+
 import com.pushwoosh.inbox.notification.InboxPayloadDataProvider;
 import com.pushwoosh.internal.richmedia.ResourceAction;
 import com.pushwoosh.internal.utils.PWLog;
@@ -37,15 +39,21 @@ import org.json.JSONObject;
  * Handles Rich Media action from Inbox message click.
  */
 class RichmediaActionStrategy implements InboxActionStrategy {
-	@Override
-	public void performAction(JSONObject actionParams) throws JSONException {
-		final JSONObject richMediaJson = InboxPayloadDataProvider.getRichMedia(actionParams);
-		if (richMediaJson == null) {
-			PWLog.noise("Incorrect richMedia action");
-			return;
-		}
+    @Nullable private final String messageHash;
 
-		String richMedia = richMediaJson.toString();
-		ResourceAction.performRichMediaAction(richMedia);
-	}
+    RichmediaActionStrategy(@Nullable String messageHash) {
+        this.messageHash = messageHash;
+    }
+
+    @Override
+    public void performAction(JSONObject actionParams) throws JSONException {
+        final JSONObject richMediaJson = InboxPayloadDataProvider.getRichMedia(actionParams);
+        if (richMediaJson == null) {
+            PWLog.noise("Incorrect richMedia action");
+            return;
+        }
+
+        String richMedia = richMediaJson.toString();
+        ResourceAction.performRichMediaAction(richMedia, messageHash);
+    }
 }

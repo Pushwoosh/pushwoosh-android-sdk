@@ -29,6 +29,8 @@ package com.pushwoosh.notification.handlers.message.user;
 import android.os.Bundle;
 import android.text.TextUtils;
 
+import androidx.annotation.Nullable;
+
 import com.pushwoosh.PushwooshPlatform;
 import com.pushwoosh.inapp.InAppModule;
 import com.pushwoosh.inapp.network.InAppRepository;
@@ -40,7 +42,6 @@ import com.pushwoosh.internal.utils.BackgroundExecutor;
 import com.pushwoosh.internal.utils.LockScreenUtils;
 import com.pushwoosh.notification.PushBundleDataProvider;
 import com.pushwoosh.notification.PushMessage;
-import com.pushwoosh.repository.NotificationPrefs;
 import com.pushwoosh.repository.RepositoryModule;
 import com.pushwoosh.repository.SilentRichMediaStorage;
 import com.pushwoosh.richmedia.RichMediaController;
@@ -67,12 +68,8 @@ class RichMediaMessageHandler extends NotificationMessageHandler {
     public void handlePushMessage(final PushMessage pushMessage) {
         Bundle pushBundle = pushMessage.toBundle();
         String richMedia = PushBundleDataProvider.getRichMedia(pushBundle);
-        NotificationPrefs notificationPrefs = RepositoryModule.getNotificationPreferences();
         if (!TextUtils.isEmpty(richMedia)) {
             loadRichMedia(richMedia);
-            if (PushBundleDataProvider.isSilent(pushBundle)) {
-                notificationPrefs.messageHash().set(PushBundleDataProvider.getPushHash(pushBundle));
-            }
         }
 
         super.handlePushMessage(pushMessage);
@@ -93,22 +90,22 @@ class RichMediaMessageHandler extends NotificationMessageHandler {
 
         if (pushMessage.isLockScreen()) {
             if (LockScreenUtils.isScreenLocked()) {
-                showResource(richMedia, sound, true);
+                showResource(richMedia, pushMessage.getPushHash(), sound, true);
             } else {
                 RepositoryModule.getLockScreenMediaStorage().cacheResource(pushMessage);
             }
         } else if (isSilentAndForceShowRmFlagPresent(pushMessage)) {
             if (AndroidPlatformModule.isApplicationInForeground()) {
-                showResource(richMedia, sound, false);
+                showResource(richMedia, pushMessage.getPushHash(), sound, false);
             } else {
                 RepositoryModule.getSilentRichMediaStorage().replaceResource(pushMessage);
             }
         }
     }
 
-    private void showResource(String richMedia, String sound, boolean isLockScreen) {
+    private void showResource(String richMedia, @Nullable String messageHash, String sound, boolean isLockScreen) {
         ResourceWrapper resourceWrapper = new ResourceWrapper.Builder()
-                .setRichMedia(richMedia)
+                .setRichMedia(richMedia, messageHash)
                 .setSound(sound)
                 .setLockScreen(isLockScreen)
                 .build();

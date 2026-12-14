@@ -36,13 +36,13 @@ import androidx.recyclerview.widget.RecyclerView
 import com.pushwoosh.inbox.PushwooshInbox
 import com.pushwoosh.inbox.data.InboxMessage
 import com.pushwoosh.inbox.data.InboxMessageType
+import com.pushwoosh.inbox.ui.InboxCardButton
+import com.pushwoosh.inbox.ui.OnInboxButtonClickListener
 import com.pushwoosh.inbox.ui.OnInboxMessageClickListener
 import com.pushwoosh.inbox.ui.PushwooshInboxUi
 import com.pushwoosh.inbox.ui.R
 import com.pushwoosh.inbox.ui.fakeInboxMessage
 import com.pushwoosh.inbox.ui.model.repository.InboxRepository
-import com.pushwoosh.inbox.ui.InboxCardButton
-import com.pushwoosh.inbox.ui.OnInboxButtonClickListener
 import com.pushwoosh.inbox.ui.presentation.view.activity.InboxVideoActivity
 import com.pushwoosh.inbox.ui.presentation.view.adapter.BaseRecyclerAdapter
 import com.pushwoosh.inbox.ui.presentation.view.style.ColorSchemeProvider
@@ -70,8 +70,8 @@ import org.robolectric.annotation.LooperMode
  *
  * The status call is routed through [PushwooshInbox.markMessageOpened], which reports the open
  * without performing the message's own `l`/`rm` action — the element already navigates, and
- * [PushwooshInbox.performAction] here would open a second destination on top of it. It is
- * reported before the host is asked and before any guard, mirroring iOS.
+ * [PushwooshInbox.performAction] here would open a second destination on top of it. It is reported
+ * before the host is asked and before any guard, mirroring iOS.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -82,7 +82,8 @@ class InboxCardOpenStatusTest {
         const val CODE = "code-997"
         const val HTTPS_BUTTON = """{"buttons":[{"title":"Open","url":"https://example.com"}]}"""
         const val UNSAFE_BUTTON = """{"buttons":[{"title":"X","url":"file:///etc/passwd"}]}"""
-        const val CUSTOM_BUTTON = """{"buttons":[{"title":"Rate","action":"custom","payload":{"k":"v"}}]}"""
+        const val CUSTOM_BUTTON =
+            """{"buttons":[{"title":"Rate","action":"custom","payload":{"k":"v"}}]}"""
         const val DISMISS_BUTTON = """{"buttons":[{"title":"Dismiss","action":"dismiss"}]}"""
         const val MARK_READ_BUTTON = """{"buttons":[{"title":"Mark read","action":"markread"}]}"""
         const val VIDEO_PARAMS =
@@ -104,35 +105,36 @@ class InboxCardOpenStatusTest {
 
     private fun ctx(): Context = RuntimeEnvironment.getApplication()
 
-    private fun fakeColorScheme(): ColorSchemeProvider = object : ColorSchemeProvider {
-        override val cellBackground: Drawable? = null
-        override val titleColor: ColorStateList = ColorStateList.valueOf(0)
-        override val descriptionColor: ColorStateList = ColorStateList.valueOf(0)
-        override val dateColor: ColorStateList = ColorStateList.valueOf(0)
-        override val divider: Drawable? = null
-        override val accentColor: Int = 0xFF2196F3.toInt()
-        override val imageColor: ColorStateList = ColorStateList.valueOf(0)
-        override val defaultIcon: Drawable? = null
-        override val backgroundColor: Int = 0
-    }
+    private fun fakeColorScheme(): ColorSchemeProvider =
+        object : ColorSchemeProvider {
+            override val cellBackground: Drawable? = null
+            override val titleColor: ColorStateList = ColorStateList.valueOf(0)
+            override val descriptionColor: ColorStateList = ColorStateList.valueOf(0)
+            override val dateColor: ColorStateList = ColorStateList.valueOf(0)
+            override val divider: Drawable? = null
+            override val accentColor: Int = 0xFF2196F3.toInt()
+            override val imageColor: ColorStateList = ColorStateList.valueOf(0)
+            override val defaultIcon: Drawable? = null
+            override val backgroundColor: Int = 0
+        }
 
-    private fun msg(actionParams: String?): InboxMessage = fakeInboxMessage(
-        code = CODE,
-        title = "t",
-        message = "body text",
-        actionParams = actionParams
-    )
+    private fun msg(actionParams: String?): InboxMessage =
+        fakeInboxMessage(
+            code = CODE, title = "t", message = "body text", actionParams = actionParams)
 
-    private fun richMsg(actionParams: String?): InboxMessage = fakeInboxMessage(
-        code = CODE,
-        title = "t",
-        message = "body text",
-        actionParams = actionParams,
-        type = InboxMessageType.RICH_MEDIA
-    )
+    private fun richMsg(actionParams: String?): InboxMessage =
+        fakeInboxMessage(
+            code = CODE,
+            title = "t",
+            message = "body text",
+            actionParams = actionParams,
+            type = InboxMessageType.RICH_MEDIA)
 
     /** An adapter bound to one message, counting the row taps that reach the presenter. */
-    private fun boundHolder(message: InboxMessage, rowClicks: IntArray): BaseRecyclerAdapter.ViewHolder<InboxMessage> {
+    private fun boundHolder(
+        message: InboxMessage,
+        rowClicks: IntArray
+    ): BaseRecyclerAdapter.ViewHolder<InboxMessage> {
         val adapter = newAdapter()
         adapter.onItemClick = { rowClicks[0]++ }
         adapter.setCollection(listOf(message))
@@ -155,7 +157,8 @@ class InboxCardOpenStatusTest {
     private fun slide(holder: BaseRecyclerAdapter.ViewHolder<InboxMessage>, index: Int): View {
         val gallery = holder.itemView.findViewById<RecyclerView>(R.id.inboxCarouselGallery)
         val slideAdapter = gallery.adapter!!
-        val slideHolder = slideAdapter.createViewHolder(gallery, slideAdapter.getItemViewType(index))
+        val slideHolder =
+            slideAdapter.createViewHolder(gallery, slideAdapter.getItemViewType(index))
         slideAdapter.bindViewHolder(slideHolder, index)
         return slideHolder.itemView
     }
@@ -199,8 +202,7 @@ class InboxCardOpenStatusTest {
 
     @Test
     fun hostConsumingTheTap_stillMarksOpened() {
-        PushwooshInboxUi.onButtonClickListener =
-            OnInboxButtonClickListener { _, _ -> false }
+        PushwooshInboxUi.onButtonClickListener = OnInboxButtonClickListener { _, _ -> false }
         val button = firstButton(HTTPS_BUTTON)
 
         withInboxStatic { inbox ->
@@ -218,8 +220,10 @@ class InboxCardOpenStatusTest {
     @Test
     fun customButtonTap_marksMessageOpened() {
         var seen: InboxCardButton? = null
-        PushwooshInboxUi.onButtonClickListener =
-            OnInboxButtonClickListener { _, button -> seen = button; true }
+        PushwooshInboxUi.onButtonClickListener = OnInboxButtonClickListener { _, button ->
+            seen = button
+            true
+        }
         val button = firstButton(CUSTOM_BUTTON)
 
         withInboxStatic { inbox ->
@@ -341,9 +345,9 @@ class InboxCardOpenStatusTest {
         val adapter = InboxAdapter(ctx(), fakeColorScheme()) { url, _ -> openedAttachment = url }
         val holder = adapter.onCreateViewHolder(FrameLayout(ctx()), InboxAdapter.TEXT_VIEW_TYPE)
         holder.fillView(
-            fakeInboxMessage(code = CODE, title = "t", message = "body", bannerUrl = "https://cdn/b.jpg"),
-            0
-        )
+            fakeInboxMessage(
+                code = CODE, title = "t", message = "body", bannerUrl = "https://cdn/b.jpg"),
+            0)
         val banner = holder.itemView.findViewById<View>(R.id.inboxBannerImage)
 
         withInboxStatic { inbox ->
@@ -373,7 +377,8 @@ class InboxCardOpenStatusTest {
     fun linkButtonOnMessageWithRichMedia_performsTheMessageActionOnce() {
         val holder = holder(InboxAdapter.CLASSIC_VIEW_TYPE)
         holder.fillView(richMsg(HTTPS_BUTTON), 0)
-        val button = holder.itemView.findViewById<LinearLayout>(R.id.inboxClassicButtonsRow).getChildAt(0)
+        val button =
+            holder.itemView.findViewById<LinearLayout>(R.id.inboxClassicButtonsRow).getChildAt(0)
 
         withInboxStatic { inbox ->
             button.performClick()
@@ -390,7 +395,8 @@ class InboxCardOpenStatusTest {
         PushwooshInboxUi.onButtonClickListener = OnInboxButtonClickListener { _, _ -> false }
         val holder = holder(InboxAdapter.CLASSIC_VIEW_TYPE)
         holder.fillView(richMsg(HTTPS_BUTTON), 0)
-        val button = holder.itemView.findViewById<LinearLayout>(R.id.inboxClassicButtonsRow).getChildAt(0)
+        val button =
+            holder.itemView.findViewById<LinearLayout>(R.id.inboxClassicButtonsRow).getChildAt(0)
 
         withInboxStatic { inbox ->
             button.performClick()
@@ -420,7 +426,9 @@ class InboxCardOpenStatusTest {
     @Test
     fun slideWithOwnUrlOnMessageWithRichMedia_notifiesTheHost() {
         var seen: InboxMessage? = null
-        PushwooshInboxUi.onMessageClickListener = OnInboxMessageClickListener { message -> seen = message }
+        PushwooshInboxUi.onMessageClickListener = OnInboxMessageClickListener { message ->
+            seen = message
+        }
         val holder = boundHolder(richMsg(TWO_SLIDES), intArrayOf(0))
         val firstSlide = slide(holder, 0)
 
@@ -483,8 +491,13 @@ class InboxCardOpenStatusTest {
         val rowClicks = intArrayOf(0)
         val adapter = InboxAdapter(ctx(), fakeColorScheme()) { url, _ -> openedAttachment = url }
         adapter.onItemClick = { rowClicks[0]++ }
-        val message = fakeInboxMessage(code = CODE, title = "t", message = "body",
-            bannerUrl = "https://cdn/b.jpg", type = InboxMessageType.RICH_MEDIA)
+        val message =
+            fakeInboxMessage(
+                code = CODE,
+                title = "t",
+                message = "body",
+                bannerUrl = "https://cdn/b.jpg",
+                type = InboxMessageType.RICH_MEDIA)
         adapter.setCollection(listOf(message))
         val holder = attachedHolder(adapter)
         val banner = holder.itemView.findViewById<View>(R.id.inboxBannerImage)
@@ -496,6 +509,7 @@ class InboxCardOpenStatusTest {
         }
 
         assertEquals(1, rowClicks[0])
-        assertNull("the attachment preview does not open on top of the message action", openedAttachment)
+        assertNull(
+            "the attachment preview does not open on top of the message action", openedAttachment)
     }
 }

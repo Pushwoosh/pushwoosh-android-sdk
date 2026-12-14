@@ -22,8 +22,8 @@ import kotlin.math.min
 private const val TAG = "InAppVideoPlayerView"
 
 /**
- * The media engine behind the `video` template: poster until the first frame, looping playback,
- * an image fallback when the video will not play, and a strict teardown. Mirrors iOS's
+ * The media engine behind the `video` template: poster until the first frame, looping playback, an
+ * image fallback when the video will not play, and a strict teardown. Mirrors iOS's
  * `PWInAppVideoPlayerView` split — the template above knows nothing about [MediaPlayer], this view
  * knows nothing about buttons or scrims.
  *
@@ -40,7 +40,9 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
     /** The video cannot play and there is no fallback image — the host must dismiss the in-app. */
     var onFailed: (() -> Unit)? = null
 
-    /** [isMuted] changed (a tap, or audio focus lost to someone else) — the host redraws its icon. */
+    /**
+     * [isMuted] changed (a tap, or audio focus lost to someone else) — the host redraws its icon.
+     */
     var onMuteStateChanged: (() -> Unit)? = null
 
     private val texture = TextureView(context)
@@ -48,13 +50,15 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
     private val spinner = ProgressBar(context)
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
-        // We asked for TRANSIENT_MAY_DUCK, so a loss means someone needs the channel more than a
-        // promo clip does. Going silent (instead of ignoring it) keeps the chip honest too.
-        if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-            isMuted = true
+    private val focusListener =
+        AudioManager.OnAudioFocusChangeListener { change ->
+            // We asked for TRANSIENT_MAY_DUCK, so a loss means someone needs the channel more than
+            // a promo clip does; going silent keeps the mute chip honest.
+            if (change == AudioManager.AUDIOFOCUS_LOSS ||
+                change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                isMuted = true
+            }
         }
-    }
     private var hasAudioFocus = false
 
     private var player: MediaPlayer? = null
@@ -89,16 +93,17 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
             onMuteStateChanged?.invoke()
         }
 
-    /** No playback is coming: torn down, or failed with no way back. A player that has not been
-     *  built yet is *not* dead — the surface simply has not arrived. */
+    /**
+     * No playback is coming: torn down, or failed with no way back. A player that has not been
+     * built yet is *not* dead — the surface simply has not arrived.
+     */
     private val isDead: Boolean
         get() = released || playbackFailed
 
     init {
         setBackgroundColor(Color.BLACK)
-        // A clip longer than the screen timeout generates no input, so without this a full-screen
-        // video dims and locks the device mid-playback. MediaPlayer's own
-        // setScreenOnWhilePlaying only covers a SurfaceHolder, which a TextureView does not have.
+        // A clip longer than the screen timeout would dim and lock the device: MediaPlayer's
+        // setScreenOnWhilePlaying needs a SurfaceHolder, which a TextureView does not have.
         keepScreenOn = true
         addView(texture, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
@@ -109,22 +114,33 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
         spinner.isIndeterminate = true
         spinner.indeterminateTintList = ColorStateList.valueOf(Color.WHITE)
         spinner.visibility = View.GONE
-        addView(spinner, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        addView(
+            spinner,
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
 
-        texture.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-            override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
-                attachSurface(Surface(st))
+        texture.surfaceTextureListener =
+            object : TextureView.SurfaceTextureListener {
+                override fun onSurfaceTextureAvailable(
+                    st: SurfaceTexture,
+                    width: Int,
+                    height: Int
+                ) {
+                    attachSurface(Surface(st))
+                }
+
+                override fun onSurfaceTextureSizeChanged(
+                    st: SurfaceTexture,
+                    width: Int,
+                    height: Int
+                ) = applyAspectFit()
+
+                override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                    detachSurface()
+                    return true
+                }
+
+                override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
             }
-
-            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) = applyAspectFit()
-
-            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                detachSurface()
-                return true
-            }
-
-            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
-        }
     }
 
     /**
@@ -162,10 +178,16 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
 
     /**
      * Arms the engine. Playback itself waits for the surface, which cannot exist before the view is
-     * attached — so this never fails synchronously, and [onFailed] can never fire while the template
-     * is still inside its own constructor with no listener wired up yet.
+     * attached — so this never fails synchronously, and [onFailed] can never fire while the
+     * template is still inside its own constructor with no listener wired up yet.
      */
-    fun configure(videoUrl: String, posterUrl: String?, fallbackImageUrl: String?, loop: Boolean, muted: Boolean) {
+    fun configure(
+        videoUrl: String,
+        posterUrl: String?,
+        fallbackImageUrl: String?,
+        loop: Boolean,
+        muted: Boolean
+    ) {
         this.videoUrl = videoUrl
         this.fallbackUrl = fallbackImageUrl
         this.loops = loop
@@ -175,10 +197,12 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
         startPlaybackIfPossible()
     }
 
-    /** The surface arrives more than once (see [attachSurface]), so this is also what keeps a clip
-     *  that already failed from being built again on the same broken url every time the host window
-     *  comes back — behind the fallback image, where the chip can no longer take the focus to mute
-     *  it. */
+    /**
+     * The surface arrives more than once (see [attachSurface]), so this is also what keeps a clip
+     * that already failed from being built again on the same broken url every time the host window
+     * comes back — behind the fallback image, where the chip can no longer take the focus to mute
+     * it.
+     */
     private fun startPlaybackIfPossible() {
         if (isDead || player != null) return
         val url = videoUrl ?: return
@@ -191,8 +215,7 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
-                    .build()
-            )
+                    .build())
             mp.isLooping = loops
             applyVolume(mp)
             mp.setOnPreparedListener { prepared -> onPrepared(prepared) }
@@ -203,10 +226,8 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
             mp.setDataSource(url)
             mp.prepareAsync()
         } catch (e: Exception) {
-            // setDataSource/prepareAsync throw on a malformed url, an unreachable host or a
-            // container the device cannot open — the same user-visible outcome as an async onError,
-            // so it funnels into the same branch. A throwing player is unusable and must not be left
-            // holding the surface.
+            // The same user-visible failure as an async onError, so it takes that branch; a
+            // throwing player is unusable and must not keep holding the surface.
             mp.release()
             PWLog.warn(TAG, "video: cannot open '$url' ($e)")
             handlePlaybackFailure()
@@ -219,9 +240,8 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
         if (released) return
         spinner.visibility = View.GONE
         if (hostPaused) {
-            // Preparing takes seconds over the network, so the app can reach the background first.
-            // Starting here would play a looping clip out loud over whatever the user switched to,
-            // and [pauseForHost] has already come and gone — the resume takes it from here.
+            // The app may be in the background by now: starting would play out loud over another
+            // app, and pauseForHost has already passed, so the resume starts playback instead.
             wasPlayingBeforeHostPause = true
             return
         }
@@ -229,8 +249,8 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
     }
 
     /**
-     * The poster comes off only when frames are actually about to arrive; hiding it any earlier
-     * (on `prepared` alone) leaves the user staring at black while playback waits for the host.
+     * The poster comes off only when frames are actually about to arrive; hiding it any earlier (on
+     * `prepared` alone) leaves the user staring at black while playback waits for the host.
      *
      * Every sound this template makes starts here — the first prepare and the return from the
      * background alike — so this is where the focus is taken. Asking for it at any of the places a
@@ -258,7 +278,8 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
 
     private fun onPlayerInfo(what: Int): Boolean {
         if (released) return false
-        // The Android counterpart of iOS's FailedToPlayToEndTime → spinner (PWInAppVideoPlayerView.swift:162).
+        // The Android counterpart of iOS's FailedToPlayToEndTime → spinner
+        // (PWInAppVideoPlayerView.swift:162).
         when (what) {
             MediaPlayer.MEDIA_INFO_BUFFERING_START -> spinner.visibility = View.VISIBLE
             MediaPlayer.MEDIA_INFO_BUFFERING_END -> spinner.visibility = View.GONE
@@ -280,9 +301,11 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
         keepScreenOn = false
     }
 
-    /** `internal` for the same reason as [handlePlaybackFailure]: `ShadowMediaPlayer` can invoke the
-     *  prepared/error/info/completion listeners but has no video-size one, and reaching this through
-     *  the framework's private listener field would tie the test to an AOSP internal. */
+    /**
+     * `internal` for the same reason as [handlePlaybackFailure]: `ShadowMediaPlayer` can invoke the
+     * prepared/error/info/completion listeners but has no video-size one, and reaching this through
+     * the framework's private listener field would tie the test to an AOSP internal.
+     */
     internal fun onVideoSize(width: Int, height: Int) {
         videoWidth = width
         videoHeight = height
@@ -298,9 +321,7 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
     internal fun handlePlaybackFailure() {
         playbackFailed = true
         spinner.visibility = View.GONE
-        // Nothing is going to make sound or move from here on: stop ducking the user's music, let
-        // the screen sleep again, and hand the decoder and the surface back. A MediaPlayer in Error
-        // is as unusable as one that threw on open, and that branch already releases it.
+        // A MediaPlayer in Error is unusable, like one that threw on open, so it is released too.
         abandonAudioFocus()
         keepScreenOn = false
         releasePlayer()
@@ -346,11 +367,12 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
         // in the background; the resume below takes the focus again if we are still unmuted.
         abandonAudioFocus()
         val mp = player ?: return
-        wasPlayingBeforeHostPause = try {
-            mp.isPlaying
-        } catch (e: IllegalStateException) {
-            false
-        }
+        wasPlayingBeforeHostPause =
+            try {
+                mp.isPlaying
+            } catch (e: IllegalStateException) {
+                false
+            }
         if (!wasPlayingBeforeHostPause) return
         try {
             mp.pause()
@@ -359,8 +381,10 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
         }
     }
 
-    /** Resumes only what [pauseForHost] actually stopped — a paused-by-buffering clip stays paused.
-     *  The focus comes back with the sound, inside [startPlayback]. */
+    /**
+     * Resumes only what [pauseForHost] actually stopped — a paused-by-buffering clip stays paused.
+     * The focus comes back with the sound, inside [startPlayback].
+     */
     fun resumeForHost() {
         hostPaused = false
         if (!wasPlayingBeforeHostPause) return
@@ -370,9 +394,9 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
 
     /**
      * Idempotent, and reached from two places that overlap on every dismissal: the template's exit
-     * animation (so the sound dies with the tap, not 220ms later) and [onDetachedFromWindow]. Losing
-     * the window surface is deliberately *not* one of them — see [attachSurface]. [released] also
-     * muzzles callbacks that were already in flight.
+     * animation (so the sound dies with the tap, not 220ms later) and [onDetachedFromWindow].
+     * Losing the window surface is deliberately *not* one of them — see [attachSurface]. [released]
+     * also muzzles callbacks that were already in flight.
      */
     fun teardown() {
         if (released) return
@@ -400,13 +424,16 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
         teardown()
     }
 
-    /** Sound is coming out right now — asked of the player instead of tracked beside it, so no
-     *  state can drift away from it (preparing, paused for the host, finished, released). */
-    private fun isSounding(): Boolean = try {
-        player?.isPlaying == true
-    } catch (e: IllegalStateException) {
-        false
-    }
+    /**
+     * Sound is coming out right now — asked of the player instead of tracked beside it, so no state
+     * can drift away from it (preparing, paused for the host, finished, released).
+     */
+    private fun isSounding(): Boolean =
+        try {
+            player?.isPlaying == true
+        } catch (e: IllegalStateException) {
+            false
+        }
 
     private fun applyVolume(mp: MediaPlayer) {
         val volume = if (isMuted) 0f else 1f
@@ -417,17 +444,19 @@ internal class InAppVideoPlayerView(context: Context) : FrameLayout(context) {
         }
     }
 
-    /** The deprecated overload on purpose: `AudioFocusRequest` is API 26+ and would buy a version
-     *  split for the identical result on a minSdk 23 module. */
+    /**
+     * The deprecated overload on purpose: `AudioFocusRequest` is API 26+ and would buy a version
+     * split for the identical result on a minSdk 23 module.
+     */
     @Suppress("DEPRECATION")
     private fun requestAudioFocus() {
         if (hasAudioFocus) return
         val manager = audioManager ?: return
-        val granted = manager.requestAudioFocus(
-            focusListener,
-            AudioManager.STREAM_MUSIC,
-            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
-        )
+        val granted =
+            manager.requestAudioFocus(
+                focusListener,
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
         hasAudioFocus = granted == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
     }
 

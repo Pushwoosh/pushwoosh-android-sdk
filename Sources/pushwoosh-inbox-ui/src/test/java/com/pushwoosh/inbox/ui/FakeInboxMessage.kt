@@ -76,8 +76,11 @@ fun fakeInboxMessage(
         override fun compareTo(other: InboxMessage): Int = code.compareTo(other.code)
     }
 
-/** `u.buttons` of a typical server message: one button per action (copy with colors, open, custom). */
-const val THREE_SERVER_BUTTONS = """[
+/**
+ * `u.buttons` of a typical server message: one button per action (copy with colors, open, custom).
+ */
+const val THREE_SERVER_BUTTONS =
+    """[
     {"id":"0","title":"Copy code","text_color":"#FFFFFF","bg_color":"#1A73E8","action":"copy","copy_text":"WEEKEND20"},
     {"id":"1","title":"Go to catalog","action":"open","url":"https://example.com/catalog"},
     {"id":"2","title":"Remind later","action":"custom","data":{"remind":"1d"}}

@@ -54,10 +54,12 @@ class InAppOverlayActivityTest {
 
         // Run every main-thread post inline so dismiss() resolves deterministically.
         backgroundExecutor = Mockito.mockStatic(BackgroundExecutor::class.java)
-        backgroundExecutor.`when`<Unit> { BackgroundExecutor.main(any()) }.thenAnswer {
-            (it.getArgument(0) as Runnable).run()
-            null
-        }
+        backgroundExecutor
+            .`when`<Unit> { BackgroundExecutor.main(any()) }
+            .thenAnswer {
+                (it.getArgument(0) as Runnable).run()
+                null
+            }
     }
 
     @After
@@ -68,7 +70,8 @@ class InAppOverlayActivityTest {
     }
 
     private fun buildModal(id: String): ActivityController<InAppOverlayActivity> {
-        val json = """{"displayType":"modal","inAppId":"$id","modal":{"showClose":true,"dimBackground":true,"background":"#FFFFFFFF","buttons":[],"title":{"text":"Hi","color":"#000000FF"}}}"""
+        val json =
+            """{"displayType":"modal","inAppId":"$id","modal":{"showClose":true,"dimBackground":true,"background":"#FFFFFFFF","buttons":[],"title":{"text":"Hi","color":"#000000FF"}}}"""
         val intent = InAppOverlayActivity.intent(context, json)
         return Robolectric.buildActivity(InAppOverlayActivity::class.java, intent).setup()
     }
@@ -145,19 +148,20 @@ class InAppOverlayActivityTest {
         assertTrue(activity.isFinishing)
     }
 
-    private fun recordingDelegate(events: MutableList<String>) = object : InAppMessageDelegate {
-        override fun willPresent(messageId: String?) {
-            events.add("will:$messageId")
-        }
+    private fun recordingDelegate(events: MutableList<String>) =
+        object : InAppMessageDelegate {
+            override fun willPresent(messageId: String?) {
+                events.add("will:$messageId")
+            }
 
-        override fun didPresent(messageId: String?) {
-            events.add("did:$messageId")
-        }
+            override fun didPresent(messageId: String?) {
+                events.add("did:$messageId")
+            }
 
-        override fun didClose(messageId: String?) {
-            events.add("close:$messageId")
+            override fun didClose(messageId: String?) {
+                events.add("close:$messageId")
+            }
         }
-    }
 
     /// A shown modal fires willPresent then didPresent exactly once, in order.
     @Test
@@ -176,7 +180,11 @@ class InAppOverlayActivityTest {
         val delegate = recordingDelegate(events)
         InAppModule.delegate = delegate
         val intent = InAppOverlayActivity.intent(context, "not json")
-        Robolectric.buildActivity(InAppOverlayActivity::class.java, intent).setup().pause().stop().destroy()
+        Robolectric.buildActivity(InAppOverlayActivity::class.java, intent)
+            .setup()
+            .pause()
+            .stop()
+            .destroy()
         assertEquals(emptyList<String>(), events)
     }
 
@@ -186,9 +194,14 @@ class InAppOverlayActivityTest {
         val events = mutableListOf<String>()
         val delegate = recordingDelegate(events)
         InAppModule.delegate = delegate
-        val json = """{"displayType":"banner","banner":{"showClose":true,"position":"top","background":"#4B5057FF","action":{"type":"close"}}}"""
+        val json =
+            """{"displayType":"banner","banner":{"showClose":true,"position":"top","background":"#4B5057FF","action":{"type":"close"}}}"""
         val intent = InAppOverlayActivity.intent(context, json)
-        Robolectric.buildActivity(InAppOverlayActivity::class.java, intent).setup().pause().stop().destroy()
+        Robolectric.buildActivity(InAppOverlayActivity::class.java, intent)
+            .setup()
+            .pause()
+            .stop()
+            .destroy()
         assertEquals(emptyList<String>(), events)
     }
 
@@ -211,18 +224,26 @@ class InAppOverlayActivityTest {
     /// RichMediaPresentingDelegate stays silent for native in-apps (iOS parity, MVP p.13).
     @Test
     fun shownActivitySendsCloseAnalyticsOnDestroy() {
-        val json = """{"displayType":"modal","inAppId":"m1","modal":{"showClose":true,"dimBackground":true,"background":"#FFFFFFFF","buttons":[],"title":{"text":"Hi","color":"#000000FF"}}}"""
+        val json =
+            """{"displayType":"modal","inAppId":"m1","modal":{"showClose":true,"dimBackground":true,"background":"#FFFFFFFF","buttons":[],"title":{"text":"Hi","color":"#000000FF"}}}"""
         NativeInAppAnalytics.register(json, Resource("code", false))
         val closeEvents = mutableListOf<RichMediaCloseEvent>()
-        val subscription = EventBus.subscribe(RichMediaCloseEvent::class.java) { closeEvents.add(it) }
+        val subscription =
+            EventBus.subscribe(RichMediaCloseEvent::class.java) { closeEvents.add(it) }
         try {
             val intent = InAppOverlayActivity.intent(context, json)
             val inApp = Mockito.mock(PushwooshInAppImpl::class.java)
             val platform = Mockito.mock(PushwooshPlatform::class.java)
             Mockito.`when`(platform.pushwooshInApp()).thenReturn(inApp)
             Mockito.mockStatic(PushwooshPlatform::class.java).use { statics ->
-                statics.`when`<PushwooshPlatform>(PushwooshPlatform::getInstance).thenReturn(platform)
-                Robolectric.buildActivity(InAppOverlayActivity::class.java, intent).setup().pause().stop().destroy()
+                statics
+                    .`when`<PushwooshPlatform>(PushwooshPlatform::getInstance)
+                    .thenReturn(platform)
+                Robolectric.buildActivity(InAppOverlayActivity::class.java, intent)
+                    .setup()
+                    .pause()
+                    .stop()
+                    .destroy()
                 Mockito.verify(inApp).sendRichMediaAction("", "code", null, null, 4, null)
             }
             assertEquals(0, closeEvents.size)
@@ -236,7 +257,8 @@ class InAppOverlayActivityTest {
     /// type=4 close action.
     @Test
     fun viewFailureSendsNoCloseAnalytics() {
-        val json = """{"displayType":"banner","banner":{"showClose":true,"position":"top","background":"#4B5057FF","action":{"type":"close"}}}"""
+        val json =
+            """{"displayType":"banner","banner":{"showClose":true,"position":"top","background":"#4B5057FF","action":{"type":"close"}}}"""
         NativeInAppAnalytics.register(json, Resource("code", false))
         try {
             val intent = InAppOverlayActivity.intent(context, json)
@@ -244,8 +266,14 @@ class InAppOverlayActivityTest {
             val platform = Mockito.mock(PushwooshPlatform::class.java)
             Mockito.`when`(platform.pushwooshInApp()).thenReturn(inApp)
             Mockito.mockStatic(PushwooshPlatform::class.java).use { statics ->
-                statics.`when`<PushwooshPlatform>(PushwooshPlatform::getInstance).thenReturn(platform)
-                Robolectric.buildActivity(InAppOverlayActivity::class.java, intent).setup().pause().stop().destroy()
+                statics
+                    .`when`<PushwooshPlatform>(PushwooshPlatform::getInstance)
+                    .thenReturn(platform)
+                Robolectric.buildActivity(InAppOverlayActivity::class.java, intent)
+                    .setup()
+                    .pause()
+                    .stop()
+                    .destroy()
                 Mockito.verifyNoInteractions(inApp)
             }
         } finally {
@@ -257,11 +285,13 @@ class InAppOverlayActivityTest {
     /// sends exactly one type=4 and never a type=1.
     @Test
     fun closeTapSendsNoClickAnalytics() {
-        val json = """{"displayType":"modal","inAppId":"m1","modal":{"showClose":true,"dimBackground":true,"background":"#FFFFFFFF","buttons":[],"title":{"text":"Hi","color":"#000000FF"}}}"""
+        val json =
+            """{"displayType":"modal","inAppId":"m1","modal":{"showClose":true,"dimBackground":true,"background":"#FFFFFFFF","buttons":[],"title":{"text":"Hi","color":"#000000FF"}}}"""
         NativeInAppAnalytics.register(json, Resource("r-AB123-4567", false))
         try {
             val intent = InAppOverlayActivity.intent(context, json)
-            val controller = Robolectric.buildActivity(InAppOverlayActivity::class.java, intent).setup()
+            val controller =
+                Robolectric.buildActivity(InAppOverlayActivity::class.java, intent).setup()
             val activity = controller.get()
             val content = activity.findViewById<ViewGroup>(android.R.id.content)
             val view = content.getChildAt(0) as InAppTemplateView
@@ -270,7 +300,9 @@ class InAppOverlayActivityTest {
             val platform = Mockito.mock(PushwooshPlatform::class.java)
             Mockito.`when`(platform.pushwooshInApp()).thenReturn(inApp)
             Mockito.mockStatic(PushwooshPlatform::class.java).use { statics ->
-                statics.`when`<PushwooshPlatform>(PushwooshPlatform::getInstance).thenReturn(platform)
+                statics
+                    .`when`<PushwooshPlatform>(PushwooshPlatform::getInstance)
+                    .thenReturn(platform)
                 view.listener!!.onClose()
                 // Complete the exit animation so close()'s animateOut end-callback runs finish().
                 shadowOf(Looper.getMainLooper()).idle()
@@ -288,11 +320,13 @@ class InAppOverlayActivityTest {
     /// A tap on a Url button in the Activity path reports a server click (type=1).
     @Test
     fun urlActionSendsClickAnalytics() {
-        val json = """{"displayType":"modal","inAppId":"m1","modal":{"showClose":true,"dimBackground":true,"background":"#FFFFFFFF","buttons":[],"title":{"text":"Hi","color":"#000000FF"}}}"""
+        val json =
+            """{"displayType":"modal","inAppId":"m1","modal":{"showClose":true,"dimBackground":true,"background":"#FFFFFFFF","buttons":[],"title":{"text":"Hi","color":"#000000FF"}}}"""
         NativeInAppAnalytics.register(json, Resource("r-AB123-4567", false))
         try {
             val intent = InAppOverlayActivity.intent(context, json)
-            val activity = Robolectric.buildActivity(InAppOverlayActivity::class.java, intent).setup().get()
+            val activity =
+                Robolectric.buildActivity(InAppOverlayActivity::class.java, intent).setup().get()
             val content = activity.findViewById<ViewGroup>(android.R.id.content)
             val view = content.getChildAt(0) as InAppTemplateView
 
@@ -300,7 +334,9 @@ class InAppOverlayActivityTest {
             val platform = Mockito.mock(PushwooshPlatform::class.java)
             Mockito.`when`(platform.pushwooshInApp()).thenReturn(inApp)
             Mockito.mockStatic(PushwooshPlatform::class.java).use { statics ->
-                statics.`when`<PushwooshPlatform>(PushwooshPlatform::getInstance).thenReturn(platform)
+                statics
+                    .`when`<PushwooshPlatform>(PushwooshPlatform::getInstance)
+                    .thenReturn(platform)
                 view.listener!!.onAction(InAppAction.Url("https://example.com"))
                 Mockito.verify(inApp).sendRichMediaAction("AB123-4567", "", null, null, 1, null)
             }
@@ -311,15 +347,20 @@ class InAppOverlayActivityTest {
 
     @Test
     fun onCreateAppliesDarkOverlayWhenSchemeResolvesDark() {
-        val json = """{"displayType":"modal","inAppId":"dark-wire","modal":{
+        val json =
+            """{"displayType":"modal","inAppId":"dark-wire","modal":{
             "showClose":true,"dimBackground":true,"background":"#FFFFFFFF","buttons":[],
             "title":{"text":"Hi","color":"#111111FF"},
             "dark":{"title":{"color":"#FFEE00FF"}}}}"""
         Mockito.mockStatic(RichMediaColorSchemeResolver::class.java).use { resolver ->
-            resolver.`when`<Boolean> { RichMediaColorSchemeResolver.isCurrentSchemeDark(any()) }
+            resolver
+                .`when`<Boolean> { RichMediaColorSchemeResolver.isCurrentSchemeDark(any()) }
                 .thenReturn(true)
-            val controller = Robolectric.buildActivity(
-                InAppOverlayActivity::class.java, InAppOverlayActivity.intent(context, json)).setup()
+            val controller =
+                Robolectric.buildActivity(
+                        InAppOverlayActivity::class.java,
+                        InAppOverlayActivity.intent(context, json))
+                    .setup()
             val title = findTextView(controller.get().findViewById(android.R.id.content), "Hi")
             assertNotNull("dark modal must still show its title", title)
             assertEquals(InAppColorParser.parse("#FFEE00FF")!!, title!!.currentTextColor)
@@ -331,7 +372,9 @@ class InAppOverlayActivityTest {
         if (root is TextView && root.text.toString() == text) return root
         if (root !is ViewGroup) return null
         for (i in 0 until root.childCount) {
-            findTextView(root.getChildAt(i), text)?.let { return it }
+            findTextView(root.getChildAt(i), text)?.let {
+                return it
+            }
         }
         return null
     }

@@ -32,8 +32,10 @@ import org.robolectric.shadows.util.DataSource
 private const val VIDEO_URL = "https://x/v.mp4"
 private const val DURATION_MS = 5_000
 
-/** A clip whose preparation does not finish inside the surface callback, so the trip to the
- *  background and back fits inside it — the way a real network prepare behaves. */
+/**
+ * A clip whose preparation does not finish inside the surface callback, so the trip to the
+ * background and back fits inside it — the way a real network prepare behaves.
+ */
 private const val SLOW_URL = "https://x/slow.mp4"
 private const val PREPARE_MS = 500
 
@@ -56,8 +58,10 @@ class InAppVideoPlayerViewTest {
             playerShadow = shadow
             playersCreated++
         }
-        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(VIDEO_URL), MediaInfo(DURATION_MS, 0))
-        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(SLOW_URL), MediaInfo(DURATION_MS, PREPARE_MS))
+        ShadowMediaPlayer.addMediaInfo(
+            DataSource.toDataSource(VIDEO_URL), MediaInfo(DURATION_MS, 0))
+        ShadowMediaPlayer.addMediaInfo(
+            DataSource.toDataSource(SLOW_URL), MediaInfo(DURATION_MS, PREPARE_MS))
     }
 
     // Child order: texture(0), poster(1), spinner(2).
@@ -67,26 +71,31 @@ class InAppVideoPlayerViewTest {
 
     private fun texture(view: InAppVideoPlayerView) = view.getChildAt(0) as TextureView
 
-    /** The one thing Robolectric will not do on its own: a TextureView there is never handed a real
-     *  SurfaceTexture, so the callback the engine waits for is delivered by hand. Everything past it
-     *  — MediaPlayer, prepareAsync, playback state — is the shadow player's own machinery, so the
-     *  branches this unlocks are exercised for real rather than poked at through internals. */
+    /**
+     * The one thing Robolectric will not do on its own: a TextureView there is never handed a real
+     * SurfaceTexture, so the callback the engine waits for is delivered by hand. Everything past it
+     * — MediaPlayer, prepareAsync, playback state — is the shadow player's own machinery, so the
+     * branches this unlocks are exercised for real rather than poked at through internals.
+     */
     private fun deliverSurface(view: InAppVideoPlayerView) {
-        texture(view).surfaceTextureListener!!.onSurfaceTextureAvailable(SurfaceTexture(0), 1080, 1920)
+        texture(view)
+            .surfaceTextureListener!!
+            .onSurfaceTextureAvailable(SurfaceTexture(0), 1080, 1920)
         ShadowLooper.idleMainLooper()
     }
 
-    /** ShadowMediaPlayer can invoke the prepared, error, info and completion listeners but has no
-     *  video-size one, so the engine's handler is called directly through its test seam rather than
-     *  through MediaPlayer's private listener field. */
+    /**
+     * ShadowMediaPlayer can invoke the prepared, error, info and completion listeners but has no
+     * video-size one, so the engine's handler is called directly through its test seam rather than
+     * through MediaPlayer's private listener field.
+     */
     private fun deliverVideoSize(view: InAppVideoPlayerView, width: Int, height: Int) =
         view.onVideoSize(width, height)
 
     private fun layOut(view: View, width: Int, height: Int) {
         view.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
-        )
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
         view.layout(0, 0, width, height)
     }
 
@@ -110,7 +119,8 @@ class InAppVideoPlayerViewTest {
     }
 
     // A dead video with a fallback is still a shown in-app: the image takes over and the user keeps
-    // the message. iOS switches the same image view to aspect-fill (PWInAppVideoPlayerView.swift:141-145).
+    // the message. iOS switches the same image view to aspect-fill
+    // (PWInAppVideoPlayerView.swift:141-145).
     @Test
     fun failureWithAFallbackSwapsInTheImageAndKeepsTheInApp() {
         var failed = 0
@@ -157,10 +167,12 @@ class InAppVideoPlayerViewTest {
 
         view.isMuted = true
 
-        assertNotNull("muting hands the focus back", shadowOf(audioManager).lastAbandonedAudioFocusListener)
+        assertNotNull(
+            "muting hands the focus back", shadowOf(audioManager).lastAbandonedAudioFocusListener)
     }
 
-    // Preparing a network clip takes seconds, and a spinner makes no sound: focus taken in configure
+    // Preparing a network clip takes seconds, and a spinner makes no sound: focus taken in
+    // configure
     // would sit on the user's music through the whole wait — and through a load that may end in the
     // fallback image and never make a sound at all.
     @Test
@@ -220,7 +232,9 @@ class InAppVideoPlayerViewTest {
 
         view.isMuted = false
 
-        assertNull("nothing is going to play; the music must keep its volume", shadowOf(audioManager).lastAudioFocusRequest)
+        assertNull(
+            "nothing is going to play; the music must keep its volume",
+            shadowOf(audioManager).lastAudioFocusRequest)
     }
 
     // Same window, other door: after a failure the fallback image is on screen with the chip still
@@ -230,14 +244,16 @@ class InAppVideoPlayerViewTest {
         val view = InAppVideoPlayerView(activity)
         view.configure(VIDEO_URL, null, "https://x/f.jpg", loop = true, muted = true)
         deliverSurface(view)
-        playerShadow!!.invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, MediaPlayer.MEDIA_ERROR_IO)
+        playerShadow!!.invokeErrorListener(
+            MediaPlayer.MEDIA_ERROR_UNKNOWN, MediaPlayer.MEDIA_ERROR_IO)
 
         view.isMuted = false
 
         assertNull(shadowOf(audioManager).lastAudioFocusRequest)
     }
 
-    // Focus can be taken from us mid-clip — a call, another app's video. Going silent, and saying so,
+    // Focus can be taken from us mid-clip — a call, another app's video. Going silent, and saying
+    // so,
     // is what keeps the chip from offering to mute sound the user can no longer hear.
     @Test
     fun losingAudioFocusMutesTheVideoAndTellsTheHost() {
@@ -247,7 +263,10 @@ class InAppVideoPlayerViewTest {
         var notified = 0
         view.onMuteStateChanged = { notified++ }
 
-        shadowOf(audioManager).lastAudioFocusRequest.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        shadowOf(audioManager)
+            .lastAudioFocusRequest
+            .listener
+            .onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
 
         assertTrue(view.isMuted)
         assertEquals(1, notified)
@@ -285,7 +304,8 @@ class InAppVideoPlayerViewTest {
         assertFalse(view.isMuted)
     }
 
-    // The poster is a placeholder, not the show: once the clip is prepared it has to be uncovered and
+    // The poster is a placeholder, not the show: once the clip is prepared it has to be uncovered
+    // and
     // actually started, or the in-app is a still image with a spinner burned into the middle.
     @Test
     fun playbackStartsWhenTheSurfaceArrives() {
@@ -321,7 +341,11 @@ class InAppVideoPlayerViewTest {
         val view = InAppVideoPlayerView(activity)
         view.configure(VIDEO_URL, null, null, loop = true, muted = true)
         deliverSurface(view)
-        assertEquals("muted:true must reach the player, not just the icon", 0f, playerShadow!!.leftVolume, 0f)
+        assertEquals(
+            "muted:true must reach the player, not just the icon",
+            0f,
+            playerShadow!!.leftVolume,
+            0f)
 
         view.isMuted = false
 
@@ -349,7 +373,8 @@ class InAppVideoPlayerViewTest {
     }
 
     // The funnel's two outcomes are covered above; this is the wiring into it. An error the player
-    // reports mid-play (a CDN that dies halfway) has to reach it, or the in-app sits on a black frame
+    // reports mid-play (a CDN that dies halfway) has to reach it, or the in-app sits on a black
+    // frame
     // with the user's music still ducked under silence.
     @Test
     fun aPlayerErrorRunsTheFailureFunnel() {
@@ -357,23 +382,23 @@ class InAppVideoPlayerViewTest {
         view.configure(VIDEO_URL, null, "https://x/f.jpg", loop = true, muted = false)
         deliverSurface(view)
 
-        playerShadow!!.invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, MediaPlayer.MEDIA_ERROR_IO)
+        playerShadow!!.invokeErrorListener(
+            MediaPlayer.MEDIA_ERROR_UNKNOWN, MediaPlayer.MEDIA_ERROR_IO)
 
         assertEquals(View.VISIBLE, poster(view).visibility)
         assertEquals(ImageView.ScaleType.CENTER_CROP, poster(view).scaleType)
         assertNotNull(
             "a template that will never make sound again must stop ducking",
-            shadowOf(audioManager).lastAbandonedAudioFocusListener
-        )
+            shadowOf(audioManager).lastAbandonedAudioFocusListener)
         assertEquals(
             "a player in Error is as unusable as one that threw on open — hand the decoder back",
             ShadowMediaPlayer.State.END,
-            playerShadow!!.state
-        )
+            playerShadow!!.state)
     }
 
     // A source the device cannot open throws straight out of setDataSource/prepareAsync instead of
-    // arriving as onError (Robolectric refuses an unregistered one exactly the way a device refuses a
+    // arriving as onError (Robolectric refuses an unregistered one exactly the way a device refuses
+    // a
     // malformed url). Same outcome for the user, and the half-built player must not be left holding
     // the surface.
     @Test
@@ -389,8 +414,7 @@ class InAppVideoPlayerViewTest {
         assertEquals(
             "a throwing player is unusable and must be let go",
             ShadowMediaPlayer.State.END,
-            playerShadow!!.state
-        )
+            playerShadow!!.state)
     }
 
     // The sound has to stop with the tap, not when the fade ends: a player left alive keeps playing
@@ -420,7 +444,8 @@ class InAppVideoPlayerViewTest {
         assertEquals(0, playersCreated)
     }
 
-    // The Activity stays alive behind the home screen, so without this the clip plays — and sounds —
+    // The Activity stays alive behind the home screen, so without this the clip plays — and sounds
+    // —
     // on top of whatever the user switched to.
     @Test
     fun theHostPauseStopsPlaybackAndTheReturnResumesIt() {
@@ -447,7 +472,10 @@ class InAppVideoPlayerViewTest {
         deliverSurface(view)
 
         assertNotEquals(ShadowMediaPlayer.State.STARTED, playerShadow!!.state)
-        assertEquals("the poster holds the frame until playback really begins", View.VISIBLE, poster(view).visibility)
+        assertEquals(
+            "the poster holds the frame until playback really begins",
+            View.VISIBLE,
+            poster(view).visibility)
 
         view.resumeForHost()
 
@@ -457,7 +485,8 @@ class InAppVideoPlayerViewTest {
 
     // The whole trip to the background and back can fit inside a network prepare: the pause finds
     // nothing playing yet, so the resume revives nothing and returns early, and the clip is started
-    // by onPrepared instead. The focus has to come with that start — otherwise an unmuted clip plays
+    // by onPrepared instead. The focus has to come with that start — otherwise an unmuted clip
+    // plays
     // at full volume on top of music that was never asked to step aside.
     @Test
     fun aClipPreparedAfterTheReturnFromTheBackgroundStillDucksTheUsersMusic() {
@@ -476,7 +505,8 @@ class InAppVideoPlayerViewTest {
         assertEquals(ShadowMediaPlayer.State.STARTED, playerShadow!!.state)
         val request = shadowOf(audioManager).lastAudioFocusRequest
         assertNotNull("a clip that starts with no focus plays over the user's music", request)
-        assertNotSame("the focus handed back on the way out has to be taken again", beforeStart, request)
+        assertNotSame(
+            "the focus handed back on the way out has to be taken again", beforeStart, request)
     }
 
     @Test
@@ -505,31 +535,34 @@ class InAppVideoPlayerViewTest {
         assertEquals(
             "losing the window surface must not release the decoder",
             ShadowMediaPlayer.State.STARTED,
-            playerShadow!!.state
-        )
+            playerShadow!!.state)
 
         deliverSurface(view)
 
-        assertEquals("the surviving player re-binds instead of a second one being built", 1, playersCreated)
+        assertEquals(
+            "the surviving player re-binds instead of a second one being built", 1, playersCreated)
         assertEquals(ShadowMediaPlayer.State.STARTED, playerShadow!!.state)
     }
 
     // A failure releases the player but leaves the in-app up with the fallback image on it, and the
     // window surface keeps coming and going with the host. Without the gate the returning surface
     // finds no player and builds a second one on the same broken url: another network trip at best,
-    // and at worst a clip that comes back to life under the image — with the chip unable to take the
+    // and at worst a clip that comes back to life under the image — with the chip unable to take
+    // the
     // focus back to mute it.
     @Test
     fun aFailedClipIsNotRebuiltWhenTheSurfaceComesBack() {
         val view = InAppVideoPlayerView(activity)
         view.configure(VIDEO_URL, null, "https://x/f.jpg", loop = true, muted = false)
         deliverSurface(view)
-        playerShadow!!.invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, MediaPlayer.MEDIA_ERROR_IO)
+        playerShadow!!.invokeErrorListener(
+            MediaPlayer.MEDIA_ERROR_UNKNOWN, MediaPlayer.MEDIA_ERROR_IO)
 
         texture(view).surfaceTextureListener!!.onSurfaceTextureDestroyed(SurfaceTexture(1))
         deliverSurface(view)
 
-        assertEquals("a broken url must not be retried behind the fallback image", 1, playersCreated)
+        assertEquals(
+            "a broken url must not be retried behind the fallback image", 1, playersCreated)
     }
 
     // Resume revives only what the pause stopped (iOS resumes only if it was playing): a one-shot
@@ -556,7 +589,9 @@ class InAppVideoPlayerViewTest {
         val view = InAppVideoPlayerView(activity)
         view.configure(VIDEO_URL, null, null, loop = false, muted = false)
         deliverSurface(view)
-        assertNull("nothing abandoned while it plays", shadowOf(audioManager).lastAbandonedAudioFocusListener)
+        assertNull(
+            "nothing abandoned while it plays",
+            shadowOf(audioManager).lastAbandonedAudioFocusListener)
 
         ShadowLooper.idleMainLooper(DURATION_MS + 100L, TimeUnit.MILLISECONDS)
 
@@ -577,7 +612,9 @@ class InAppVideoPlayerViewTest {
 
         view.isMuted = false
 
-        assertNull("nothing is going to play; the music must keep its volume", shadowOf(audioManager).lastAudioFocusRequest)
+        assertNull(
+            "nothing is going to play; the music must keep its volume",
+            shadowOf(audioManager).lastAudioFocusRequest)
     }
 
     // A TextureView stretches whatever it is given onto its own bounds, so "fit inside, keep the
@@ -596,9 +633,14 @@ class InAppVideoPlayerViewTest {
         texture(view).getTransform(transform)
         val values = FloatArray(9)
         transform.getValues(values)
-        assertEquals("a square clip stays square: 500x500 in a 1000x500 view", 0.5f, values[Matrix.MSCALE_X], 0.001f)
+        assertEquals(
+            "a square clip stays square: 500x500 in a 1000x500 view",
+            0.5f,
+            values[Matrix.MSCALE_X],
+            0.001f)
         assertEquals(1f, values[Matrix.MSCALE_Y], 0.001f)
-        assertEquals("centred, with the pillarbox split evenly", 250f, values[Matrix.MTRANS_X], 0.001f)
+        assertEquals(
+            "centred, with the pillarbox split evenly", 250f, values[Matrix.MTRANS_X], 0.001f)
         assertEquals(0f, values[Matrix.MTRANS_Y], 0.001f)
     }
 }

@@ -74,14 +74,17 @@ Title, body and large icon use the standard Pushwoosh push fields (`android.titl
 
 ### Action buttons (`pw_actions`)
 
-Live Updates render action buttons from the same `pw_actions` field as regular Pushwoosh pushes —
-the SDK reuses core's parser, so the format is identical and not Live-Update-specific. The value is
-a JSON array (sent as a string inside `android.root_params`); each element describes one button:
+Live Updates render action buttons only from the legacy `pw_actions` field. The `pw_buttons`
+contract of regular pushes is not read here: its buttons never appear on a Live Update, and unlike a
+regular push, a Live Update still renders `pw_actions` when the push also carries `pw_buttons`. The
+value is a JSON array (sent as a string inside `android.root_params`); each element describes one
+button. A button with a missing or unknown `type` or without a `title` stops parsing: it and every
+button after it are dropped.
 
 | Field | Required | Meaning |
 |---|---|---|
 | `type` | yes | Button kind: `ACTIVITY`, `BROADCAST`, or `SERVICE` — which Android component the tap targets |
-| `title` | yes | Button label; a button without a title is skipped |
+| `title` | yes | Button label |
 | `url` | no | URI handed to the component; for an `ACTIVITY` with no explicit `action` the SDK opens it via `ACTION_VIEW` |
 | `action` | no | Explicit intent action string |
 | `class` | no | Fully-qualified component class name to start directly |

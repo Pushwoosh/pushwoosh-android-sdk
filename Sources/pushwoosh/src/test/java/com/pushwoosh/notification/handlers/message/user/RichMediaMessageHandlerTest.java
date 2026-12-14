@@ -242,6 +242,67 @@ public class RichMediaMessageHandlerTest {
         }
     }
 
+    // Verifies that the silent force-show resource carries the push hash.
+    @Test
+    public void handleNotification_silentForceShowInForeground_resourceCarriesPushHash() {
+        try (MockedStatic<RepositoryModule> repositoryModuleMock = Mockito.mockStatic(RepositoryModule.class);
+                MockedStatic<PushBundleDataProvider> pushBundleDataProviderMock =
+                        Mockito.mockStatic(PushBundleDataProvider.class);
+                MockedStatic<LockScreenUtils> lockScreenUtilsMock = Mockito.mockStatic(LockScreenUtils.class);
+                MockedStatic<AndroidPlatformModule> androidPlatformModuleMock =
+                        Mockito.mockStatic(AndroidPlatformModule.class);
+                MockedStatic<BackgroundExecutor> backgroundExecutorMock = Mockito.mockStatic(BackgroundExecutor.class);
+                MockedStatic<PushwooshPlatform> pushwooshPlatformMock = Mockito.mockStatic(PushwooshPlatform.class);
+                MockedStatic<InAppModule> inAppModuleMock = Mockito.mockStatic(InAppModule.class)) {
+            stubGlobalStatics(repositoryModuleMock, pushwooshPlatformMock, backgroundExecutorMock);
+            pushBundleDataProviderMock
+                    .when(() -> PushBundleDataProvider.getRichMedia(pushBundle))
+                    .thenReturn(RICH_MEDIA_JSON);
+            when(pushMessage.getPushHash()).thenReturn("hash-xyz");
+            when(pushMessage.isLockScreen()).thenReturn(false);
+            when(pushMessage.isSilent()).thenReturn(true);
+            when(pushMessage.getCustomData()).thenReturn("{\"pw_force_show_rm\":true}");
+            androidPlatformModuleMock
+                    .when(AndroidPlatformModule::isApplicationInForeground)
+                    .thenReturn(true);
+
+            new RichMediaMessageHandler().handleNotification(pushMessage);
+
+            ArgumentCaptor<ResourceWrapper> wrapperCaptor = ArgumentCaptor.forClass(ResourceWrapper.class);
+            verify(richMediaController, times(1)).showResourceWrapper(wrapperCaptor.capture());
+            assertEquals("hash-xyz", wrapperCaptor.getValue().getResource().getMessageHash());
+        }
+    }
+
+    // Verifies that the lock-screen immediate resource carries the push hash.
+    @Test
+    public void handleNotification_lockScreenAndScreenLocked_resourceCarriesPushHash() {
+        try (MockedStatic<RepositoryModule> repositoryModuleMock = Mockito.mockStatic(RepositoryModule.class);
+                MockedStatic<PushBundleDataProvider> pushBundleDataProviderMock =
+                        Mockito.mockStatic(PushBundleDataProvider.class);
+                MockedStatic<LockScreenUtils> lockScreenUtilsMock = Mockito.mockStatic(LockScreenUtils.class);
+                MockedStatic<AndroidPlatformModule> androidPlatformModuleMock =
+                        Mockito.mockStatic(AndroidPlatformModule.class);
+                MockedStatic<BackgroundExecutor> backgroundExecutorMock = Mockito.mockStatic(BackgroundExecutor.class);
+                MockedStatic<PushwooshPlatform> pushwooshPlatformMock = Mockito.mockStatic(PushwooshPlatform.class);
+                MockedStatic<InAppModule> inAppModuleMock = Mockito.mockStatic(InAppModule.class)) {
+            stubGlobalStatics(repositoryModuleMock, pushwooshPlatformMock, backgroundExecutorMock);
+            pushBundleDataProviderMock
+                    .when(() -> PushBundleDataProvider.getRichMedia(pushBundle))
+                    .thenReturn(RICH_MEDIA_JSON);
+            when(pushMessage.getPushHash()).thenReturn("hash-xyz");
+            when(pushMessage.isLockScreen()).thenReturn(true);
+            lockScreenUtilsMock.when(LockScreenUtils::isScreenLocked).thenReturn(true);
+
+            new RichMediaMessageHandler().handleNotification(pushMessage);
+
+            ArgumentCaptor<ResourceWrapper> wrapperCaptor = ArgumentCaptor.forClass(ResourceWrapper.class);
+            verify(richMediaController, times(1)).showResourceWrapper(wrapperCaptor.capture());
+            assertEquals("hash-xyz", wrapperCaptor.getValue().getResource().getMessageHash());
+            assertTrue(wrapperCaptor.getValue().isLockScreen());
+        }
+    }
+
     // Verifies that silent push with pw_force_show_rm in background defers via SilentRichMediaStorage.
     @Test
     public void handleNotification_silentForceShowInBackground_defersToSilentStorage() {
@@ -447,9 +508,9 @@ public class RichMediaMessageHandlerTest {
         }
     }
 
-    // Verifies that handlePushMessage records messageHash when push is silent with richMedia.
+    // Verifies that a silent push with richMedia is prefetched and no longer writes the legacy message hash cell.
     @Test
-    public void handlePushMessage_richMediaPresentAndSilent_recordsMessageHash() {
+    public void handlePushMessage_richMediaPresentAndSilent_prefetchesWithoutLegacyHashWrite() {
         try (MockedStatic<RepositoryModule> repositoryModuleMock = Mockito.mockStatic(RepositoryModule.class);
                 MockedStatic<PushBundleDataProvider> pushBundleDataProviderMock =
                         Mockito.mockStatic(PushBundleDataProvider.class);
@@ -475,7 +536,8 @@ public class RichMediaMessageHandlerTest {
 
             new RichMediaMessageHandler().handlePushMessage(pushMessage);
 
-            verify(messageHashPref, times(1)).set("hash-xyz");
+            verify(inAppRepository, times(1)).prefetchRichMediaAndTags(RICH_MEDIA_JSON);
+            verify(messageHashPref, never()).set(any());
         }
     }
 

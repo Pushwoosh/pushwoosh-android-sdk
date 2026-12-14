@@ -32,35 +32,41 @@ class StoriesInAppViewTest {
 
     private lateinit var activity: Activity
     private val dispatched = mutableListOf<InAppAction>()
-    private val listener = object : InAppTemplateView.Listener {
-        override fun onAction(action: InAppAction) { dispatched.add(action) }
-        override fun onClose() {}
-    }
+    private val listener =
+        object : InAppTemplateView.Listener {
+            override fun onAction(action: InAppAction) {
+                dispatched.add(action)
+            }
+
+            override fun onClose() {}
+        }
 
     @Before
     fun setUp() {
         activity = Robolectric.buildActivity(Activity::class.java).setup().get()
     }
 
-    private fun button(label: String, action: InAppAction) = InAppButton(
-        text = InAppText(label, Color.WHITE),
-        backgroundColor = Color.BLUE,
-        borderColor = Color.BLUE,
-        cornerRadiusDp = 8f,
-        action = action
-    )
+    private fun button(label: String, action: InAppAction) =
+        InAppButton(
+            text = InAppText(label, Color.WHITE),
+            backgroundColor = Color.BLUE,
+            borderColor = Color.BLUE,
+            cornerRadiusDp = 8f,
+            action = action)
 
-    private fun storyItem(vararg buttons: InAppButton) = StoryItem(
-        imageUrl = null,
-        title = InAppText("Title", Color.WHITE),
-        message = InAppText("Message", Color.WHITE),
-        buttons = buttons.toList(),
-        durationMs = 5_000L
-    )
+    private fun storyItem(vararg buttons: InAppButton) =
+        StoryItem(
+            imageUrl = null,
+            title = InAppText("Title", Color.WHITE),
+            message = InAppText("Message", Color.WHITE),
+            buttons = buttons.toList(),
+            durationMs = 5_000L)
 
     // animateIn() lays out the first slide (incl. its buttons) synchronously.
     private fun showStories(vararg items: StoryItem): StoriesInAppView {
-        val view = StoriesInAppView(activity, StoriesContent(items.toList(), loops = false, showCloseButton = true))
+        val view =
+            StoriesInAppView(
+                activity, StoriesContent(items.toList(), loops = false, showCloseButton = true))
         view.listener = listener
         view.animateIn()
         return view
@@ -72,7 +78,9 @@ class StoriesInAppViewTest {
         if (view is TextView && view.isClickable && view.contentDescription != "Close") return view
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) {
-                findCta(view.getChildAt(i))?.let { return it }
+                findCta(view.getChildAt(i))?.let {
+                    return it
+                }
             }
         }
         return null
@@ -110,10 +118,8 @@ class StoriesInAppViewTest {
 
     @Test
     fun clearsCtaWhenAdvancingToSlideWithoutButtons() {
-        val view = showStories(
-            storyItem(button("Shop", InAppAction.Url("app://sale"))),
-            storyItem()
-        )
+        val view =
+            showStories(storyItem(button("Shop", InAppAction.Url("app://sale"))), storyItem())
         assertNotNull("first slide should have a CTA", findCta(view))
         tapForward(view)
         assertNull("advancing to a button-less slide must clear the CTA", findCta(view))
@@ -121,10 +127,10 @@ class StoriesInAppViewTest {
 
     @Test
     fun tappingCtaAfterAdvancingDispatchesCurrentSlideAction() {
-        val view = showStories(
-            storyItem(button("Shop", InAppAction.Url("app://sale"))),
-            storyItem(button("Buy", InAppAction.Url("app://buy")))
-        )
+        val view =
+            showStories(
+                storyItem(button("Shop", InAppAction.Url("app://sale"))),
+                storyItem(button("Buy", InAppAction.Url("app://buy"))))
         tapForward(view)
         val cta = findCta(view)
         assertEquals("Buy", cta!!.text.toString())
@@ -134,10 +140,10 @@ class StoriesInAppViewTest {
 
     @Test
     fun tapIsIgnoredWhilePaused() {
-        val view = showStories(
-            storyItem(button("Shop", InAppAction.Url("app://sale"))),
-            storyItem(button("Buy", InAppAction.Url("app://buy")))
-        )
+        val view =
+            showStories(
+                storyItem(button("Shop", InAppAction.Url("app://sale"))),
+                storyItem(button("Buy", InAppAction.Url("app://buy"))))
         view.pauseTimer()
         tapForward(view)
         assertEquals("Shop", findCta(view)!!.text.toString())
@@ -145,10 +151,10 @@ class StoriesInAppViewTest {
 
     @Test
     fun tapNavigatesAgainAfterRelease() {
-        val view = showStories(
-            storyItem(button("Shop", InAppAction.Url("app://sale"))),
-            storyItem(button("Buy", InAppAction.Url("app://buy")))
-        )
+        val view =
+            showStories(
+                storyItem(button("Shop", InAppAction.Url("app://sale"))),
+                storyItem(button("Buy", InAppAction.Url("app://buy"))))
         view.pauseTimer()
         tapForward(view) // ignored while paused; its ACTION_UP resumes the timer
         assertEquals("Shop", findCta(view)!!.text.toString())
@@ -158,27 +164,41 @@ class StoriesInAppViewTest {
 
     @Test
     fun closeButtonFollowsShowCloseButtonFlag() {
-        val shown = StoriesInAppView(activity, StoriesContent(listOf(storyItem()), loops = false, showCloseButton = true))
-        val hidden = StoriesInAppView(activity, StoriesContent(listOf(storyItem()), loops = false, showCloseButton = false))
+        val shown =
+            StoriesInAppView(
+                activity,
+                StoriesContent(listOf(storyItem()), loops = false, showCloseButton = true))
+        val hidden =
+            StoriesInAppView(
+                activity,
+                StoriesContent(listOf(storyItem()), loops = false, showCloseButton = false))
         assertNotNull("stories with showCloseButton=true must show the ✕", findCloseButton(shown))
-        assertNull("stories has swipe-down to dismiss — the ✕ stays opt-in", findCloseButton(hidden))
+        assertNull(
+            "stories has swipe-down to dismiss — the ✕ stays opt-in", findCloseButton(hidden))
     }
 
     @Test
     fun closeButtonSitsInTopBarRow() {
         val view = showStories(storyItem())
         val close = findCloseButton(view)!!
-        assertNotSame("✕ must sit in the topBar row under the progress bar, not on the root", view, close.parent)
+        assertNotSame(
+            "✕ must sit in the topBar row under the progress bar, not on the root",
+            view,
+            close.parent)
     }
 
     @Test
     fun closeButtonClosesStories() {
         var closed = false
         val view = showStories(storyItem())
-        view.listener = object : InAppTemplateView.Listener {
-            override fun onAction(action: InAppAction) {}
-            override fun onClose() { closed = true }
-        }
+        view.listener =
+            object : InAppTemplateView.Listener {
+                override fun onAction(action: InAppAction) {}
+
+                override fun onClose() {
+                    closed = true
+                }
+            }
         findCloseButton(view)!!.performClick()
         assertTrue("tapping the ✕ must close the stories", closed)
     }
@@ -196,8 +216,7 @@ class StoriesInAppViewTest {
         view.forceLayout()
         view.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
-        )
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
         view.layout(0, 0, width, height)
     }
 
@@ -207,8 +226,7 @@ class StoriesInAppViewTest {
 
         assertTrue(
             "stories needs the same readability band as fullscreen",
-            scrim(view).background is GradientDrawable
-        )
+            scrim(view).background is GradientDrawable)
         assertFalse("tap zones and CTAs must keep receiving touches", scrim(view).isClickable)
         assertTrue("the band stays under the text it protects", view.getChildAt(3) is LinearLayout)
     }
@@ -224,16 +242,17 @@ class StoriesInAppViewTest {
         assertEquals(
             "iOS: scrim.top = bottomStack.top − 44 (PWStoriesInAppView.swift:119)",
             bar.height - bar.paddingTop + dp(44f),
-            scrim(view).layoutParams.height
-        )
+            scrim(view).layoutParams.height)
     }
 
     @Test
     fun scrimFollowsTheSlideWithFewerButtons() {
-        val view = showStories(
-            storyItem(button("Shop", InAppAction.Url("app://sale")), button("Later", InAppAction.Close)),
-            storyItem()
-        )
+        val view =
+            showStories(
+                storyItem(
+                    button("Shop", InAppAction.Url("app://sale")),
+                    button("Later", InAppAction.Close)),
+                storyItem())
         layOut(view)
         val tall = scrim(view).layoutParams.height
 
@@ -241,7 +260,9 @@ class StoriesInAppViewTest {
         layOut(view)
         val short = scrim(view).layoutParams.height
 
-        assertTrue("a slide without buttons has a shorter column — the band must shrink ($tall → $short)", short < tall)
+        assertTrue(
+            "a slide without buttons has a shorter column — the band must shrink ($tall → $short)",
+            short < tall)
         val bar = bottomBar(view)
         assertEquals(bar.height - bar.paddingTop + dp(44f), short)
     }

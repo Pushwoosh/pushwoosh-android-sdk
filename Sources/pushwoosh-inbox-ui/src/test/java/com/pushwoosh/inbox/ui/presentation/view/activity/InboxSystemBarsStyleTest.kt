@@ -41,10 +41,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
 /**
- * Below API 35 the inbox colors the system bars by what sits on them: the toolbar covers the
- * status bar, so barBackgroundColor owns it; the screen reaches the navigation bar, so
- * backgroundColor owns it. With the toolbar hidden the screen reaches the status bar too and
- * takes it over. A bar nobody claims keeps whatever the theme gave it.
+ * Below API 35 the inbox colors the system bars by what sits on them: the toolbar covers the status
+ * bar, so barBackgroundColor owns it; the screen reaches the navigation bar, so backgroundColor
+ * owns it. With the toolbar hidden the screen reaches the status bar too and takes it over. A bar
+ * nobody claims keeps whatever the theme gave it.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -79,14 +79,13 @@ class InboxSystemBarsStyleTest {
             Bars(
                 window.statusBarColor,
                 window.navigationBarColor,
-                insetsController.isAppearanceLightStatusBars
-            )
+                insetsController.isAppearanceLightStatusBars)
         }
     }
 
     @Test
     fun barBackgroundColorOwnsTheStatusBarOnly() {
-        val untouched = barsWith { }
+        val untouched = barsWith {}
 
         val styled = barsWith { PushwooshInboxStyle.barBackgroundColor = ORANGE }
 
@@ -96,7 +95,7 @@ class InboxSystemBarsStyleTest {
 
     @Test
     fun backgroundColorOwnsTheNavigationBarOnly() {
-        val untouched = barsWith { }
+        val untouched = barsWith {}
 
         val styled = barsWith { PushwooshInboxStyle.backgroundColor = CREAM }
 
@@ -113,12 +112,13 @@ class InboxSystemBarsStyleTest {
         }
 
         assertEquals("status bar follows the screen color", CREAM, styled.status)
-        assertTrue("icon contrast is read off the color that is actually visible", styled.lightStatusIcons)
+        assertTrue(
+            "icon contrast is read off the color that is actually visible", styled.lightStatusIcons)
     }
 
     @Test
     fun hiddenToolbarKeepsItsColorOffTheStatusBar() {
-        val untouched = barsWith { }
+        val untouched = barsWith {}
 
         val styled = barsWith {
             PushwooshInboxStyle.showToolbar = false
@@ -126,6 +126,9 @@ class InboxSystemBarsStyleTest {
         }
 
         assertEquals("a hidden toolbar colors nothing", untouched.status, styled.status)
-        assertEquals("icon contrast stays as the theme left it", untouched.lightStatusIcons, styled.lightStatusIcons)
+        assertEquals(
+            "icon contrast stays as the theme left it",
+            untouched.lightStatusIcons,
+            styled.lightStatusIcons)
     }
 }

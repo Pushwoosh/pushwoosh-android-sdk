@@ -39,9 +39,8 @@ import com.pushwoosh.internal.SdkScreen
 import com.pushwoosh.internal.utils.PWLog
 
 /**
- * Full-screen player for a video inbox card, opened when the card's poster is
- * tapped. Mirrors the iOS full-screen AVPlayer: sound on, transport controls,
- * playback starts by itself.
+ * Full-screen player for a video inbox card, opened when the card's poster is tapped. Mirrors the
+ * iOS full-screen AVPlayer: sound on, transport controls, playback starts by itself.
  */
 open class InboxVideoActivity : AppCompatActivity(), SdkScreen {
 

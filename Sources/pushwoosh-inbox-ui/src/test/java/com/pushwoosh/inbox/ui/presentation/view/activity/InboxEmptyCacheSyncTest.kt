@@ -24,7 +24,6 @@
  * WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-
 package com.pushwoosh.inbox.ui.presentation.view.activity
 
 import android.view.View
@@ -63,8 +62,8 @@ class InboxEmptyCacheSyncTest {
      * Handler is bound to whichever Looper happened to be the main Looper the first time any
      * Snackbar was shown in this test JVM. Robolectric gives every test its own main Looper, so a
      * singleton created by a test would otherwise go on holding that snackbar as "current" for
-     * every later test in the module, silently queuing their snackbars instead of showing them.
-     * Run unconditionally from [tearDown], so a failed assertion in a test does not skip it.
+     * every later test in the module, silently queuing their snackbars instead of showing them. Run
+     * unconditionally from [tearDown], so a failed assertion in a test does not skip it.
      */
     private fun resetSnackbarManagerSingleton() {
         val managerClass = Class.forName("com.google.android.material.snackbar.SnackbarManager")
@@ -79,18 +78,16 @@ class InboxEmptyCacheSyncTest {
             assertEquals(
                 "an unread cache is not an empty Inbox",
                 View.GONE,
-                activity.emptyPanel().visibility
-            )
+                activity.emptyPanel().visibility)
             assertEquals(View.VISIBLE, activity.progressBar().visibility)
         }
     }
 
     @Test
     fun cachedMessages_areOnScreenBeforeTheCacheReadAnswers() {
-        withInboxCore(
-            cached = listOf(fakeInboxMessage(code = "c1")),
-            holdCacheRead = true
-        ) { activity, _ ->
+        withInboxCore(cached = listOf(fakeInboxMessage(code = "c1")), holdCacheRead = true) {
+            activity,
+            _ ->
             assertEquals(listOf("c1"), activity.adapterCodes())
             assertEquals(View.VISIBLE, activity.recycler().visibility)
             assertEquals(View.GONE, activity.progressBar().visibility)
@@ -103,30 +100,29 @@ class InboxEmptyCacheSyncTest {
         withInboxCore(
             cached = emptyList(),
             syncAnswer = answerWith(fakeInboxMessage(code = "s1")),
-            holdSync = true
-        ) { activity, core ->
-            assertEquals("an empty cache must still reach the server", 1, core.syncRequests)
-            assertEquals(View.VISIBLE, activity.progressBar().visibility)
-            assertEquals(
-                "the screen must not call the Inbox empty before the sync answers",
-                View.GONE,
-                activity.emptyPanel().visibility
-            )
+            holdSync = true) { activity, core ->
+                assertEquals("an empty cache must still reach the server", 1, core.syncRequests)
+                assertEquals(View.VISIBLE, activity.progressBar().visibility)
+                assertEquals(
+                    "the screen must not call the Inbox empty before the sync answers",
+                    View.GONE,
+                    activity.emptyPanel().visibility)
 
-            core.releaseSyncs()
-            activity.layoutList()
+                core.releaseSyncs()
+                activity.layoutList()
 
-            assertEquals(listOf("s1"), activity.adapterCodes())
-            assertEquals(View.VISIBLE, activity.recycler().visibility)
-            assertEquals(View.GONE, activity.emptyPanel().visibility)
-        }
+                assertEquals(listOf("s1"), activity.adapterCodes())
+                assertEquals(View.VISIBLE, activity.recycler().visibility)
+                assertEquals(View.GONE, activity.emptyPanel().visibility)
+            }
     }
 
     /** Spec scenario 2: nothing cached, nothing on the server. */
     @Test
     fun emptyCacheAndEmptyServer_showsTheEmptyStateAfterExactlyOneSync() {
         withInboxCore(cached = emptyList(), syncAnswer = answerWith()) { activity, core ->
-            assertEquals("the empty verdict must not loop back into another sync", 1, core.syncRequests)
+            assertEquals(
+                "the empty verdict must not loop back into another sync", 1, core.syncRequests)
             assertEquals(View.VISIBLE, activity.emptyPanel().visibility)
             assertEquals(View.GONE, activity.progressBar().visibility)
         }
@@ -141,8 +137,7 @@ class InboxEmptyCacheSyncTest {
             assertEquals(
                 "a failed first sync is an error, not an empty Inbox",
                 View.GONE,
-                activity.emptyPanel().visibility
-            )
+                activity.emptyPanel().visibility)
         }
     }
 
@@ -152,16 +147,15 @@ class InboxEmptyCacheSyncTest {
         withInboxCore(
             cached = listOf(fakeInboxMessage(code = "c1")),
             syncAnswer = answerWith(fakeInboxMessage(code = "s1")),
-            holdSync = true
-        ) { activity, core ->
-            assertEquals(listOf("c1"), activity.adapterCodes())
-            assertEquals("a non-empty cache already asked for a sync", 1, core.syncRequests)
+            holdSync = true) { activity, core ->
+                assertEquals(listOf("c1"), activity.adapterCodes())
+                assertEquals("a non-empty cache already asked for a sync", 1, core.syncRequests)
 
-            core.releaseSyncs()
-            activity.layoutList()
+                core.releaseSyncs()
+                activity.layoutList()
 
-            assertEquals(listOf("s1"), activity.adapterCodes())
-        }
+                assertEquals(listOf("s1"), activity.adapterCodes())
+            }
     }
 
     /** Review Focus 1: a cache read that answers nothing at all is still a cache read. */
@@ -170,26 +164,30 @@ class InboxEmptyCacheSyncTest {
         withInboxCore(
             cached = emptyList(),
             cacheAnswer = answerNull(),
-            syncAnswer = answerWith(fakeInboxMessage(code = "s1"))
-        ) { activity, core ->
-            assertEquals(1, core.syncRequests)
-            assertEquals(listOf("s1"), activity.adapterCodes())
-        }
+            syncAnswer = answerWith(fakeInboxMessage(code = "s1"))) { activity, core ->
+                assertEquals(1, core.syncRequests)
+                assertEquals(listOf("s1"), activity.adapterCodes())
+            }
     }
 
-    /** Review Focus 2: a broken local storage is an error, and it is not a reason to call the server. */
+    /**
+     * Review Focus 2: a broken local storage is an error, and it is not a reason to call the
+     * server.
+     */
     @Test
     fun aFailedCacheRead_showsTheErrorAndNeverAsksForASync() {
-        withInboxCore(
-            cached = emptyList(),
-            cacheAnswer = answerFailure("storage is gone")
-        ) { activity, core ->
+        withInboxCore(cached = emptyList(), cacheAnswer = answerFailure("storage is gone")) {
+            activity,
+            core ->
             assertEquals("a broken cache must not start a sync", 0, core.syncRequests)
             assertEquals(View.VISIBLE, activity.errorPanel().visibility)
         }
     }
 
-    /** Review Focus 3: the repository replays its last event, and the replay must not win over an open. */
+    /**
+     * Review Focus 3: the repository replays its last event, and the replay must not win over an
+     * open.
+     */
     @Test
     fun reopeningAnEmptyInbox_asksTheCoreAgain() {
         withInboxCore(cached = emptyList(), syncAnswer = answerWith()) { activity, core ->
@@ -197,7 +195,8 @@ class InboxEmptyCacheSyncTest {
 
             activity.reopenInbox()
 
-            assertEquals("every open asks the core; the throttle is the core's call", 2, core.syncRequests)
+            assertEquals(
+                "every open asks the core; the throttle is the core's call", 2, core.syncRequests)
         }
     }
 
@@ -207,22 +206,23 @@ class InboxEmptyCacheSyncTest {
         withInboxCore(
             cached = listOf(fakeInboxMessage(code = "c1")),
             syncAnswer = answerFailure(),
-            holdSync = true
-        ) { activity, core ->
-            // Held so the failure resolves after the cached row is on screen, not during activity setup.
-            core.releaseSyncs()
-            activity.layoutList()
+            holdSync = true) { activity, core ->
+                // Held so the failure resolves after the cached row is on screen, not during
+                // activity setup.
+                core.releaseSyncs()
+                activity.layoutList()
 
-            assertEquals("the cached list survives a failed sync", listOf("c1"), activity.adapterCodes())
-            assertEquals(
-                "a non-empty inbox never gets the full-screen error",
-                View.GONE,
-                activity.errorPanel().visibility
-            )
+                assertEquals(
+                    "the cached list survives a failed sync", listOf("c1"), activity.adapterCodes())
+                assertEquals(
+                    "a non-empty inbox never gets the full-screen error",
+                    View.GONE,
+                    activity.errorPanel().visibility)
 
-            val snackbarText = activity.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
-            assertNotNull("the error must still reach the user as a snackbar", snackbarText)
-        }
+                val snackbarText =
+                    activity.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
+                assertNotNull("the error must still reach the user as a snackbar", snackbarText)
+            }
     }
 
     /** Review Focus 5: leaving and coming back while the first sync is still in flight. */
@@ -231,17 +231,16 @@ class InboxEmptyCacheSyncTest {
         withInboxCore(
             cached = emptyList(),
             syncAnswer = answerWith(fakeInboxMessage(code = "s1")),
-            holdSync = true
-        ) { activity, core ->
-            activity.reopenInbox()
-            assertEquals(2, core.syncRequests)
+            holdSync = true) { activity, core ->
+                activity.reopenInbox()
+                assertEquals(2, core.syncRequests)
 
-            core.releaseSyncs()
-            activity.layoutList()
+                core.releaseSyncs()
+                activity.layoutList()
 
-            assertEquals(listOf("s1"), activity.adapterCodes())
-            assertEquals(View.GONE, activity.emptyPanel().visibility)
-        }
+                assertEquals(listOf("s1"), activity.adapterCodes())
+                assertEquals(View.GONE, activity.emptyPanel().visibility)
+            }
     }
 
     /**
@@ -250,13 +249,16 @@ class InboxEmptyCacheSyncTest {
      */
     @Test
     fun recreatingAfterAPullToRefreshOnAnEmptyInbox_doesNotKeepTheEmptyPanelDuringTheNewSync() {
-        withInboxCore(cached = emptyList(), syncAnswer = answerWith(), holdSync = true) { activity, core ->
+        withInboxCore(cached = emptyList(), syncAnswer = answerWith(), holdSync = true) {
+            activity,
+            core ->
             assertEquals(1, core.syncRequests)
             core.releaseSyncs()
             activity.layoutList()
             assertEquals(View.VISIBLE, activity.emptyPanel().visibility)
 
-            // Pull to refresh over the empty Inbox: the server still has nothing, swipeToRefresh latches true.
+            // Pull to refresh over the empty Inbox: the server still has nothing, swipeToRefresh
+            // latches true.
             activity.pullToRefresh()
             assertEquals(2, core.syncRequests)
             core.releaseSyncs()
@@ -268,16 +270,14 @@ class InboxEmptyCacheSyncTest {
             assertEquals(
                 "a restored open is not a pull-to-refresh: progress must replace the stale empty panel",
                 View.GONE,
-                activity.emptyPanel().visibility
-            )
+                activity.emptyPanel().visibility)
 
             core.releaseSyncs()
             activity.layoutList()
             assertEquals(
                 "the server confirmed empty again: the empty panel is correct once the sync lands",
                 View.VISIBLE,
-                activity.emptyPanel().visibility
-            )
+                activity.emptyPanel().visibility)
         }
     }
 
@@ -290,31 +290,30 @@ class InboxEmptyCacheSyncTest {
         withInboxCore(
             cached = listOf(fakeInboxMessage(code = "c1")),
             syncAnswer = answerWith(fakeInboxMessage(code = "c1")),
-            holdSync = true
-        ) { activity, core ->
-            assertEquals(1, core.syncRequests)
-            core.releaseSyncs()
-            activity.layoutList()
-            assertEquals(listOf("c1"), activity.adapterCodes())
+            holdSync = true) { activity, core ->
+                assertEquals(1, core.syncRequests)
+                core.releaseSyncs()
+                activity.layoutList()
+                assertEquals(listOf("c1"), activity.adapterCodes())
 
-            // Pull to refresh over the non-empty Inbox and hold the sync so it is still in flight at rotation.
-            activity.pullToRefresh()
-            assertEquals(2, core.syncRequests)
+                // Pull to refresh over the non-empty Inbox and hold the sync so it is still in
+                // flight at rotation.
+                activity.pullToRefresh()
+                assertEquals(2, core.syncRequests)
 
-            activity.reopenInbox()
-            assertEquals("the restored open must still reach the server", 3, core.syncRequests)
+                activity.reopenInbox()
+                assertEquals("the restored open must still reach the server", 3, core.syncRequests)
 
-            assertEquals(
-                "a restored open mid pull-to-refresh must keep the cached list, not hide it behind the full-screen progress bar",
-                View.VISIBLE,
-                activity.recycler().visibility
-            )
-            assertEquals(View.GONE, activity.progressBar().visibility)
-            assertEquals(listOf("c1"), activity.adapterCodes())
+                assertEquals(
+                    "a restored open mid pull-to-refresh must keep the cached list, not hide it behind the full-screen progress bar",
+                    View.VISIBLE,
+                    activity.recycler().visibility)
+                assertEquals(View.GONE, activity.progressBar().visibility)
+                assertEquals(listOf("c1"), activity.adapterCodes())
 
-            core.releaseSyncs()
-            activity.layoutList()
-        }
+                core.releaseSyncs()
+                activity.layoutList()
+            }
     }
 
     /**

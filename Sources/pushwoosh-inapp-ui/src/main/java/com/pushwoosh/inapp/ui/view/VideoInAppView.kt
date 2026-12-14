@@ -23,7 +23,8 @@ import kotlin.math.min
  * a ✕. The media itself is [InAppVideoPlayerView]'s business — the same split iOS makes between
  * `PWVideoInAppView` and `PWInAppVideoPlayerView`.
  */
-internal class VideoInAppView(context: Context, content: VideoContent) : InAppTemplateView(context) {
+internal class VideoInAppView(context: Context, content: VideoContent) :
+    InAppTemplateView(context) {
 
     private val player = InAppVideoPlayerView(context)
     private val column: LinearLayout
@@ -40,60 +41,77 @@ internal class VideoInAppView(context: Context, content: VideoContent) : InAppTe
         setBackgroundColor(Color.BLACK)
         addView(player, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
-        column = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(sidePad, sidePad, sidePad, bottomPad)
-        }
-        addView(column, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        column =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(sidePad, sidePad, sidePad, bottomPad)
+            }
+        addView(
+            column,
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         // 48dp is this template's iOS constant (PWVideoInAppView.swift:77).
         InAppViewUtils.attachBottomScrim(column, 48f)
 
         var hasText = false
         content.title?.let {
-            column.addView(InAppViewUtils.makeText(context, it.text, it.color, 28f, true), columnLp())
+            column.addView(
+                InAppViewUtils.makeText(context, it.text, it.color, 28f, true), columnLp())
             hasText = true
         }
         content.message?.let {
             column.addView(
                 InAppViewUtils.makeText(context, it.text, it.color, 16f, false),
-                columnLp(topMargin = if (hasText) dp(8f) else 0)
-            )
+                columnLp(topMargin = if (hasText) dp(8f) else 0))
             hasText = true
         }
         content.buttons.forEachIndexed { index, button ->
-            // iOS's stack spaces everything by 8 and inserts a custom 20 after the last text block —
-            // so the wider gap exists only when there is text for the CTAs to be separated from
-            // (PWVideoInAppView.swift:47,58-59).
-            val topMargin = when {
-                index > 0 -> dp(8f)
-                hasText -> dp(20f)
-                else -> 0
-            }
-            column.addView(InAppViewUtils.makeButton(context, button) { dispatchAction(it) }, columnLp(topMargin))
+            // iOS spaces by 8 and adds 20 after the last text block, so the wider gap exists only
+            // when there is text before the CTAs (PWVideoInAppView.swift:47,58-59).
+            val topMargin =
+                when {
+                    index > 0 -> dp(8f)
+                    hasText -> dp(20f)
+                    else -> 0
+                }
+            column.addView(
+                InAppViewUtils.makeButton(context, button) { dispatchAction(it) },
+                columnLp(topMargin))
         }
 
         val chipSize = dp(InAppViewUtils.CLOSE_BUTTON_SIZE_DP)
-        muteChip = makeMuteChip().also {
-            addView(it, LayoutParams(chipSize, chipSize, Gravity.TOP or Gravity.START).apply {
-                topMargin = chipTopMargin
-                marginStart = chipSideMargin
-            })
-        }
+        muteChip =
+            makeMuteChip().also {
+                addView(
+                    it,
+                    LayoutParams(chipSize, chipSize, Gravity.TOP or Gravity.START).apply {
+                        topMargin = chipTopMargin
+                        marginStart = chipSideMargin
+                    })
+            }
 
         // Forced show (iOS parity): muting is not a way out, so with no CTA the ✕ is the only
         // guaranteed dismiss path (PWVideoInAppView.swift:90-91).
         if (content.showCloseButton || content.buttons.isEmpty()) {
-            closeButton = InAppViewUtils.makeCardCloseButton(context) { requestClose() }.also {
-                addView(it, LayoutParams(chipSize, chipSize, Gravity.TOP or Gravity.END).apply {
-                    topMargin = chipTopMargin
-                    marginEnd = chipSideMargin
-                })
-            }
+            closeButton =
+                InAppViewUtils.makeCardCloseButton(context) { requestClose() }
+                    .also {
+                        addView(
+                            it,
+                            LayoutParams(chipSize, chipSize, Gravity.TOP or Gravity.END).apply {
+                                topMargin = chipTopMargin
+                                marginEnd = chipSideMargin
+                            })
+                    }
         }
 
         player.onFailed = { requestClose() }
         player.onMuteStateChanged = { updateMuteIcon() }
-        player.configure(content.videoUrl, content.posterUrl, content.fallbackImageUrl, content.loops, content.muted)
+        player.configure(
+            content.videoUrl,
+            content.posterUrl,
+            content.fallbackImageUrl,
+            content.loops,
+            content.muted)
         updateMuteIcon()
     }
 
@@ -106,8 +124,10 @@ internal class VideoInAppView(context: Context, content: VideoContent) : InAppTe
             setOnClickListener { player.isMuted = !player.isMuted }
         }
 
-    /** Reads the player, never a flag of its own — the chip cannot claim sound the video is not
-     *  making (audio focus can be taken from us at any moment). */
+    /**
+     * Reads the player, never a flag of its own — the chip cannot claim sound the video is not
+     * making (audio focus can be taken from us at any moment).
+     */
     private fun updateMuteIcon() {
         muteIcon.muted = player.isMuted
         muteChip?.contentDescription = if (player.isMuted) "Unmute" else "Mute"
@@ -116,19 +136,25 @@ internal class VideoInAppView(context: Context, content: VideoContent) : InAppTe
     private fun dp(value: Float) = InAppViewUtils.dp(context, value)
 
     private fun columnLp(topMargin: Int = 0) =
-        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            this.topMargin = topMargin
-        }
+        LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            .apply { this.topMargin = topMargin }
 
     override fun onInsetsApplied(insets: Insets) {
         val chip = muteChip ?: return
-        column.setPadding(sidePad + insets.left, sidePad, sidePad + insets.right, bottomPad + insets.bottom)
+        column.setPadding(
+            sidePad + insets.left, sidePad, sidePad + insets.right, bottomPad + insets.bottom)
         closeButton?.let {
-            InAppViewUtils.applyChipInsets(it, layoutDirection, insets, chipTopMargin + insets.top, chipSideMargin)
+            InAppViewUtils.applyChipInsets(
+                it, layoutDirection, insets, chipTopMargin + insets.top, chipSideMargin)
         }
         InAppViewUtils.applyChipInsets(
-            chip, layoutDirection, insets, chipTopMargin + insets.top, chipSideMargin, atStart = true
-        )
+            chip,
+            layoutDirection,
+            insets,
+            chipTopMargin + insets.top,
+            chipSideMargin,
+            atStart = true)
     }
 
     // The chips pick their physical side from layoutDirection, but the direction resolves only at
@@ -146,8 +172,10 @@ internal class VideoInAppView(context: Context, content: VideoContent) : InAppTe
 
     override fun animateIn() = InAppAnimations.fadeIn(this)
 
-    /** The engine goes down first (iOS parity, PWVideoInAppView.swift:161): the sound has to stop
-     *  with the tap, not 220ms later when the fade finishes. */
+    /**
+     * The engine goes down first (iOS parity, PWVideoInAppView.swift:161): the sound has to stop
+     * with the tap, not 220ms later when the fade finishes.
+     */
     override fun animateOut(onEnd: () -> Unit) {
         player.teardown()
         InAppAnimations.fadeOut(this, onEnd)
@@ -155,16 +183,17 @@ internal class VideoInAppView(context: Context, content: VideoContent) : InAppTe
 }
 
 /**
- * The mute glyph, drawn rather than shipped: the module carries no drawable resources by design, and
- * the 🔇/🔊 emoji render in colour — beside the monochrome ✕ they read as someone else's icon.
+ * The mute glyph, drawn rather than shipped: the module carries no drawable resources by design,
+ * and the 🔇/🔊 emoji render in colour — beside the monochrome ✕ they read as someone else's icon.
  * Laid out on a 24-unit grid scaled to whatever bounds it gets.
  */
 private class MuteIconDrawable : Drawable() {
 
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        strokeCap = Paint.Cap.ROUND
-    }
+    private val paint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            strokeCap = Paint.Cap.ROUND
+        }
     private val path = Path()
     private val arc = RectF()
 
@@ -198,9 +227,12 @@ private class MuteIconDrawable : Drawable() {
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 1.8f * unit
         if (muted) {
-            // A cross beside the cone, not a single slash: at 18dp one diagonal reads as a stray line.
-            canvas.drawLine(cx + 2.5f * unit, cy - 3.5f * unit, cx + 8.5f * unit, cy + 3.5f * unit, paint)
-            canvas.drawLine(cx + 8.5f * unit, cy - 3.5f * unit, cx + 2.5f * unit, cy + 3.5f * unit, paint)
+            // A cross beside the cone, not a single slash: at 18dp one diagonal reads as a stray
+            // line.
+            canvas.drawLine(
+                cx + 2.5f * unit, cy - 3.5f * unit, cx + 8.5f * unit, cy + 3.5f * unit, paint)
+            canvas.drawLine(
+                cx + 8.5f * unit, cy - 3.5f * unit, cx + 2.5f * unit, cy + 3.5f * unit, paint)
         } else {
             arc.set(cx - 2f * unit, cy - 5f * unit, cx + 6f * unit, cy + 5f * unit)
             canvas.drawArc(arc, -50f, 100f, false, paint)

@@ -28,6 +28,8 @@ package com.pushwoosh.internal.richmedia;
 
 import android.text.TextUtils;
 
+import androidx.annotation.Nullable;
+
 import com.pushwoosh.PushwooshPlatform;
 import com.pushwoosh.inapp.view.strategy.model.ResourceWrapper;
 import com.pushwoosh.internal.utils.PWLog;
@@ -44,7 +46,7 @@ public final class ResourceAction {
      * Builds ResourceWrapper from Rich Media JSON and triggers display via RichMediaController.
      * Used by Inbox and other entry points that need to show Rich Media.
      */
-    public static void performRichMediaAction(String richMedia) {
+    public static void performRichMediaAction(@Nullable String richMedia, @Nullable String messageHash) {
         PWLog.noise("ResourceAction", "performRichMediaAction()");
 
         if (TextUtils.isEmpty(richMedia)) {
@@ -65,12 +67,20 @@ public final class ResourceAction {
         }
 
         ResourceWrapper resourceWrapper = new ResourceWrapper.Builder()
-                .setRichMedia(richMedia)
+                .setRichMedia(richMedia, messageHash)
                 .setDelay(notificationPrefs.richMediaDelayMs().get())
                 .build();
 
         RichMediaController richMediaController = pushwooshPlatform.getRichMediaController();
         if (richMediaController != null) richMediaController.showResourceWrapper(resourceWrapper);
+    }
+
+    /**
+     * @deprecated Kept for mixed module versions (new core with older pushwoosh-inapp-ui / pushwoosh-inbox); remove in the next major.
+     */
+    @Deprecated
+    public static void performRichMediaAction(String richMedia) {
+        performRichMediaAction(richMedia, null);
     }
 
     private ResourceAction() {}

@@ -47,16 +47,17 @@ import com.pushwoosh.inbox.ui.presentation.view.style.ColorSchemeProvider
 import kotlin.math.abs
 
 /**
- * Carousel rich card: a swipeable gallery of slides with page dots, over the
- * message title / body. Mirrors the iOS PushwooshInboxKit carousel cell —
- * tapping a slide opens the slide's own url even when the message carries an
- * action, and a slide without one, or with one that cannot be opened, falls
- * through to the message's default row action. The text block collapses when
- * the message carries neither title nor body (pure gallery).
+ * Carousel rich card: a swipeable gallery of slides with page dots, over the message title / body.
+ * Mirrors the iOS PushwooshInboxKit carousel cell — tapping a slide opens the slide's own url even
+ * when the message carries an action, and a slide without one, or with one that cannot be opened,
+ * falls through to the message's default row action. The text block collapses when the message
+ * carries neither title nor body (pure gallery).
  */
-class CarouselInboxViewHolder(adapter: InboxAdapter,
-                              itemView: View,
-                              colorSchemeProvider: ColorSchemeProvider) : RichCardViewHolder(adapter, itemView, colorSchemeProvider) {
+class CarouselInboxViewHolder(
+    adapter: InboxAdapter,
+    itemView: View,
+    colorSchemeProvider: ColorSchemeProvider
+) : RichCardViewHolder(adapter, itemView, colorSchemeProvider) {
 
     private val galleryView: RecyclerView = itemView.findViewById(R.id.inboxCarouselGallery)
     private val dotsView: LinearLayout = itemView.findViewById(R.id.inboxCarouselDots)
@@ -72,7 +73,8 @@ class CarouselInboxViewHolder(adapter: InboxAdapter,
     private val snapHelper = PagerSnapHelper()
 
     private val dotSize = context.resources.getDimensionPixelSize(R.dimen.pw_carousel_dot_size)
-    private val dotActiveWidth = context.resources.getDimensionPixelSize(R.dimen.pw_carousel_dot_active_width)
+    private val dotActiveWidth =
+        context.resources.getDimensionPixelSize(R.dimen.pw_carousel_dot_active_width)
     private val dotGap = context.resources.getDimensionPixelSize(R.dimen.pw_carousel_dot_gap)
 
     private var boundCode: String? = null
@@ -81,42 +83,45 @@ class CarouselInboxViewHolder(adapter: InboxAdapter,
 
     init {
         clipToRoundedCorners(galleryView, R.dimen.pw_carousel_gallery_corner_radius)
-        galleryView.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
+        galleryView.layoutManager =
+            LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
         galleryView.adapter = slideAdapter
         // The gallery lives inside a vertically scrolling list — without a fixed size every
         // slide bind would ask the whole inbox to re-measure.
         galleryView.setHasFixedSize(true)
         snapHelper.attachToRecyclerView(galleryView)
-        galleryView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                updateActiveDot(currentPage())
-            }
-        })
+        galleryView.addOnScrollListener(
+            object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                    updateActiveDot(currentPage())
+                }
+            })
         // The list's swipe-to-delete wins the touch-slop race for horizontal gestures, so claim
         // the touch on down and hand it back only once the gesture turns out vertical.
         val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
-        galleryView.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
-            private var downX = 0f
-            private var downY = 0f
+        galleryView.addOnItemTouchListener(
+            object : RecyclerView.SimpleOnItemTouchListener() {
+                private var downX = 0f
+                private var downY = 0f
 
-            override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
-                when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        downX = e.x
-                        downY = e.y
-                        rv.parent?.requestDisallowInterceptTouchEvent(true)
-                    }
-                    MotionEvent.ACTION_MOVE -> {
-                        val dx = abs(e.x - downX)
-                        val dy = abs(e.y - downY)
-                        if (dy > touchSlop && dy > dx) {
-                            rv.parent?.requestDisallowInterceptTouchEvent(false)
+                override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                    when (e.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            downX = e.x
+                            downY = e.y
+                            rv.parent?.requestDisallowInterceptTouchEvent(true)
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            val dx = abs(e.x - downX)
+                            val dy = abs(e.y - downY)
+                            if (dy > touchSlop && dy > dx) {
+                                rv.parent?.requestDisallowInterceptTouchEvent(false)
+                            }
                         }
                     }
+                    return false
                 }
-                return false
-            }
-        })
+            })
     }
 
     override fun fillView(model: InboxMessage?, position: Int) {
@@ -139,13 +144,16 @@ class CarouselInboxViewHolder(adapter: InboxAdapter,
             activePage = 0
             buildDots(slides.size)
         } else if (!sameSlides) {
-            // Same row, edited payload: the gallery and the dot strip must follow the new slide set.
+            // Same row, edited payload: the gallery and the dot strip must follow the new slide
+            // set.
             activePage = activePage.coerceIn(0, maxOf(slides.size - 1, 0))
             galleryView.scrollToPosition(activePage)
             buildDots(slides.size)
         }
 
-        val hasText = bindTextBlock(model, titleRowView, titleTextView, bodyTextView, dateTextView, textBlockView)
+        val hasText =
+            bindTextBlock(
+                model, titleRowView, titleTextView, bodyTextView, dateTextView, textBlockView)
 
         bindUnreadDot(unreadDotView, model)
         // With no text block there is no gutter to hold the dot — iOS hides it the same way.
@@ -182,8 +190,8 @@ class CarouselInboxViewHolder(adapter: InboxAdapter,
     }
 
     /**
-     * Resizing the dots walks a requestLayout up to the inbox list, so it must happen on a
-     * page change — not on every onScrolled callback, which fires once per dragged pixel.
+     * Resizing the dots walks a requestLayout up to the inbox list, so it must happen on a page
+     * change — not on every onScrolled callback, which fires once per dragged pixel.
      */
     private fun updateActiveDot(page: Int) {
         if (page == activePage) {
@@ -220,7 +228,8 @@ class CarouselInboxViewHolder(adapter: InboxAdapter,
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SlideViewHolder {
-            val view = LayoutInflater.from(parent.context)
+            val view =
+                LayoutInflater.from(parent.context)
                     .inflate(R.layout.pw_item_inbox_carousel_slide, parent, false)
             return SlideViewHolder(view)
         }
@@ -256,7 +265,8 @@ class CarouselInboxViewHolder(adapter: InboxAdapter,
                 val model = message ?: return@setOnClickListener
                 val url = slide.url
                 if (url != null && openCardUrl(url)) {
-                    // Not performAction: the slide's own URL wins over the message l/rm, which stays the fallback.
+                    // Not performAction: the slide's own URL wins over the message l/rm, which
+                    // stays the fallback.
                     PushwooshInbox.markMessageOpened(model.code)
                     PushwooshInboxUi.onMessageClickListener?.onInboxMessageClick(model)
                 } else {

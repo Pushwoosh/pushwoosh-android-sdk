@@ -33,9 +33,8 @@ import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.VectorDrawable
 import android.os.Build
-import androidx.core.content.ContextCompat
 import android.view.View
-
+import androidx.core.content.ContextCompat
 
 fun View.clear() {
     this.alpha = 1f
@@ -49,8 +48,7 @@ fun View.clear() {
     pivotX = measuredWidth / 2f
     pivotY = measuredHeight / 2f
 
-    animate().setInterpolator(null)
-            .startDelay = 0L
+    animate().setInterpolator(null).startDelay = 0L
 }
 
 internal fun getBitmap(context: Context?, drawableId: Int): Bitmap? {
@@ -67,8 +65,9 @@ internal fun getBitmap(context: Context?, drawableId: Int): Bitmap? {
 
 @TargetApi(Build.VERSION_CODES.LOLLIPOP)
 private fun getBitmap(vectorDrawable: VectorDrawable): Bitmap {
-    val bitmap = Bitmap.createBitmap(vectorDrawable.intrinsicWidth,
-            vectorDrawable.intrinsicHeight, Bitmap.Config.ARGB_8888)
+    val bitmap =
+        Bitmap.createBitmap(
+            vectorDrawable.intrinsicWidth, vectorDrawable.intrinsicHeight, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     vectorDrawable.setBounds(0, 0, canvas.getWidth(), canvas.getHeight())
     vectorDrawable.draw(canvas)

@@ -37,16 +37,31 @@ import com.pushwoosh.repository.RegistrationPrefs;
 public class NetworkModule {
     private static final RequestManager NOT_INITIALIZED = new NotInitializedRequestManager();
 
+    private static final ProtocolRouting PROTOCOL_ROUTING = new ProtocolRouting();
+
     private static volatile RequestManager requestManager = NOT_INITIALIZED;
 
     public static synchronized void init(
             RegistrationPrefs registrationPrefs,
             ServerCommunicationManager serverCommunicationManager,
             boolean reverseProxyRequired) {
-        if (requestManager == NOT_INITIALIZED) {
-            requestManager = new PushwooshRequestManager(
-                    registrationPrefs, serverCommunicationManager, reverseProxyRequired, new HttpTransport());
+        if (requestManager != NOT_INITIALIZED) {
+            return;
         }
+        requestManager = new PushwooshRequestManager(
+                registrationPrefs,
+                serverCommunicationManager,
+                reverseProxyRequired,
+                new HttpTransport(),
+                PROTOCOL_ROUTING);
+    }
+
+    /**
+     * Process-wide protocol routing of the SDK request manager: requested protocol, installed adapter and
+     * operation recorder. Changing it never replaces the manager.
+     */
+    @NonNull public static ProtocolRouting protocolRouting() {
+        return PROTOCOL_ROUTING;
     }
 
     @NonNull public static RequestManager getRequestManager() {

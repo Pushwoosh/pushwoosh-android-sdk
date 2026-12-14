@@ -2,9 +2,9 @@ package com.pushwoosh.inline.internal.html
 
 import com.pushwoosh.inapp.view.js.PushwooshJSInterface
 import com.pushwoosh.inline.internal.html.InlineHtmlTapCoordinator.Kind
+import java.util.Locale
 import org.json.JSONException
 import org.json.JSONObject
-import java.util.Locale
 
 /** Scripts an HTML banner runs in its page. */
 internal object InlineScripts {
@@ -13,11 +13,13 @@ internal object InlineScripts {
     const val HEIGHT_INTERFACE = "pushwooshInlineHeight"
 
     /**
-     * Posts the document height (CSS px) to [HEIGHT_INTERFACE] whenever it changes: the root's height
-     * in standards mode; in quirks mode, where the root fills the viewport, the lowest child of the
-     * body plus its bottom spacing; or the bottom of a lower absolute or fixed box. Same algorithm as iOS.
+     * Posts the document height (CSS px) to [HEIGHT_INTERFACE] whenever it changes: the root's
+     * height in standards mode; in quirks mode, where the root fills the viewport, the lowest child
+     * of the body plus its bottom spacing; or the bottom of a lower absolute or fixed box. Same
+     * algorithm as iOS.
      */
-    const val HEIGHT = """
+    const val HEIGHT =
+        """
         (function() {
             var root = document.documentElement, reported = -1;
             function bottomOf(rect, bottom) {
@@ -78,7 +80,8 @@ internal object InlineScripts {
         """
 
     /** Turns off text selection and the long-press callout in the banner page, as iOS does. */
-    const val NO_SELECTION = """
+    const val NO_SELECTION =
+        """
         (function() {
             var style = document.createElement('style');
             style.textContent = '* { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }';
@@ -86,13 +89,18 @@ internal object InlineScripts {
         })();
         """
 
-    private const val OWN_ACTION_SELECTOR = "a[href],button,input,select,textarea,label,[onclick],[role=button],[data-pw-id]"
+    private const val OWN_ACTION_SELECTOR =
+        "a[href],button,input,select,textarea,label,[onclick],[role=button],[data-pw-id]"
 
     /** What a tap hit, answered by [hitTest]. */
     class Hit(val kind: Kind, val id: String?)
 
-    /** Finds what the page shows at ([xCss], [yCss]) CSS px of the viewport; the answer is read by [parseHit]. */
-    fun hitTest(xCss: Double, yCss: Double): String = """
+    /**
+     * Finds what the page shows at ([xCss], [yCss]) CSS px of the viewport; the answer is read by
+     * [parseHit].
+     */
+    fun hitTest(xCss: Double, yCss: Double): String =
+        """
         (function(x, y) {
             var e = document.elementFromPoint(x, y);
             if (!e || !e.closest('$OWN_ACTION_SELECTOR')) return { kind: 'none', id: null };
@@ -100,27 +108,39 @@ internal object InlineScripts {
             if (marked) return { kind: 'marked', id: marked.getAttribute('data-pw-id') };
             return { kind: 'control', id: null };
         })($xCss, $yCss);
-    """.trimIndent()
+    """
+            .trimIndent()
 
     /** `null` = the page gave no answer. */
     fun parseHit(result: String?): Hit? {
-        val json = try {
-            JSONObject(result ?: return null)
-        } catch (e: JSONException) {
-            return null
-        }
-        val kind = when (json.optString("kind")) {
-            "none" -> Kind.NONE
-            "marked" -> Kind.MARKED
-            "control" -> Kind.CONTROL
-            else -> return null
-        }
+        val json =
+            try {
+                JSONObject(result ?: return null)
+            } catch (e: JSONException) {
+                return null
+            }
+        val kind =
+            when (json.optString("kind")) {
+                "none" -> Kind.NONE
+                "marked" -> Kind.MARKED
+                "control" -> Kind.CONTROL
+                else -> return null
+            }
         val id = if (json.isNull("id")) null else json.optString("id")
         return Hit(kind, id)
     }
 
-    /** `window.pushwoosh` for an inline banner: the user's values and empty in-app and Rich Media codes. */
-    fun pushwooshApi(hwid: String, version: String, appCode: String, userId: String, deviceType: String): String =
+    /**
+     * `window.pushwoosh` for an inline banner: the user's values and empty in-app and Rich Media
+     * codes.
+     */
+    fun pushwooshApi(
+        hwid: String,
+        version: String,
+        appCode: String,
+        userId: String,
+        deviceType: String
+    ): String =
         String.format(
             Locale.ROOT,
             PushwooshJSInterface.PUSHWOOSH_JS,
@@ -135,5 +155,6 @@ internal object InlineScripts {
         )
 
     /** [value] escaped for a double-quoted JS string literal. */
-    private fun jsString(value: String): String = JSONObject.quote(value).let { it.substring(1, it.length - 1) }
+    private fun jsString(value: String): String =
+        JSONObject.quote(value).let { it.substring(1, it.length - 1) }
 }

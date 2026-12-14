@@ -38,10 +38,13 @@ import com.pushwoosh.inbox.ui.presentation.view.adapter.BaseRecyclerAdapter
 import com.pushwoosh.inbox.ui.presentation.view.adapter.ItemTouchHelperAdapter
 import com.pushwoosh.inbox.ui.presentation.view.style.ColorSchemeProvider
 
-
-class InboxAdapter(context: Context,
-                   private val colorSchemeProvider: ColorSchemeProvider,
-                   attachmentClickListener: ((String, View) -> Unit)) : BaseRecyclerAdapter<BaseRecyclerAdapter.ViewHolder<InboxMessage>, InboxMessage>(context), ItemTouchHelperAdapter {
+class InboxAdapter(
+    context: Context,
+    private val colorSchemeProvider: ColorSchemeProvider,
+    attachmentClickListener: ((String, View) -> Unit)
+) :
+    BaseRecyclerAdapter<BaseRecyclerAdapter.ViewHolder<InboxMessage>, InboxMessage>(context),
+    ItemTouchHelperAdapter {
 
     companion object {
         const val TEXT_VIEW_TYPE = 0
@@ -85,42 +88,65 @@ class InboxAdapter(context: Context,
             // poster and the title of one card cannot lead to two different places.
             val handledByCard = (holder as? OwnRowDestination)?.handleRowTap() ?: false
             // POM allows recyclerview 1.0.0; bindingAdapterPosition exists only since 1.2.0.
-            @Suppress("DEPRECATION")
-            val current = holder.adapterPosition
+            @Suppress("DEPRECATION") val current = holder.adapterPosition
             if (!handledByCard && current != RecyclerView.NO_POSITION) {
                 onItemClick?.invoke(getItem(current))
             }
         }
-
     }
 
-    override fun createViewHolderInstance(parent: ViewGroup, viewType: Int): ViewHolder<InboxMessage> = when (viewType) {
-        TEXT_VIEW_TYPE -> {
-            val itemView = LayoutInflater.from(parent.context).inflate(R.layout.pw_item_inbox, parent, false)
-            InboxViewHolder(itemView = itemView, adapter = this, colorSchemeProvider = colorSchemeProvider, attachmentClickListener = attachmentClickListener)
+    override fun createViewHolderInstance(
+        parent: ViewGroup,
+        viewType: Int
+    ): ViewHolder<InboxMessage> =
+        when (viewType) {
+            TEXT_VIEW_TYPE -> {
+                val itemView =
+                    LayoutInflater.from(parent.context)
+                        .inflate(R.layout.pw_item_inbox, parent, false)
+                InboxViewHolder(
+                    itemView = itemView,
+                    adapter = this,
+                    colorSchemeProvider = colorSchemeProvider,
+                    attachmentClickListener = attachmentClickListener)
+            }
+            BANNER_VIEW_TYPE -> {
+                val itemView =
+                    LayoutInflater.from(parent.context)
+                        .inflate(R.layout.pw_item_inbox_banner, parent, false)
+                BannerInboxViewHolder(
+                    itemView = itemView, adapter = this, colorSchemeProvider = colorSchemeProvider)
+            }
+            CAPTIONED_VIEW_TYPE -> {
+                val itemView =
+                    LayoutInflater.from(parent.context)
+                        .inflate(R.layout.pw_item_inbox_captioned, parent, false)
+                CaptionedInboxViewHolder(
+                    itemView = itemView, adapter = this, colorSchemeProvider = colorSchemeProvider)
+            }
+            CLASSIC_VIEW_TYPE -> {
+                val itemView =
+                    LayoutInflater.from(parent.context)
+                        .inflate(R.layout.pw_item_inbox_classic, parent, false)
+                ClassicInboxViewHolder(
+                    itemView = itemView, adapter = this, colorSchemeProvider = colorSchemeProvider)
+            }
+            CAROUSEL_VIEW_TYPE -> {
+                val itemView =
+                    LayoutInflater.from(parent.context)
+                        .inflate(R.layout.pw_item_inbox_carousel, parent, false)
+                CarouselInboxViewHolder(
+                    itemView = itemView, adapter = this, colorSchemeProvider = colorSchemeProvider)
+            }
+            VIDEO_VIEW_TYPE -> {
+                val itemView =
+                    LayoutInflater.from(parent.context)
+                        .inflate(R.layout.pw_item_inbox_video, parent, false)
+                VideoInboxViewHolder(
+                    itemView = itemView, adapter = this, colorSchemeProvider = colorSchemeProvider)
+            }
+            else -> throw IllegalArgumentException("Unknown type: $viewType")
         }
-        BANNER_VIEW_TYPE -> {
-            val itemView = LayoutInflater.from(parent.context).inflate(R.layout.pw_item_inbox_banner, parent, false)
-            BannerInboxViewHolder(itemView = itemView, adapter = this, colorSchemeProvider = colorSchemeProvider)
-        }
-        CAPTIONED_VIEW_TYPE -> {
-            val itemView = LayoutInflater.from(parent.context).inflate(R.layout.pw_item_inbox_captioned, parent, false)
-            CaptionedInboxViewHolder(itemView = itemView, adapter = this, colorSchemeProvider = colorSchemeProvider)
-        }
-        CLASSIC_VIEW_TYPE -> {
-            val itemView = LayoutInflater.from(parent.context).inflate(R.layout.pw_item_inbox_classic, parent, false)
-            ClassicInboxViewHolder(itemView = itemView, adapter = this, colorSchemeProvider = colorSchemeProvider)
-        }
-        CAROUSEL_VIEW_TYPE -> {
-            val itemView = LayoutInflater.from(parent.context).inflate(R.layout.pw_item_inbox_carousel, parent, false)
-            CarouselInboxViewHolder(itemView = itemView, adapter = this, colorSchemeProvider = colorSchemeProvider)
-        }
-        VIDEO_VIEW_TYPE -> {
-            val itemView = LayoutInflater.from(parent.context).inflate(R.layout.pw_item_inbox_video, parent, false)
-            VideoInboxViewHolder(itemView = itemView, adapter = this, colorSchemeProvider = colorSchemeProvider)
-        }
-        else -> throw IllegalArgumentException("Unknown type: $viewType")
-    }
 
     override fun getItemViewType(position: Int): Int {
         val item = getItem(position) ?: return TEXT_VIEW_TYPE

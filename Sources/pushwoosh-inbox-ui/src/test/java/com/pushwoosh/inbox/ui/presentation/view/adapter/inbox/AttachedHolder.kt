@@ -38,15 +38,18 @@ import org.robolectric.RuntimeEnvironment
  * resolves its message through `adapterPosition`, which only an attached holder carries.
  */
 @Suppress("UNCHECKED_CAST")
-internal fun attachedHolder(adapter: InboxAdapter, position: Int = 0): BaseRecyclerAdapter.ViewHolder<InboxMessage> {
+internal fun attachedHolder(
+    adapter: InboxAdapter,
+    position: Int = 0
+): BaseRecyclerAdapter.ViewHolder<InboxMessage> {
     val context = RuntimeEnvironment.getApplication()
     val recyclerView = RecyclerView(context)
     recyclerView.layoutManager = LinearLayoutManager(context)
     recyclerView.adapter = adapter
     recyclerView.measure(
         View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
-        View.MeasureSpec.makeMeasureSpec(10000, View.MeasureSpec.EXACTLY)
-    )
+        View.MeasureSpec.makeMeasureSpec(10000, View.MeasureSpec.EXACTLY))
     recyclerView.layout(0, 0, 1080, 10000)
-    return recyclerView.findViewHolderForAdapterPosition(position) as BaseRecyclerAdapter.ViewHolder<InboxMessage>
+    return recyclerView.findViewHolderForAdapterPosition(position)
+        as BaseRecyclerAdapter.ViewHolder<InboxMessage>
 }

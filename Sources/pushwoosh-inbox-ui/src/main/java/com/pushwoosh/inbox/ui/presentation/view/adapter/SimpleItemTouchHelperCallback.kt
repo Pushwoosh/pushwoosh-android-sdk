@@ -31,18 +31,19 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import androidx.annotation.DrawableRes
-import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.RecyclerView
 import com.pushwoosh.inbox.ui.R
 import com.pushwoosh.inbox.ui.presentation.view.style.ColorSchemeProvider
 import com.pushwoosh.inbox.ui.utils.getBitmap
 import com.pushwoosh.inbox.ui.utils.pxFromDp
 
-
-class SimpleItemTouchHelperCallback(private val adapter: ItemTouchHelperAdapter,
-                                    context: Context?,
-                                    colorSchemeProvider: ColorSchemeProvider,
-                                    @DrawableRes swipeIcon: Int = R.drawable.inbox_ic_delete) : ItemTouchHelper.Callback() {
+class SimpleItemTouchHelperCallback(
+    private val adapter: ItemTouchHelperAdapter,
+    context: Context?,
+    colorSchemeProvider: ColorSchemeProvider,
+    @DrawableRes swipeIcon: Int = R.drawable.inbox_ic_delete
+) : ItemTouchHelper.Callback() {
     private var touchable = true
     private val icon = getBitmap(context, swipeIcon)
     private val paint = Paint()
@@ -55,11 +56,22 @@ class SimpleItemTouchHelperCallback(private val adapter: ItemTouchHelperAdapter,
 
     override fun isItemViewSwipeEnabled(): Boolean = true
 
-    override fun onSwiped(viewHolder: androidx.recyclerview.widget.RecyclerView.ViewHolder, direction: Int) {
+    override fun onSwiped(
+        viewHolder: androidx.recyclerview.widget.RecyclerView.ViewHolder,
+        direction: Int
+    ) {
         adapter.onItemSwiped(viewHolder.adapterPosition)
     }
 
-    override fun onChildDraw(canvas: Canvas, recyclerView: androidx.recyclerview.widget.RecyclerView, viewHolder: androidx.recyclerview.widget.RecyclerView.ViewHolder, dX: Float, dY: Float, actionState: Int, isCurrentlyActive: Boolean) {
+    override fun onChildDraw(
+        canvas: Canvas,
+        recyclerView: androidx.recyclerview.widget.RecyclerView,
+        viewHolder: androidx.recyclerview.widget.RecyclerView.ViewHolder,
+        dX: Float,
+        dY: Float,
+        actionState: Int,
+        isCurrentlyActive: Boolean
+    ) {
         when (actionState) {
             ItemTouchHelper.ACTION_STATE_SWIPE -> {
                 if (icon == null) {
@@ -72,21 +84,41 @@ class SimpleItemTouchHelperCallback(private val adapter: ItemTouchHelperAdapter,
                 val height = itemView.bottom.toFloat() - itemView.top.toFloat()
                 val leftMargin = itemView.context.pxFromDp(20f)
 
-                val topMargin = if (height > icon.height) {
-                    height / 2 - icon.height / 2f
-                } else {
-                    height / 3
-                }
+                val topMargin =
+                    if (height > icon.height) {
+                        height / 2 - icon.height / 2f
+                    } else {
+                        height / 3
+                    }
 
-                val iconDest = if (dX > 0) {
-                    val background = RectF(itemView.left.toFloat(), itemView.top.toFloat(), dX, itemView.bottom.toFloat())
-                    canvas.drawRect(background, paint)
-                    RectF(itemView.left.toFloat() + leftMargin, itemView.top.toFloat() + topMargin, itemView.left.toFloat() + icon.width + leftMargin, itemView.bottom.toFloat() - topMargin)
-                } else {
-                    val background = RectF(itemView.right.toFloat() + dX, itemView.top.toFloat(), itemView.right.toFloat(), itemView.bottom.toFloat())
-                    canvas.drawRect(background, paint)
-                    RectF(itemView.right.toFloat() - leftMargin - icon.width, itemView.top.toFloat() + topMargin, itemView.right.toFloat() - leftMargin, itemView.bottom.toFloat() - topMargin)
-                }
+                val iconDest =
+                    if (dX > 0) {
+                        val background =
+                            RectF(
+                                itemView.left.toFloat(),
+                                itemView.top.toFloat(),
+                                dX,
+                                itemView.bottom.toFloat())
+                        canvas.drawRect(background, paint)
+                        RectF(
+                            itemView.left.toFloat() + leftMargin,
+                            itemView.top.toFloat() + topMargin,
+                            itemView.left.toFloat() + icon.width + leftMargin,
+                            itemView.bottom.toFloat() - topMargin)
+                    } else {
+                        val background =
+                            RectF(
+                                itemView.right.toFloat() + dX,
+                                itemView.top.toFloat(),
+                                itemView.right.toFloat(),
+                                itemView.bottom.toFloat())
+                        canvas.drawRect(background, paint)
+                        RectF(
+                            itemView.right.toFloat() - leftMargin - icon.width,
+                            itemView.top.toFloat() + topMargin,
+                            itemView.right.toFloat() - leftMargin,
+                            itemView.bottom.toFloat() - topMargin)
+                    }
 
                 canvas.drawBitmap(icon, null, iconDest, paint)
             }
@@ -95,7 +127,12 @@ class SimpleItemTouchHelperCallback(private val adapter: ItemTouchHelperAdapter,
         super.onChildDraw(canvas, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
     }
 
-    private fun updateState(dX: Float, dY: Float, isCurrentlyActive: Boolean, viewHolder: androidx.recyclerview.widget.RecyclerView.ViewHolder) {
+    private fun updateState(
+        dX: Float,
+        dY: Float,
+        isCurrentlyActive: Boolean,
+        viewHolder: androidx.recyclerview.widget.RecyclerView.ViewHolder
+    ) {
         if (dX == 0f && dY == 0f) {
             if (isCurrentlyActive) {
                 adapter.startSwipe()
@@ -104,12 +141,16 @@ class SimpleItemTouchHelperCallback(private val adapter: ItemTouchHelperAdapter,
             }
         }
 
-        if ((dX == viewHolder.itemView.width.toFloat() || dY == viewHolder.itemView.height.toFloat()) && !isCurrentlyActive) {
+        if ((dX == viewHolder.itemView.width.toFloat() ||
+            dY == viewHolder.itemView.height.toFloat()) && !isCurrentlyActive) {
             adapter.stopSwipe()
         }
     }
 
-    override fun getMovementFlags(recyclerView: androidx.recyclerview.widget.RecyclerView, viewHolder: androidx.recyclerview.widget.RecyclerView.ViewHolder): Int {
+    override fun getMovementFlags(
+        recyclerView: androidx.recyclerview.widget.RecyclerView,
+        viewHolder: androidx.recyclerview.widget.RecyclerView.ViewHolder
+    ): Int {
         if (!touchable) {
             return 0
         }
@@ -118,8 +159,11 @@ class SimpleItemTouchHelperCallback(private val adapter: ItemTouchHelperAdapter,
         return ItemTouchHelper.Callback.makeMovementFlags(0, swipeFlags)
     }
 
-    override fun onMove(recyclerView: androidx.recyclerview.widget.RecyclerView, viewHolder: androidx.recyclerview.widget.RecyclerView.ViewHolder, target: androidx.recyclerview.widget.RecyclerView.ViewHolder): Boolean =
-            false
+    override fun onMove(
+        recyclerView: androidx.recyclerview.widget.RecyclerView,
+        viewHolder: androidx.recyclerview.widget.RecyclerView.ViewHolder,
+        target: androidx.recyclerview.widget.RecyclerView.ViewHolder
+    ): Boolean = false
 
     fun setTouchable(touchable: Boolean) {
         this.touchable = touchable

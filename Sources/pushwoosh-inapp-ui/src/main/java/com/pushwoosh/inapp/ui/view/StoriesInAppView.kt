@@ -20,14 +20,19 @@ import com.pushwoosh.inapp.ui.model.StoriesContent
 import com.pushwoosh.inapp.ui.model.StoryItem
 import kotlin.math.abs
 
-/** Full-screen Instagram-style stories: segmented progress, tap-zones (prev/next),
- *  auto-advance, swipe-down to dismiss, a per-slide column of CTA buttons. */
-internal class StoriesInAppView(context: Context, private val content: StoriesContent) : InAppTemplateView(context) {
+/**
+ * Full-screen Instagram-style stories: segmented progress, tap-zones (prev/next), auto-advance,
+ * swipe-down to dismiss, a per-slide column of CTA buttons.
+ */
+internal class StoriesInAppView(context: Context, private val content: StoriesContent) :
+    InAppTemplateView(context) {
 
     private val imageView = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
     private val progress = StoriesProgressView(context)
-    private val titleView = InAppViewUtils.makeText(context, "", Color.WHITE, 20f, true, maxLines = 2)
-    private val subtitleView = InAppViewUtils.makeText(context, "", Color.WHITE, 15f, false, maxLines = 2)
+    private val titleView =
+        InAppViewUtils.makeText(context, "", Color.WHITE, 20f, true, maxLines = 2)
+    private val subtitleView =
+        InAppViewUtils.makeText(context, "", Color.WHITE, 15f, false, maxLines = 2)
     private val topBar: LinearLayout
     private val bottomBar: LinearLayout
     private val gestureDetector: GestureDetector
@@ -48,20 +53,26 @@ internal class StoriesInAppView(context: Context, private val content: StoriesCo
         addView(imageView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
         progress.setCount(content.items.size)
-        topBar = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(topPad, dp(12f), topPad, topPad)
-        }
-        topBar.addView(progress, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(3f)))
-        addView(topBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        topBar =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(topPad, dp(12f), topPad, topPad)
+            }
+        topBar.addView(
+            progress, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(3f)))
+        addView(
+            topBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP))
 
-        bottomBar = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(bottomPad, bottomPad, bottomPad, bottomPad)
-        }
+        bottomBar =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(bottomPad, bottomPad, bottomPad, bottomPad)
+            }
         bottomBar.addView(titleView)
         bottomBar.addView(subtitleView)
-        addView(bottomBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        addView(
+            bottomBar,
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         // 44dp is this template's iOS constant (PWStoriesInAppView.swift:119).
         InAppViewUtils.attachBottomScrim(bottomBar, 44f)
 
@@ -70,46 +81,57 @@ internal class StoriesInAppView(context: Context, private val content: StoriesCo
             // topBar padding already carries the system insets.
             val size = dp(InAppViewUtils.CLOSE_BUTTON_SIZE_DP)
             val closeRow = FrameLayout(context)
-            closeRow.addView(InAppViewUtils.makeCardCloseButton(context) { requestClose() },
+            closeRow.addView(
+                InAppViewUtils.makeCardCloseButton(context) { requestClose() },
                 LayoutParams(size, size, Gravity.END))
-            topBar.addView(closeRow, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(3f) })
+            topBar.addView(
+                closeRow,
+                LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = dp(3f) })
         }
 
-        gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onSingleTapUp(e: MotionEvent): Boolean {
-                if (paused) return true
-                if (e.x < width / 3f) goPrevious() else goNext()
-                return true
-            }
+        gestureDetector =
+            GestureDetector(
+                context,
+                object : GestureDetector.SimpleOnGestureListener() {
+                    override fun onSingleTapUp(e: MotionEvent): Boolean {
+                        if (paused) return true
+                        if (e.x < width / 3f) goPrevious() else goNext()
+                        return true
+                    }
 
-            override fun onLongPress(e: MotionEvent) {
-                pauseTimer()
-            }
+                    override fun onLongPress(e: MotionEvent) {
+                        pauseTimer()
+                    }
 
-            override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-                if (velocityY > 0 && abs(velocityY) > abs(velocityX)) {
-                    requestClose()
-                    return true
-                }
-                return false
-            }
-        })
+                    override fun onFling(
+                        e1: MotionEvent?,
+                        e2: MotionEvent,
+                        velocityX: Float,
+                        velocityY: Float
+                    ): Boolean {
+                        if (velocityY > 0 && abs(velocityY) > abs(velocityX)) {
+                            requestClose()
+                            return true
+                        }
+                        return false
+                    }
+                })
     }
 
     override fun onInsetsApplied(insets: Insets) {
         topBar.setPadding(topPad + insets.left, dp(12f) + insets.top, topPad + insets.right, topPad)
-        bottomBar.setPadding(bottomPad + insets.left, bottomPad, bottomPad + insets.right, bottomPad + insets.bottom)
+        bottomBar.setPadding(
+            bottomPad + insets.left, bottomPad, bottomPad + insets.right, bottomPad + insets.bottom)
     }
 
     private fun dp(value: Float) = InAppViewUtils.dp(context, value)
 
     override fun onDetachedFromWindow() {
-        // Stop the segment timer when the view leaves the window (dismissal, but also a
-        // configuration change that recreates the host Activity without calling animateOut).
-        // Otherwise the advance runnable fires on a detached view and drives Glide.with()
-        // on a destroyed Activity — an IllegalArgumentException crash.
+        // A configuration change detaches the view without animateOut; a live timer would drive
+        // Glide.with() on a destroyed Activity and crash with IllegalArgumentException.
         stopTimer()
         super.onDetachedFromWindow()
     }
@@ -117,7 +139,8 @@ internal class StoriesInAppView(context: Context, private val content: StoriesCo
     @Suppress("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         gestureDetector.onTouchEvent(event)
-        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+        if (event.actionMasked == MotionEvent.ACTION_UP ||
+            event.actionMasked == MotionEvent.ACTION_CANCEL) {
             if (paused) resumeTimer()
         }
         return true
@@ -150,14 +173,18 @@ internal class StoriesInAppView(context: Context, private val content: StoriesCo
         buttonViews.forEach { bottomBar.removeView(it) }
         buttonViews.clear()
         for (button in item.buttons) {
-            val view = InAppViewUtils.makeButton(context, button) { action ->
-                stopTimer()
-                dispatchAction(action)
-            }
+            val view =
+                InAppViewUtils.makeButton(context, button) { action ->
+                    stopTimer()
+                    dispatchAction(action)
+                }
             buttonViews.add(view)
-            bottomBar.addView(view, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(12f) })
+            bottomBar.addView(
+                view,
+                LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = dp(12f) })
         }
     }
 
@@ -170,11 +197,12 @@ internal class StoriesInAppView(context: Context, private val content: StoriesCo
         paused = false
         segmentDurationMs = durationMs
         segmentStartUptime = SystemClock.uptimeMillis()
-        animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = durationMs
-            addUpdateListener { progress.update(index, animatedValue as Float) }
-            start()
-        }
+        animator =
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = durationMs
+                addUpdateListener { progress.update(index, animatedValue as Float) }
+                start()
+            }
         advance = Runnable { goNext() }.also { postDelayed(it, durationMs) }
     }
 

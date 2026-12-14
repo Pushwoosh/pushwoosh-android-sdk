@@ -30,10 +30,15 @@ class InAppOverlayActivityManifestTest {
         assertNotNull("InAppOverlayActivity not declared in module manifest", overlayActivity)
 
         val declared = overlayActivity!!.getAttribute("android:configChanges").split("|").toSet()
-        val required = setOf(
-            "orientation", "screenSize", "smallestScreenSize", "screenLayout",
-            "keyboardHidden", "density", "uiMode"
-        )
+        val required =
+            setOf(
+                "orientation",
+                "screenSize",
+                "smallestScreenSize",
+                "screenLayout",
+                "keyboardHidden",
+                "density",
+                "uiMode")
         assertEquals(required, required.intersect(declared))
     }
 
@@ -46,6 +51,7 @@ class InAppOverlayActivityManifestTest {
             if (local.exists() && dir.name == "pushwoosh-inapp-ui") return local
             dir = dir.parentFile
         }
-        throw AssertionError("module AndroidManifest.xml not found from " + System.getProperty("user.dir"))
+        throw AssertionError(
+            "module AndroidManifest.xml not found from " + System.getProperty("user.dir"))
     }
 }

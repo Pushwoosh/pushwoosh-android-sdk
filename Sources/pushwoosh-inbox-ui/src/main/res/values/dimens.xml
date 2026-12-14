@@ -63,6 +63,7 @@
 	<dimen name="pw_rich_card_button_height">34dp</dimen>
 	<dimen name="pw_rich_card_button_gap">8dp</dimen>
 	<dimen name="pw_rich_card_button_radius">10dp</dimen>
+	<dimen name="pw_rich_card_button_border_width">1dp</dimen>
 	<dimen name="pw_rich_card_button_text_size">14sp</dimen>
 
 	<dimen name="pw_classic_card_corner_radius">18dp</dimen>

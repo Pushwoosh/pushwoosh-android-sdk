@@ -28,6 +28,8 @@ package com.pushwoosh.inbox.ui.presentation.view.adapter
 
 interface ItemTouchHelperAdapter {
     fun startSwipe()
+
     fun stopSwipe()
+
     fun onItemSwiped(position: Int)
 }

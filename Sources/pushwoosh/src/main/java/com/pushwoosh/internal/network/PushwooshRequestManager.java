@@ -25,15 +25,22 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Executes Pushwoosh backend requests over HTTP.
+ * Executes Pushwoosh backend requests over HTTP or, experimentally, over an installed {@link ProtocolAdapter}.
  * <p>
  * Wraps a {@link PushRequest} into a JSON envelope, dispatches it via {@link HttpTransport},
  * parses the response and returns a {@link Result} of typed data or {@link NetworkException}.
  * Gates outgoing traffic on: reverse proxy availability, base URL presence,
  * "remove all device data" state, and the {@link ServerCommunicationManager} switch.
  * Async calls run on the network executor; callbacks are delivered on the main thread.
+ * <p>
+ * Each send snapshots {@link ProtocolRouting#requestedProtocol()} when it enters the manager and keeps it to the
+ * end. In {@link WireProtocol#GRPC} mode the {@link ProtocolRouting#isGrpcExperimentMethod experiment methods} go
+ * through the adapter, after the same gates; everything else stays on HTTP, also when no adapter is installed.
+ * There is no fallback from the adapter to HTTP.
+ * While a recorder is set, every send ends with exactly one {@link OperationRecord}; without one no record is built.
  */
 class PushwooshRequestManager implements RequestManager {
     private static final String TAG = "RequestManager";
@@ -42,6 +49,8 @@ class PushwooshRequestManager implements RequestManager {
     private static final String COMMUNICATION_STOPPED_MSG =
             "Server communication stopped. Call Pushwoosh.startServerCommunication() to resume";
     private static final String LEGACY_PATH = "json/1.3/";
+    private static final String GRPC_PROXY_UNSUPPORTED_MSG = "gRPC transport does not support reverse proxy";
+    private static final String GRPC_NOT_INSTALLED_MSG = "gRPC transport is not installed";
 
     private final RegistrationPrefs registrationPrefs;
     private final ServerCommunicationManager serverCommunicationManager;
@@ -54,15 +63,27 @@ class PushwooshRequestManager implements RequestManager {
 
     private final HttpTransport httpTransport;
 
+    private final ProtocolRouting routing;
+
     PushwooshRequestManager(
             RegistrationPrefs registrationPrefs,
             ServerCommunicationManager serverCommunicationManager,
             boolean reverseProxyRequired,
             @NonNull HttpTransport httpTransport) {
+        this(registrationPrefs, serverCommunicationManager, reverseProxyRequired, httpTransport, new ProtocolRouting());
+    }
+
+    PushwooshRequestManager(
+            RegistrationPrefs registrationPrefs,
+            ServerCommunicationManager serverCommunicationManager,
+            boolean reverseProxyRequired,
+            @NonNull HttpTransport httpTransport,
+            @NonNull ProtocolRouting routing) {
         this.registrationPrefs = registrationPrefs;
         this.serverCommunicationManager = serverCommunicationManager;
         this.reverseProxyRequired = reverseProxyRequired;
         this.httpTransport = httpTransport;
+        this.routing = routing;
     }
 
     /**
@@ -98,7 +119,8 @@ class PushwooshRequestManager implements RequestManager {
     /**
      * Sends the request asynchronously on the network executor.
      * <p>
-     * The callback (when provided) is delivered on the main thread.
+     * The callback (when provided) is delivered on the main thread. The requested protocol is read here, on the
+     * calling thread, so a switch made while the request waits for the network executor does not affect it.
      *
      * @param baseUrl optional override of the root; if {@code null}, the currently registered base URL is used.
      *     A request that declares an {@link PushRequest#getApiPath() API path} is resolved against this root
@@ -109,8 +131,9 @@ class PushwooshRequestManager implements RequestManager {
             final PushRequest<Response> request,
             final String baseUrl,
             final Callback<Response, NetworkException> callback) {
+        final WireProtocol protocol = routing.requestedProtocol();
         BackgroundExecutor.network(() -> {
-            Result<Response, NetworkException> result = sendRequestSync(request, baseUrl);
+            Result<Response, NetworkException> result = sendRequestSync(request, baseUrl, protocol);
             deliverOnMain(callback, result);
         });
     }
@@ -119,7 +142,7 @@ class PushwooshRequestManager implements RequestManager {
      * Synchronous variant of {@link #sendRequest}; must be called from a background thread.
      */
     @NonNull public <Response> Result<Response, NetworkException> sendRequestSync(PushRequest<Response> request) {
-        return sendRequestSync(request, baseRequestUrl);
+        return sendRequestSync(request, baseRequestUrl, routing.requestedProtocol());
     }
 
     /**
@@ -168,28 +191,187 @@ class PushwooshRequestManager implements RequestManager {
     }
 
     @NonNull private static <Response> Result<Response, NetworkException> blockedByMissingProxy(PushRequest<Response> request) {
-        PWLog.error(TAG, "Reverse proxy is required but not configured. Request blocked: " + request.getMethod());
-        return Result.fromException(new RequestBlockedException("Reverse proxy is required but not configured"));
+        return blocked(request, "Reverse proxy is required but not configured");
     }
 
     @NonNull private static <Response> Result<Response, NetworkException> blockedByProxyWithoutLegacyPath(
             PushRequest<Response> request) {
-        String reason = "Reverse proxy URL does not end with " + LEGACY_PATH;
+        return blocked(request, "Reverse proxy URL does not end with " + LEGACY_PATH);
+    }
+
+    @NonNull private static <Response> Result<Response, NetworkException> blocked(PushRequest<Response> request, String reason) {
         PWLog.error(TAG, reason + ". Request blocked: " + request.getMethod());
         return Result.fromException(new RequestBlockedException(reason));
     }
 
-    @NonNull private <Response> Result<Response, NetworkException> sendThroughDeviceGates(
-            PushRequest<Response> request, Endpoint endpoint) {
+    /**
+     * Device-level gates shared by every protocol: "remove all device data" and paused server communication.
+     *
+     * @return the exception to fail the send with, or {@code null} when the request may go out
+     */
+    @Nullable private RequestBlockedException blockedByDeviceGates(PushRequest<?> request) {
         if (registrationPrefs.removeAllDeviceData().get()) {
             PWLog.warn(TAG, DEVICE_REMOVED_MSG + ". Request blocked: " + request.getMethod());
-            return Result.fromException(new RequestBlockedException(DEVICE_REMOVED_MSG));
+            return new RequestBlockedException(DEVICE_REMOVED_MSG);
         }
         if (serverCommunicationManager != null && !serverCommunicationManager.isServerCommunicationAllowed()) {
             PWLog.warn(TAG, COMMUNICATION_STOPPED_MSG + ". Request blocked: " + request.getMethod());
-            return Result.fromException(new RequestBlockedException(COMMUNICATION_STOPPED_MSG));
+            return new RequestBlockedException(COMMUNICATION_STOPPED_MSG);
         }
-        return executeRequest(request, endpoint);
+        return null;
+    }
+
+    /**
+     * Sends one request by the protocol snapshot and records its outcome, also when the send throws.
+     */
+    @NonNull private <Response> Result<Response, NetworkException> sendRequestSync(
+            PushRequest<Response> request, String baseUrl, @NonNull WireProtocol requested) {
+        long startedAtMillis = System.currentTimeMillis();
+        long startNanos = System.nanoTime();
+        Send<Response> sent = null;
+        try {
+            sent = route(request, baseUrl != null ? baseUrl : baseRequestUrl, requested);
+            return sent.result;
+        } finally {
+            if (routing.hasRecorder()) {
+                long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
+                record(request, requested, sent, startedAtMillis, elapsedMillis);
+            }
+        }
+    }
+
+    /**
+     * In {@link WireProtocol#GRPC} mode the {@link ProtocolRouting#isGrpcExperimentMethod experiment set} goes
+     * through the installed adapter and is refused when no adapter is installed; every other method goes over
+     * HTTP.
+     */
+    @NonNull private <Response> Send<Response> route(
+            PushRequest<Response> request, String baseUrl, @NonNull WireProtocol requested) {
+        if (requested == WireProtocol.GRPC && ProtocolRouting.isGrpcExperimentMethod(request.getMethod())) {
+            return sendOverAdapter(request, baseUrl, routing.adapter());
+        }
+        return sendOverHttp(request, baseUrl);
+    }
+
+    /**
+     * @param sent {@code null} when the send ended with an unchecked exception; recorded as a failure
+     */
+    private void record(
+            PushRequest<?> request,
+            WireProtocol requested,
+            @Nullable Send<?> sent,
+            long startedAtMillis,
+            long elapsedMillis) {
+        NetworkException failure = sent != null ? sent.result.getException() : null;
+        OperationRecord.Outcome outcome;
+        String detail;
+        if (sent == null) {
+            outcome = OperationRecord.Outcome.FAILED;
+            detail = "send ended with an unexpected exception";
+        } else if (failure == null) {
+            outcome = OperationRecord.Outcome.SUCCESS;
+            detail = null;
+        } else if (failure instanceof RequestBlockedException) {
+            outcome = OperationRecord.Outcome.BLOCKED;
+            detail = failure.getMessage();
+        } else {
+            outcome = OperationRecord.Outcome.FAILED;
+            detail = failure.getMessage();
+        }
+        routing.record(new OperationRecord(
+                String.valueOf(request.getMethod()),
+                requested,
+                sent != null ? sent.touched : null,
+                outcome,
+                detail,
+                startedAtMillis,
+                elapsedMillis));
+    }
+
+    /**
+     * The reverse proxy gates of the gRPC path: a required but missing proxy, or a configured one, which the
+     * adapter does not support and must not bypass.
+     *
+     * @return the refusal, or {@code null} when the proxy configuration lets the send go on
+     */
+    @Nullable private <Response> Result<Response, NetworkException> blockedByGrpcProxyGates(PushRequest<Response> request) {
+        ReverseProxy proxy = reverseProxy;
+        if (reverseProxyRequired && proxy == null) {
+            return blockedByMissingProxy(request);
+        }
+        if (proxy != null) {
+            return blocked(request, GRPC_PROXY_UNSUPPORTED_MSG);
+        }
+        return null;
+    }
+
+    /**
+     * Sends through the installed adapter after the gates the HTTP path applies; with no adapter installed the
+     * send is refused once the proxy gates have had their say.
+     * <p>
+     * A {@link NetworkException} from the adapter is returned as is; any other failure, including a
+     * {@link LinkageError} of a lazily loaded transport class, becomes a plain, terminal {@link NetworkException},
+     * never a {@link ConnectionException}, so no retry owner repeats it. The send counts as having reached the
+     * network once the adapter is called, unless the adapter reports otherwise with a
+     * {@link RequestNotSentException} or {@link RequestBlockedException}: a failure it did not classify may have
+     * happened on the wire.
+     */
+    @NonNull private <Response> Send<Response> sendOverAdapter(
+            PushRequest<Response> request, @Nullable String callerBaseUrl, @Nullable ProtocolAdapter adapter) {
+        Result<Response, NetworkException> refused = blockedByGrpcProxyGates(request);
+        if (refused != null) {
+            return new Send<>(refused, null);
+        }
+        if (adapter == null) {
+            return new Send<>(blocked(request, GRPC_NOT_INSTALLED_MSG), null);
+        }
+        RequestBlockedException gate = blockedByDeviceGates(request);
+        if (gate != null) {
+            return new Send<>(Result.fromException(gate), null);
+        }
+        boolean rotatable = Objects.equals(callerBaseUrl, baseRequestUrl);
+        JSONObject params;
+        try {
+            params = request.getParams();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new Send<>(paramsFailed(request, e), null);
+        } catch (Exception e) {
+            return new Send<>(paramsFailed(request, e), null);
+        }
+        NetworkException failure;
+        Throwable cause;
+        WireProtocol touched = WireProtocol.GRPC;
+        try {
+            ProtocolResponse response = adapter.send(request.getMethod(), params, getApiToken());
+            applyBaseUrlRotation(response.baseUrl(), rotatable);
+            return new Send<>(Result.fromData(request.parseResponse(response.body())), WireProtocol.GRPC);
+        } catch (RequestNotSentException | RequestBlockedException e) {
+            failure = e;
+            cause = e;
+            touched = null;
+        } catch (NetworkException e) {
+            failure = e;
+            cause = e;
+        } catch (Exception e) {
+            failure = new NetworkException("gRPC send failed: " + e.getMessage());
+            cause = e;
+        } catch (LinkageError e) {
+            failure = new NetworkException("gRPC transport is unusable: " + e);
+            cause = e;
+        }
+        PWLog.error(TAG, "gRPC request failed: " + request.getMethod() + ": " + failure.getMessage(), cause);
+        return new Send<>(Result.fromException(failure), touched);
+    }
+
+    /**
+     * The verdict both protocols give a request whose params cannot be built: a transient
+     * {@link ConnectionException} without status codes. Such a send has not reached the network.
+     */
+    @NonNull private static <Response> Result<Response, NetworkException> paramsFailed(
+            PushRequest<Response> request, Exception e) {
+        PWLog.error(TAG, "Request failed: " + request.getMethod() + ": " + e.getMessage(), e);
+        return Result.fromException(new ConnectionException(e.getMessage(), 0, 0));
     }
 
     /**
@@ -205,26 +387,33 @@ class PushwooshRequestManager implements RequestManager {
      *   <li>device data has been wiped ({@code removeAllDeviceData})</li>
      *   <li>server communication is paused via {@link ServerCommunicationManager}</li>
      * </ul>
+     * The send counts as having reached the network once the payload is built and the transport is called.
      */
-    @NonNull private <Response> Result<Response, NetworkException> sendRequestSync(
-            PushRequest<Response> request, String baseUrl) {
-        if (baseUrl == null) {
-            baseUrl = baseRequestUrl;
-        }
+    @NonNull private <Response> Send<Response> sendOverHttp(PushRequest<Response> request, @Nullable String baseUrl) {
         ReverseProxy proxy = reverseProxy;
         if (reverseProxyRequired && proxy == null) {
-            return blockedByMissingProxy(request);
+            return new Send<>(blockedByMissingProxy(request), null);
         }
         String apiPath = request.getApiPath();
         if (apiPath != null && proxy != null && !proxy.url.endsWith(LEGACY_PATH)) {
-            return blockedByProxyWithoutLegacyPath(request);
+            return new Send<>(blockedByProxyWithoutLegacyPath(request), null);
         }
         Endpoint endpoint = resolveEndpoint(request, baseUrl, proxy, apiPath);
         if (endpoint == null) {
             // resolveEndpoint has already logged which of the roots failed and why.
-            return Result.fromException(new RequestBlockedException("No usable base URL"));
+            return new Send<>(Result.fromException(new RequestBlockedException("No usable base URL")), null);
         }
-        return sendThroughDeviceGates(request, endpoint);
+        RequestBlockedException gate = blockedByDeviceGates(request);
+        if (gate != null) {
+            return new Send<>(Result.fromException(gate), null);
+        }
+        JSONObject payload;
+        try {
+            payload = buildPayload(request);
+        } catch (Exception e) {
+            return new Send<>(paramsFailed(request, e), null);
+        }
+        return new Send<>(executeRequest(request, endpoint, payload), WireProtocol.HTTP);
     }
 
     /**
@@ -236,12 +425,12 @@ class PushwooshRequestManager implements RequestManager {
      * when the endpoint is rotatable.
      */
     @NonNull private <Response> Result<Response, NetworkException> executeRequest(
-            PushRequest<Response> request, Endpoint endpoint) {
+            PushRequest<Response> request, Endpoint endpoint, JSONObject payload) {
         Exception exception;
         int statusCode = 0, pushwooshStatusCode = 0;
         try {
             HttpResponse httpResponse = httpTransport.makeRequest(
-                    endpoint.url, buildPayload(request), request.getMethod(), endpoint.headers, getApiToken());
+                    endpoint.url, payload, request.getMethod(), endpoint.headers, getApiToken());
 
             statusCode = httpResponse.statusCode;
 
@@ -250,7 +439,8 @@ class PushwooshRequestManager implements RequestManager {
             pushwooshStatusCode = parsed.pushwooshStatusCode;
 
             if (200 == statusCode && 200 == pushwooshStatusCode) {
-                applyBaseUrlRotation(envelope, endpoint);
+                applyBaseUrlRotation(
+                        envelope.has("base_url") ? envelope.optString("base_url") : null, endpoint.rotatable);
                 return Result.fromData(request.parseResponse(extractResponseBody(envelope)));
             }
             exception = new NetworkException(envelope.toString());
@@ -291,14 +481,16 @@ class PushwooshRequestManager implements RequestManager {
     }
 
     /**
-     * Applies the {@code base_url} from the envelope when the endpoint is marked rotatable.
+     * Applies the server's base URL hint when the address the request used is rotatable.
      * <p>
-     * Follows server-side load-balancing hints. Only the canonical registered URL is rotatable —
-     * reverse proxy and caller-supplied URLs are pinned.
+     * Follows server-side load-balancing hints, the same rule for every protocol. Only the canonical registered
+     * URL is rotatable — reverse proxy and caller-supplied URLs are pinned.
+     *
+     * @param baseUrl the {@code base_url} from the HTTP envelope or the adapter response, {@code null} when absent
      */
-    private void applyBaseUrlRotation(JSONObject envelope, Endpoint endpoint) {
-        if (envelope.has("base_url") && endpoint.rotatable) {
-            updateBaseUrl(envelope.optString("base_url"));
+    private void applyBaseUrlRotation(@Nullable String baseUrl, boolean rotatable) {
+        if (baseUrl != null && rotatable) {
+            updateBaseUrl(baseUrl);
         }
     }
 
@@ -331,7 +523,7 @@ class PushwooshRequestManager implements RequestManager {
      * matches the currently registered {@code baseRequestUrl}. With an API path the address is
      * composed by replacing the root's {@code json/1.3/} tail with the path, and such an address is
      * never rotatable; the proxy root is already known to carry that tail, because
-     * {@link #sendRequestSync} refuses the request before it gets here otherwise, so a request routed
+     * {@link #sendOverHttp} refuses the request before it gets here otherwise, so a request routed
      * through a proxy never silently leaves it. A base root that is missing or cannot carry the path
      * is replaced by the canonical host of the request's own application code, with a warning logged
      * naming the fallback address.
@@ -409,6 +601,18 @@ class PushwooshRequestManager implements RequestManager {
             this.url = url;
             this.headers = headers;
             this.rotatable = rotatable;
+        }
+    }
+
+    private static final class Send<Response> {
+        final Result<Response, NetworkException> result;
+
+        /** The protocol that reached the network, {@code null} when the send did not. */
+        @Nullable final WireProtocol touched;
+
+        Send(Result<Response, NetworkException> result, @Nullable WireProtocol touched) {
+            this.result = result;
+            this.touched = touched;
         }
     }
 

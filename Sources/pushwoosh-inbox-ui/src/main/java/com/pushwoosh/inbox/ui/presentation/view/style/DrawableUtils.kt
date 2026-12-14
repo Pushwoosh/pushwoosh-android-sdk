@@ -26,26 +26,33 @@
 
 package com.pushwoosh.inbox.ui.presentation.view.style
 
-import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.StateListDrawable
-import android.graphics.drawable.ShapeDrawable
-import android.graphics.drawable.shapes.RoundRectShape
-import android.graphics.drawable.Drawable
 import android.content.res.ColorStateList
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.ShapeDrawable
+import android.graphics.drawable.StateListDrawable
+import android.graphics.drawable.shapes.RoundRectShape
 import android.os.Build
 
 fun getAdaptiveRippleDrawable(normalColor: Int, pressedColor: Int): Drawable {
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-        RippleDrawable(ColorStateList.valueOf(pressedColor),
-                ColorDrawable(normalColor), getRippleMask(normalColor))
+        RippleDrawable(
+            ColorStateList.valueOf(pressedColor),
+            ColorDrawable(normalColor),
+            getRippleMask(normalColor))
     } else {
         getStateListDrawable(normalColor, pressedColor)
     }
 }
 
 private fun getRippleMask(color: Int): Drawable {
-    val outerRadii = FloatArray(8, { _ -> 3f })// 3 is radius of final ripple, instead of 3 you can give required final radius
+    val outerRadii =
+        FloatArray(
+            8,
+            { _ ->
+                3f
+            }) // 3 is radius of final ripple, instead of 3 you can give required final radius
     val r = RoundRectShape(outerRadii, null, null)
 
     val shapeDrawable = ShapeDrawable(r)

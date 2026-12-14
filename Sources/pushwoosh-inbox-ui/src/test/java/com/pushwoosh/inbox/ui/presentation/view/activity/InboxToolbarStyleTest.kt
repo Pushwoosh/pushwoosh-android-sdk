@@ -99,7 +99,9 @@ class InboxToolbarStyleTest {
     private fun bgColorOrNull(view: View): Int? = (view.background as? ColorDrawable)?.color
 
     private fun inboxRoot(activity: InboxActivity): View =
-        activity.supportFragmentManager.findFragmentByTag(InboxActivity.FRAGMENT_TAG)!!.requireView()
+        activity.supportFragmentManager
+            .findFragmentByTag(InboxActivity.FRAGMENT_TAG)!!
+            .requireView()
 
     private fun navigationIconTint(bar: Toolbar): Int? {
         val filter = bar.navigationIcon?.colorFilter as? PorterDuffColorFilter ?: return null
@@ -124,12 +126,10 @@ class InboxToolbarStyleTest {
             assertEquals(
                 "app bar takes the bar color",
                 ORANGE,
-                bgColor(activity.findViewById(R.id.inboxAppBarLayout))
-            )
+                bgColor(activity.findViewById(R.id.inboxAppBarLayout)))
             assertNull(
                 "the list is not painted by a bar key",
-                activity.findViewById<View>(R.id.inboxRecyclerView).background
-            )
+                activity.findViewById<View>(R.id.inboxRecyclerView).background)
         }
     }
 
@@ -140,12 +140,12 @@ class InboxToolbarStyleTest {
         withInbox { activity ->
             val bar = toolbar(activity)
             assertEquals("title takes the bar text color", GREEN, titleView(bar).currentTextColor)
-            assertNull("the navigation icon is not tinted by the title color", navigationIconTint(bar))
+            assertNull(
+                "the navigation icon is not tinted by the title color", navigationIconTint(bar))
             assertEquals(
                 "the bar keeps the theme primary color",
                 themeColor(activity, android.R.attr.colorPrimary),
-                bgColor(bar)
-            )
+                bgColor(bar))
         }
     }
 
@@ -168,23 +168,19 @@ class InboxToolbarStyleTest {
             assertEquals(
                 "the list takes the background color",
                 CREAM,
-                bgColor(activity.findViewById(R.id.inboxRecyclerView))
-            )
+                bgColor(activity.findViewById(R.id.inboxRecyclerView)))
             assertEquals(
                 "the empty state takes the background color",
                 CREAM,
-                bgColor(activity.findViewById(R.id.inboxEmpty))
-            )
+                bgColor(activity.findViewById(R.id.inboxEmpty)))
             assertEquals(
                 "the error state takes the background color",
                 CREAM,
-                bgColor(activity.findViewById(R.id.inboxError))
-            )
+                bgColor(activity.findViewById(R.id.inboxError)))
             assertEquals(
                 "the bar keeps the theme primary color",
                 themeColor(activity, android.R.attr.colorPrimary),
-                bgColor(toolbar(activity))
-            )
+                bgColor(toolbar(activity)))
         }
     }
 
@@ -193,7 +189,8 @@ class InboxToolbarStyleTest {
         PushwooshInboxStyle.barBackgroundColor = Color.TRANSPARENT
 
         withInbox { activity ->
-            assertEquals("a transparent key is honored", Color.TRANSPARENT, bgColor(toolbar(activity)))
+            assertEquals(
+                "a transparent key is honored", Color.TRANSPARENT, bgColor(toolbar(activity)))
         }
     }
 
@@ -206,19 +203,16 @@ class InboxToolbarStyleTest {
             assertEquals(
                 "the bar takes the bar color, not the screen color",
                 ORANGE,
-                bgColor(toolbar(activity))
-            )
+                bgColor(toolbar(activity)))
             assertEquals(
                 "the app bar takes the bar color",
                 ORANGE,
-                bgColor(activity.findViewById(R.id.inboxAppBarLayout))
-            )
+                bgColor(activity.findViewById(R.id.inboxAppBarLayout)))
             assertEquals("the screen takes the screen color", CREAM, bgColor(inboxRoot(activity)))
             assertEquals(
                 "the list takes the screen color",
                 CREAM,
-                bgColor(activity.findViewById(R.id.inboxRecyclerView))
-            )
+                bgColor(activity.findViewById(R.id.inboxRecyclerView)))
         }
     }
 
@@ -234,25 +228,22 @@ class InboxToolbarStyleTest {
             assertEquals(
                 "the app bar is hidden when the host owns the toolbar",
                 View.GONE,
-                activity.findViewById<View>(R.id.inboxAppBarLayout).visibility
-            )
-            assertNull("there is no navigation icon to tint, so no bar key may NPE", bar.navigationIcon)
+                activity.findViewById<View>(R.id.inboxAppBarLayout).visibility)
+            assertNull(
+                "there is no navigation icon to tint, so no bar key may NPE", bar.navigationIcon)
             assertNotEquals(
                 "a hidden app bar must not be painted by the bar color",
                 ORANGE,
-                bgColorOrNull(activity.findViewById(R.id.inboxAppBarLayout))
-            )
+                bgColorOrNull(activity.findViewById(R.id.inboxAppBarLayout)))
             assertNotEquals(
-                "a hidden toolbar must not be painted by the bar color",
-                ORANGE,
-                bgColorOrNull(bar)
-            )
+                "a hidden toolbar must not be painted by the bar color", ORANGE, bgColorOrNull(bar))
             assertNotEquals(
                 "a hidden title must not be painted by the bar text color",
                 GREEN,
-                titleView(bar).currentTextColor
-            )
-            assertNull("no bar key leaks onto the list", activity.findViewById<View>(R.id.inboxRecyclerView).background)
+                titleView(bar).currentTextColor)
+            assertNull(
+                "no bar key leaks onto the list",
+                activity.findViewById<View>(R.id.inboxRecyclerView).background)
         }
     }
 
@@ -281,15 +272,13 @@ class InboxToolbarStyleTest {
             assertEquals(
                 "the pull-to-refresh spinner takes the accent",
                 listOf(ORANGE),
-                spinnerColors(refresh).toList()
-            )
+                spinnerColors(refresh).toList())
 
             val progress = activity.findViewById<ProgressBar>(R.id.inboxTotalProgressBar)
             assertEquals(
                 "the first-load indicator takes the accent",
                 ORANGE,
-                (progress.indeterminateTintList as ColorStateList).defaultColor
-            )
+                (progress.indeterminateTintList as ColorStateList).defaultColor)
         }
     }
 
@@ -307,14 +296,12 @@ class InboxToolbarStyleTest {
             assertEquals(
                 "the bar is back to the theme primary color",
                 themeColor(activity, android.R.attr.colorPrimary),
-                bgColor(bar)
-            )
+                bgColor(bar))
             assertEquals("the title is back to white", Color.WHITE, titleView(bar).currentTextColor)
             assertNull("the navigation icon is untinted again", navigationIconTint(bar))
             assertNull(
                 "the list is unpainted again",
-                activity.findViewById<View>(R.id.inboxRecyclerView).background
-            )
+                activity.findViewById<View>(R.id.inboxRecyclerView).background)
         }
     }
 }

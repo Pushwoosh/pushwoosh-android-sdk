@@ -34,25 +34,40 @@ class InAppQueueManagerTest {
         val store = InAppFrequencyStore(RuntimeEnvironment.getApplication())
         // Inline main-marshaller so unpausing advances synchronously in the test.
         manager = InAppQueueManager(store, { isForeground }, { it.run() }) { delegate }
-        manager.channel = object : InAppPresentationChannel {
-            override fun present(message: InAppMessage) {
-                presented.add(message)
+        manager.channel =
+            object : InAppPresentationChannel {
+                override fun present(message: InAppMessage) {
+                    presented.add(message)
+                }
             }
-        }
     }
 
     private fun msg(id: String?) =
-        InAppMessage(id, InAppLayout.Modal(ModalContent(Color.WHITE, null, null, null, true, emptyList(), true)), null, null, null, "{}")
+        InAppMessage(
+            id,
+            InAppLayout.Modal(ModalContent(Color.WHITE, null, null, null, true, emptyList(), true)),
+            null,
+            null,
+            null,
+            "{}")
 
     private fun bannerMsg(id: String?) =
         InAppMessage(
             id,
-            InAppLayout.Banner(BannerContent(BannerPosition.BOTTOM, null, null, null, Color.BLACK, InAppAction.Close, 0L, true)),
+            InAppLayout.Banner(
+                BannerContent(
+                    BannerPosition.BOTTOM,
+                    null,
+                    null,
+                    null,
+                    Color.BLACK,
+                    InAppAction.Close,
+                    0L,
+                    true)),
             null,
             null,
             null,
-            "{}"
-        )
+            "{}")
 
     /// Verifies the first message shows immediately and the second waits for dismissal.
     @Test
@@ -155,9 +170,10 @@ class InAppQueueManagerTest {
     /// Verifies the delegate can suppress a message before it is presented.
     @Test
     fun delegateCanSuppress() {
-        delegate = object : InAppMessageDelegate {
-            override fun shouldDisplay(messageId: String?) = false
-        }
+        delegate =
+            object : InAppMessageDelegate {
+                override fun shouldDisplay(messageId: String?) = false
+            }
         manager.enqueueForeground(msg("a"))
         assertEquals(0, presented.size)
     }
@@ -202,11 +218,12 @@ class InAppQueueManagerTest {
     @Test
     fun overlayChannelFailReleasesSlotWithoutDidClose() {
         val closed = mutableListOf<String?>()
-        delegate = object : InAppMessageDelegate {
-            override fun didClose(messageId: String?) {
-                closed.add(messageId)
+        delegate =
+            object : InAppMessageDelegate {
+                override fun didClose(messageId: String?) {
+                    closed.add(messageId)
+                }
             }
-        }
         manager.enqueueForeground(bannerMsg("a"))
         manager.onDismissed("a")
         assertEquals(emptyList<String?>(), closed)
@@ -228,17 +245,18 @@ class InAppQueueManagerTest {
         val confirmed = mutableListOf<String?>()
         lateinit var mgr: InAppQueueManager
         mgr = InAppQueueManager(store, { true }, { dispatched.add(it) }) { null }
-        mgr.channel = object : InAppPresentationChannel {
-            override fun present(message: InAppMessage) {
-                presented.add(message)
-                if (hostAvailable) {
-                    mgr.onPresentConfirmed()
-                    confirmed.add(message.id)
-                } else {
-                    mgr.onPresentDeferred(message)
+        mgr.channel =
+            object : InAppPresentationChannel {
+                override fun present(message: InAppMessage) {
+                    presented.add(message)
+                    if (hostAvailable) {
+                        mgr.onPresentConfirmed()
+                        confirmed.add(message.id)
+                    } else {
+                        mgr.onPresentDeferred(message)
+                    }
                 }
             }
-        }
 
         mgr.enqueueForeground(bannerMsg("a"))
         mgr.enqueueForeground(bannerMsg("b"))
@@ -275,12 +293,13 @@ class InAppQueueManagerTest {
         val store = InAppFrequencyStore(RuntimeEnvironment.getApplication())
         lateinit var mgr: InAppQueueManager
         mgr = InAppQueueManager(store, { true }, { dispatched.add(it) }) { null }
-        mgr.channel = object : InAppPresentationChannel {
-            override fun present(message: InAppMessage) {
-                presented.add(message)
-                mgr.onPresentDeferred(message)
+        mgr.channel =
+            object : InAppPresentationChannel {
+                override fun present(message: InAppMessage) {
+                    presented.add(message)
+                    mgr.onPresentDeferred(message)
+                }
             }
-        }
 
         mgr.enqueueForeground(bannerMsg("a"))
 
@@ -294,24 +313,27 @@ class InAppQueueManagerTest {
     /// eligible. It records only on the retry that actually reaches the screen and confirms.
     @Test
     fun frequencyCapNotConsumedUntilShown() {
-        val store = InAppFrequencyStore(RuntimeEnvironment.getApplication()).apply { enabled = true }
+        val store =
+            InAppFrequencyStore(RuntimeEnvironment.getApplication()).apply { enabled = true }
         var attachFails = true
         lateinit var mgr: InAppQueueManager
         mgr = InAppQueueManager(store, { isForeground }, { it.run() }) { delegate }
-        mgr.channel = object : InAppPresentationChannel {
-            override fun present(message: InAppMessage) {
-                presented.add(message)
-                if (attachFails) mgr.onDismissed(message.id) else mgr.onPresentConfirmed()
+        mgr.channel =
+            object : InAppPresentationChannel {
+                override fun present(message: InAppMessage) {
+                    presented.add(message)
+                    if (attachFails) mgr.onDismissed(message.id) else mgr.onPresentConfirmed()
+                }
             }
-        }
-        val capped = InAppMessage(
-            "a",
-            InAppLayout.Modal(ModalContent(Color.WHITE, null, null, null, true, emptyList(), true)),
-            1,
-            null,
-            null,
-            "{}"
-        )
+        val capped =
+            InAppMessage(
+                "a",
+                InAppLayout.Modal(
+                    ModalContent(Color.WHITE, null, null, null, true, emptyList(), true)),
+                1,
+                null,
+                null,
+                "{}")
 
         // Attach fails (no host Activity yet): the slot is released without a confirm.
         mgr.enqueueForeground(capped)
@@ -330,21 +352,24 @@ class InAppQueueManagerTest {
     /// when advance runs is dropped and the next one shows.
     @Test
     fun vetoAskedAtShowTimeDropsAndAdvances() {
-        delegate = object : InAppMessageDelegate {
-            override fun shouldDisplay(messageId: String?) = messageId != "a"
-        }
+        delegate =
+            object : InAppMessageDelegate {
+                override fun shouldDisplay(messageId: String?) = messageId != "a"
+            }
         manager.enqueueForeground(msg("a"))
         manager.enqueueForeground(msg("b"))
         assertEquals(listOf("b"), presented.map { it.id })
     }
 
-    /// A veto lifted between enqueue and show lets the message through (asked at show, not enqueue).
+    /// A veto lifted between enqueue and show lets the message through (asked at show, not
+    // enqueue).
     @Test
     fun vetoLiftedBeforeShowAllowsPresent() {
         var allow = false
-        delegate = object : InAppMessageDelegate {
-            override fun shouldDisplay(messageId: String?) = allow
-        }
+        delegate =
+            object : InAppMessageDelegate {
+                override fun shouldDisplay(messageId: String?) = allow
+            }
         isForeground = false
         manager.enqueueForeground(msg("a"))
         assertEquals(0, presented.size)
@@ -359,12 +384,13 @@ class InAppQueueManagerTest {
     @Test
     fun vetoAskedExactlyOncePerMessage() {
         var asks = 0
-        delegate = object : InAppMessageDelegate {
-            override fun shouldDisplay(messageId: String?): Boolean {
-                asks++
-                return true
+        delegate =
+            object : InAppMessageDelegate {
+                override fun shouldDisplay(messageId: String?): Boolean {
+                    asks++
+                    return true
+                }
             }
-        }
         manager.enqueueForeground(msg("a"))
         assertEquals(1, asks)
         assertEquals(listOf("a"), presented.map { it.id })
@@ -374,11 +400,12 @@ class InAppQueueManagerTest {
     @Test
     fun confirmedDismissReportsDidClose() {
         val closed = mutableListOf<String?>()
-        delegate = object : InAppMessageDelegate {
-            override fun didClose(messageId: String?) {
-                closed.add(messageId)
+        delegate =
+            object : InAppMessageDelegate {
+                override fun didClose(messageId: String?) {
+                    closed.add(messageId)
+                }
             }
-        }
         manager.enqueueForeground(msg("a"))
         manager.onPresentConfirmed()
         manager.onDismissed("a")
@@ -390,11 +417,12 @@ class InAppQueueManagerTest {
     @Test
     fun unconfirmedDismissSuppressesDidClose() {
         val closed = mutableListOf<String?>()
-        delegate = object : InAppMessageDelegate {
-            override fun didClose(messageId: String?) {
-                closed.add(messageId)
+        delegate =
+            object : InAppMessageDelegate {
+                override fun didClose(messageId: String?) {
+                    closed.add(messageId)
+                }
             }
-        }
         manager.enqueueForeground(msg("a"))
         manager.onDismissed("a")
         assertEquals(emptyList<String?>(), closed)
@@ -405,11 +433,12 @@ class InAppQueueManagerTest {
     @Test
     fun staleDismissalAfterDrainDoesNotRefireDidClose() {
         val closed = mutableListOf<String?>()
-        delegate = object : InAppMessageDelegate {
-            override fun didClose(messageId: String?) {
-                closed.add(messageId)
+        delegate =
+            object : InAppMessageDelegate {
+                override fun didClose(messageId: String?) {
+                    closed.add(messageId)
+                }
             }
-        }
         manager.enqueueForeground(msg("a"))
         manager.onPresentConfirmed()
         manager.onDismissed("a")
@@ -433,7 +462,8 @@ class InAppQueueManagerTest {
         assertEquals(0, neverRuns.size)
     }
 
-    /// Unpausing dispatches exactly one advance() through the injected main-marshaller (not inline),
+    /// Unpausing dispatches exactly one advance() through the injected main-marshaller (not
+    // inline),
     /// and running it drains the held message.
     @Test
     fun unpauseDispatchesAdvanceToMainExecutor() {
@@ -441,11 +471,12 @@ class InAppQueueManagerTest {
         val store = InAppFrequencyStore(RuntimeEnvironment.getApplication())
         val presentedHere = mutableListOf<InAppMessage>()
         val m = InAppQueueManager(store, { true }, { dispatched.add(it) }) { null }
-        m.channel = object : InAppPresentationChannel {
-            override fun present(message: InAppMessage) {
-                presentedHere.add(message)
+        m.channel =
+            object : InAppPresentationChannel {
+                override fun present(message: InAppMessage) {
+                    presentedHere.add(message)
+                }
             }
-        }
 
         m.isPaused = true
         m.enqueueForeground(msg("a"))

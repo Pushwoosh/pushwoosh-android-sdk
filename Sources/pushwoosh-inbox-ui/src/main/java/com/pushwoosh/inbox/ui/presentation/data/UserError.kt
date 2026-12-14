@@ -26,5 +26,4 @@
 
 package com.pushwoosh.inbox.ui.presentation.data
 
-data class UserError(val title: CharSequence? = "",
-                     val message: CharSequence? = "")
+data class UserError(val title: CharSequence? = "", val message: CharSequence? = "")

@@ -27,11 +27,12 @@ private var deviceContext: Context? = null
 internal fun observeSystemColorScheme(context: Context, onChange: () -> Unit): Cancelable? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
     val device = systemContext(context)
-    val callbacks = object : ComponentCallbacks {
-        override fun onConfigurationChanged(newConfig: Configuration) = onChange()
+    val callbacks =
+        object : ComponentCallbacks {
+            override fun onConfigurationChanged(newConfig: Configuration) = onChange()
 
-        override fun onLowMemory() = Unit
-    }
+            override fun onLowMemory() = Unit
+        }
     device.registerComponentCallbacks(callbacks)
     return Cancelable { device.unregisterComponentCallbacks(callbacks) }
 }

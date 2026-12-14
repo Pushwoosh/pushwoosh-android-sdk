@@ -124,32 +124,53 @@ public final class InboxButtonParser {
         }
         Integer textColor = parseColor(string(element, "text_color"));
         Integer backgroundColor = parseColor(string(element, "bg_color"));
+        Integer borderColor = parseColor(string(element, "border_color"));
+        JSONObject data = element.optJSONObject("data");
+        String dataJson = data == null ? null : data.toString();
         switch (action) {
             case "open":
-                String rawUrl = string(element, "url");
-                String url = rawUrl == null ? null : rawUrl.trim();
-                if (url == null || !hasAllowedScheme(url)) {
+                String url = validUrl(string(element, "url"));
+                if (url == null) {
                     return null;
                 }
-                return new InboxButton(id, title, textColor, backgroundColor, InboxButtonAction.OPEN, url, null, null);
+                JSONObject urls = element.optJSONObject("urls");
+                String androidUrl = urls == null ? null : validUrl(string(urls, "android"));
+                return new InboxButton(
+                        id,
+                        title,
+                        textColor,
+                        backgroundColor,
+                        borderColor,
+                        InboxButtonAction.OPEN,
+                        androidUrl != null ? androidUrl : url,
+                        null,
+                        dataJson);
             case "copy":
                 String copyText = string(element, "copy_text");
                 if (copyText == null || copyText.isEmpty()) {
                     return null;
                 }
                 return new InboxButton(
-                        id, title, textColor, backgroundColor, InboxButtonAction.COPY, null, copyText, null);
+                        id,
+                        title,
+                        textColor,
+                        backgroundColor,
+                        borderColor,
+                        InboxButtonAction.COPY,
+                        null,
+                        copyText,
+                        dataJson);
             case "custom":
-                JSONObject data = element.optJSONObject("data");
                 return new InboxButton(
                         id,
                         title,
                         textColor,
                         backgroundColor,
+                        borderColor,
                         InboxButtonAction.CUSTOM,
                         null,
                         null,
-                        data == null ? null : data.toString());
+                        dataJson);
             default:
                 return null;
         }
@@ -170,6 +191,14 @@ public final class InboxButtonParser {
     // Matches iOS whitespaceAndNewlineCharacterSet so both platforms drop the same buttons.
     private static boolean isUnicodeWhitespace(char c) {
         return Character.isSpaceChar(c) || (c >= '\t' && c <= '\r') || c == '\u0085';
+    }
+
+    @Nullable private static String validUrl(@Nullable String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String url = raw.trim();
+        return hasAllowedScheme(url) ? url : null;
     }
 
     private static boolean hasAllowedScheme(String url) {

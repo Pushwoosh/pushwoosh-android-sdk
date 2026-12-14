@@ -27,21 +27,18 @@
 package com.pushwoosh.inbox.ui
 
 import androidx.fragment.app.Fragment
-import com.pushwoosh.inbox.data.InboxMessage
 import com.pushwoosh.inbox.ui.presentation.view.fragment.InboxFragment
 
-object PushwooshInboxUi{
+object PushwooshInboxUi {
 
     var onMessageClickListener: (OnInboxMessageClickListener)? = null
 
     /**
-     * Hook for taps on inline CTA buttons of rich inbox cards. Return true from the
-     * listener to let the SDK perform the button's default action, false to consume the tap.
+     * Hook for taps on inline CTA buttons of rich inbox cards. Return true from the listener to let
+     * the SDK perform the button's default action, false to consume the tap.
      */
     var onButtonClickListener: (OnInboxButtonClickListener)? = null
 
-    /**
-     * @return the fragment corresponding for Inbox display
-     */
+    /** @return the fragment corresponding for Inbox display */
     fun createInboxFragment(): androidx.fragment.app.Fragment = InboxFragment()
 }

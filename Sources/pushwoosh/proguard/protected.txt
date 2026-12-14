@@ -251,6 +251,30 @@
     protected *;
 }
 
+-keep public class com.pushwoosh.internal.network.WireProtocol { *; }
+
+-keep public interface com.pushwoosh.internal.network.ProtocolAdapter {
+    public *;
+}
+
+-keep public class com.pushwoosh.internal.network.ProtocolResponse {
+    public *;
+}
+
+-keep public class com.pushwoosh.internal.network.OperationRecord {
+    public *;
+}
+
+-keep public enum com.pushwoosh.internal.network.OperationRecord$Outcome { *; }
+
+-keep public interface com.pushwoosh.internal.network.OperationRecorder {
+    public *;
+}
+
+-keep public class com.pushwoosh.internal.network.ProtocolRouting {
+    public *;
+}
+
 # Events
 -keep public class com.pushwoosh.notification.event.* {
   public *;
@@ -300,6 +324,11 @@
 }
 
 -keep public class com.pushwoosh.internal.network.RequestBlockedException {
+    public *;
+    protected *;
+}
+
+-keep public class com.pushwoosh.internal.network.RequestNotSentException {
     public *;
     protected *;
 }

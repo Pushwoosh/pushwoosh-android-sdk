@@ -656,6 +656,90 @@ public class InAppRepositoryTest {
         Assert.assertEquals(true, data.isRequired());
     }
 
+    private Resource postEventWithHash(String messageHash) throws Exception {
+        WhiteboxHelper.setInternalState(inAppRepository, "io", InAppExecutorServiceHelper.createExecutorService());
+        Callback<Resource, PostEventException> callback = CallbackWrapper.spy();
+        inAppRepository.postEvent("test_event", Tags.intTag("intTag", 5), callback);
+
+        JSONObject response = new JSONObject();
+        response.put("code", "test_code");
+        if (messageHash != null) {
+            response.put("message_hash", messageHash);
+        }
+        emulatePostEventToNetwork(Result.fromData(new PostEventResponse(response)));
+
+        ArgumentCaptor<Result<Resource, PostEventException>> captor = ArgumentCaptor.forClass(Result.class);
+        verify(callback).process(captor.capture());
+        return captor.getValue().getData();
+    }
+
+    // Verifies that the resource handed to the postEvent callback carries the response message_hash.
+    @Test
+    public void postEvent_responseWithMessageHash_resourceCarriesIt() throws Exception {
+        when(inAppStorageMock.getResource("test_code")).thenReturn(new Resource("test_code", true));
+
+        Resource data = postEventWithHash("hash-P");
+
+        Assert.assertEquals("hash-P", data.getMessageHash());
+    }
+
+    // Verifies that a hash-less response does not reuse the hash of an earlier one nor mutate the stored resource.
+    @Test
+    public void postEvent_responseWithoutMessageHash_resourceHasNone() throws Exception {
+        Resource stub = new Resource("test_code", true);
+        when(inAppStorageMock.getResource("test_code")).thenReturn(stub);
+
+        Assert.assertEquals("hash-P", postEventWithHash("hash-P").getMessageHash());
+        Mockito.clearInvocations(requestManagerMock);
+        Resource second = postEventWithHash(null);
+
+        Assert.assertNull(second.getMessageHash());
+        Assert.assertNull(stub.getMessageHash());
+    }
+
+    // Verifies that a postEvent response does not write its hash into the shared legacy cell.
+    @Test
+    public void postEvent_responseWithMessageHash_leavesCellUntouched() throws Exception {
+        when(inAppStorageMock.getResource("test_code")).thenReturn(new Resource("test_code", true));
+        RepositoryModule.getNotificationPreferences().messageHash().set("hash-A");
+
+        postEventWithHash("hash-P");
+
+        Assert.assertEquals(
+                "hash-A",
+                RepositoryModule.getNotificationPreferences().messageHash().get());
+    }
+
+    // Verifies that the rich media JSON branch of a postEvent response also carries the response hash.
+    @Test
+    public void postEvent_richMediaJsonResponseWithMessageHash_resourceCarriesIt() throws Exception {
+        when(inAppStorageMock.getResource(any())).thenReturn(null);
+        when(inAppDownloaderMock.downloadAndDeploy(anyList()))
+                .thenAnswer(inv -> DownloadResult.success(inv.getArgument(0)));
+        WhiteboxHelper.setInternalState(inAppRepository, "io", InAppExecutorServiceHelper.createExecutorService());
+        Callback<Resource, PostEventException> callback = CallbackWrapper.spy();
+        inAppRepository.postEvent("test_event", Tags.intTag("intTag", 5), callback);
+
+        JSONObject response = new JSONObject();
+        response.put("richmedia", "{\"url\":\"https://richmedia.pushwoosh.com/A/B/CODE.zip\",\"ts\":1730000000}");
+        response.put("message_hash", "hash-P");
+        emulatePostEventToNetwork(Result.fromData(new PostEventResponse(response)));
+
+        ArgumentCaptor<Result<Resource, PostEventException>> captor = ArgumentCaptor.forClass(Result.class);
+        verify(callback).process(captor.capture());
+        Assert.assertEquals("hash-P", captor.getValue().getData().getMessageHash());
+    }
+
+    // Verifies that an empty message_hash in the response yields a resource without a hash.
+    @Test
+    public void postEvent_responseWithEmptyMessageHash_resourceHasNone() throws Exception {
+        when(inAppStorageMock.getResource("test_code")).thenReturn(new Resource("test_code", true));
+
+        Resource data = postEventWithHash("");
+
+        Assert.assertNull(data.getMessageHash());
+    }
+
     private void emulatePostEventToNetwork(Result<PostEventResponse, NetworkException> result) throws JSONException {
         ArgumentCaptor<Callback<PostEventResponse, NetworkException>> callbackNetworkArgumentCaptor =
                 ArgumentCaptor.forClass(Callback.class);
@@ -810,7 +894,29 @@ public class InAppRepositoryTest {
         Result<Resource, ResourceParseException> result = inAppRepository.ensureResolvedAndDeployed(stub);
 
         Assert.assertTrue(result.isSuccess());
-        Assert.assertSame(full, result.getData());
+        Assert.assertEquals("code1", result.getData().getCode());
+        Assert.assertEquals("http://example.com/z.zip", result.getData().getUrl());
+        Assert.assertNull(result.getData().getMessageHash());
+    }
+
+    // Verifies that the catalog substitute keeps the message hash of the code-only input resource.
+    @Test
+    public void ensureResolvedAndDeployed_inAppByCode_resolvedResourceKeepsMessageHash() {
+        Result<Object, NetworkException> emptyResult = Result.fromData(Collections.emptyList());
+        when(requestManagerMock.sendRequestSync(any())).thenReturn(emptyResult);
+        inAppRepository.loadInApps();
+
+        Resource full =
+                new Resource("code1", "http://example.com/z.zip", "h", 5L, InAppLayout.FULLSCREEN, null, false, 0);
+        when(inAppStorageMock.getResource("code1")).thenReturn(full);
+        when(inAppDeployedCheckerMock.check(any())).thenReturn(true);
+
+        Result<Resource, ResourceParseException> result =
+                inAppRepository.ensureResolvedAndDeployed(new Resource("code1", false).withMessageHash("hash-P"));
+
+        Assert.assertTrue(result.isSuccess());
+        Assert.assertEquals("hash-P", result.getData().getMessageHash());
+        Assert.assertEquals("http://example.com/z.zip", result.getData().getUrl());
     }
 
     // ensureResolvedAndDeployed: unknown code -> error Result, message carries the code.
@@ -1448,23 +1554,6 @@ public class InAppRepositoryTest {
         verify(laterManager).sendRequest(any(TriggerInAppActionRequest.class));
     }
 
-    // Verifies that the show analytics subscription still clears the stored message hash when the SDK is
-    // not initialized: the seam absorbs the dropped request instead of throwing past the hash reset.
-    @Test
-    public void inAppViewEvent_sdkNotInitialized_stillClearsMessageHash() {
-        EventBus.clearSubscribersMap();
-        // the InAppViewEvent subscription made by this constructor is the subject under test
-        new InAppRepository(inAppStorageMock, inAppDownloaderMock, resourceMapperMock, inAppFolderProviderMock);
-        NetworkModule.setRequestManager(null);
-        RepositoryModule.getNotificationPreferences().messageHash().set("hash1");
-
-        EventBus.sendEvent(new InAppViewEvent(new Resource("code1", false)));
-        ShadowLooper.idleMainLooper();
-
-        Assert.assertNull(
-                RepositoryModule.getNotificationPreferences().messageHash().get());
-    }
-
     /** Captures the single show request the InAppViewEvent subscriber sent and returns its payload. */
     private JSONObject capturedShowParams() throws JSONException {
         ArgumentCaptor<TriggerInAppActionRequest> captor = ArgumentCaptor.forClass(TriggerInAppActionRequest.class);
@@ -1474,93 +1563,45 @@ public class InAppRepositoryTest {
         return params;
     }
 
-    // Verifies that an event carrying its own per-message hash is attributed with that hash and leaves a
-    // foreign hash sitting in the global slot untouched: the neighbour message must keep its attribution.
+    // Verifies that the show request carries the hash of the shown resource.
     @Test
-    public void inAppViewEvent_eventWithOwnHash_sendsOwnHashAndKeepsForeignSlot() throws JSONException {
+    public void inAppViewEvent_resourceWithHash_sendsItsHash() throws JSONException {
         EventBus.clearSubscribersMap();
         // the InAppViewEvent subscription made by this constructor is the subject under test
         new InAppRepository(inAppStorageMock, inAppDownloaderMock, resourceMapperMock, inAppFolderProviderMock);
-        RepositoryModule.getNotificationPreferences().messageHash().set("hash-neighbour");
 
-        EventBus.sendEvent(new InAppViewEvent(new Resource("code1", false), "hash-own"));
+        EventBus.sendEvent(new InAppViewEvent(new Resource("code1", false).withMessageHash("hash-B")));
         ShadowLooper.idleMainLooper();
 
-        JSONObject params = capturedShowParams();
-        Assert.assertEquals("hash-own", params.getString("messageHash"));
-        Assert.assertEquals(
-                "hash-neighbour",
-                RepositoryModule.getNotificationPreferences().messageHash().get());
+        Assert.assertEquals("hash-B", capturedShowParams().getString("messageHash"));
     }
 
-    // Verifies that the slot is consumed when it holds this very message's hash, so a later show cannot
-    // read the same hash a second time.
+    // Verifies that a resource without a hash is shown with no hash even when a stale value sits in the legacy cell.
     @Test
-    public void inAppViewEvent_eventHashMatchesSlot_clearsSlot() {
+    public void inAppViewEvent_resourceWithoutHash_sendsNoHashEvenWithStaleCell() throws JSONException {
         EventBus.clearSubscribersMap();
         // the InAppViewEvent subscription made by this constructor is the subject under test
         new InAppRepository(inAppStorageMock, inAppDownloaderMock, resourceMapperMock, inAppFolderProviderMock);
-        RepositoryModule.getNotificationPreferences().messageHash().set("hash-own");
-
-        EventBus.sendEvent(new InAppViewEvent(new Resource("code1", false), "hash-own"));
-        ShadowLooper.idleMainLooper();
-
-        Assert.assertNull(
-                RepositoryModule.getNotificationPreferences().messageHash().get());
-    }
-
-    // Verifies that the own hash is sent even when the global slot is already empty: this is the second
-    // in-app of a pair, whose show went out with no hash at all before the fix because the first show had
-    // consumed the slot.
-    @Test
-    public void inAppViewEvent_eventWithOwnHashAndEmptySlot_sendsOwnHash() throws JSONException {
-        EventBus.clearSubscribersMap();
-        // the InAppViewEvent subscription made by this constructor is the subject under test
-        new InAppRepository(inAppStorageMock, inAppDownloaderMock, resourceMapperMock, inAppFolderProviderMock);
-        RepositoryModule.getNotificationPreferences().messageHash().set(null);
-
-        EventBus.sendEvent(new InAppViewEvent(new Resource("code1", false), "hash-own"));
-        ShadowLooper.idleMainLooper();
-
-        JSONObject params = capturedShowParams();
-        Assert.assertEquals("hash-own", params.getString("messageHash"));
-    }
-
-    // Verifies that a sender which captured no hash sends no hash at all instead of falling back to the
-    // slot: that fallback is exactly the hash-stealing bug being fixed.
-    @Test
-    public void inAppViewEvent_eventWithOwnNullHash_sendsNoHashAndKeepsSlot() throws JSONException {
-        EventBus.clearSubscribersMap();
-        // the InAppViewEvent subscription made by this constructor is the subject under test
-        new InAppRepository(inAppStorageMock, inAppDownloaderMock, resourceMapperMock, inAppFolderProviderMock);
-        RepositoryModule.getNotificationPreferences().messageHash().set("hash-neighbour");
-
-        EventBus.sendEvent(new InAppViewEvent(new Resource("code1", false), null));
-        ShadowLooper.idleMainLooper();
-
-        JSONObject params = capturedShowParams();
-        Assert.assertFalse(params.has("messageHash"));
-        Assert.assertEquals(
-                "hash-neighbour",
-                RepositoryModule.getNotificationPreferences().messageHash().get());
-    }
-
-    // Verifies the HTML rich media path is unchanged: an event without a hash of its own still reads the
-    // global slot and still clears it.
-    @Test
-    public void inAppViewEvent_legacyEvent_readsSlotAndClearsIt() throws JSONException {
-        EventBus.clearSubscribersMap();
-        // the InAppViewEvent subscription made by this constructor is the subject under test
-        new InAppRepository(inAppStorageMock, inAppDownloaderMock, resourceMapperMock, inAppFolderProviderMock);
-        RepositoryModule.getNotificationPreferences().messageHash().set("hash-slot");
+        RepositoryModule.getNotificationPreferences().messageHash().set("hash-A");
 
         EventBus.sendEvent(new InAppViewEvent(new Resource("code1", false)));
         ShadowLooper.idleMainLooper();
 
-        JSONObject params = capturedShowParams();
-        Assert.assertEquals("hash-slot", params.getString("messageHash"));
-        Assert.assertNull(
-                RepositoryModule.getNotificationPreferences().messageHash().get());
+        Assert.assertFalse(capturedShowParams().has("messageHash"));
+    }
+
+    // Verifies that the deprecated two-argument constructor ignores its hash and uses the resource hash.
+    @SuppressWarnings("deprecation")
+    @Test
+    public void inAppViewEvent_deprecatedConstructor_sendsResourceHash() throws JSONException {
+        EventBus.clearSubscribersMap();
+        // the InAppViewEvent subscription made by this constructor is the subject under test
+        new InAppRepository(inAppStorageMock, inAppDownloaderMock, resourceMapperMock, inAppFolderProviderMock);
+
+        EventBus.sendEvent(new InAppViewEvent(new Resource("code1", false).withMessageHash("hash-B"), "hash-X"));
+        ShadowLooper.idleMainLooper();
+
+        Assert.assertEquals("hash-B", capturedShowParams().getString("messageHash"));
     }
 
     // Verifies that setEmail(String) reports the seam error to the caller when the SDK is not initialized

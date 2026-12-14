@@ -27,10 +27,13 @@
 package com.pushwoosh.location.network.data;
 
 import android.location.Location;
+
 import androidx.annotation.NonNull;
 
 import com.pushwoosh.internal.network.PushRequest;
+import com.pushwoosh.internal.utils.PWLog;
 import com.pushwoosh.location.data.GeoZone;
+import com.pushwoosh.location.internal.utils.LocationConfig;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -41,39 +44,42 @@ import java.util.List;
 
 public class GetNearestZoneRequest extends PushRequest<List<GeoZone>> {
 
-	private Location location;
+    private static final String SUB_TAG = "[GetNearestZoneRequest]";
 
-	public GetNearestZoneRequest(Location location) {
-		this.location = location;
-	}
+    private Location location;
 
-	public String getMethod() {
-		return "getNearestZone";
-	}
+    public GetNearestZoneRequest(Location location) {
+        this.location = location;
+    }
 
-	@Override
-	protected void buildParams(JSONObject params) throws JSONException {
-		params.put("lat", location.getLatitude());
-		params.put("lng", location.getLongitude());
-		params.put("more", 1);
-	}
+    public String getMethod() {
+        return "getNearestZone";
+    }
 
-	@Override
-	public List<GeoZone> parseResponse(@NonNull JSONObject response) throws JSONException {
-		List<GeoZone> result = new ArrayList<>();
-		JSONArray zones = response.getJSONArray("geozones");
+    @Override
+    protected void buildParams(JSONObject params) throws JSONException {
+        params.put("lat", location.getLatitude());
+        params.put("lng", location.getLongitude());
+        params.put("more", 1);
+    }
 
-		if (zones == null) {
-			return result;
-		}
-
-		for (int i = 0; i < zones.length(); i++) {
-			JSONObject zone = zones.getJSONObject(i);
-
-			GeoZone zoneLocation = new GeoZone(zone);
-			result.add(zoneLocation);
-		}
-
-		return result;
-	}
+    @Override
+    public List<GeoZone> parseResponse(@NonNull JSONObject response) throws JSONException {
+        JSONArray zones = response.getJSONArray("geozones");
+        List<GeoZone> result = new ArrayList<>();
+        for (int i = 0; i < zones.length(); i++) {
+            try {
+                result.add(new GeoZone(zones.getJSONObject(i)));
+            } catch (JSONException e) {
+                PWLog.warn(
+                        LocationConfig.TAG,
+                        SUB_TAG + " skipped unreadable geozone: " + e.getMessage() + ", value: " + zones.opt(i));
+            }
+        }
+        if (result.isEmpty() && zones.length() > 0) {
+            // an empty result here would remove every geofence on the device
+            throw new JSONException("no readable geozones among " + zones.length());
+        }
+        return result;
+    }
 }

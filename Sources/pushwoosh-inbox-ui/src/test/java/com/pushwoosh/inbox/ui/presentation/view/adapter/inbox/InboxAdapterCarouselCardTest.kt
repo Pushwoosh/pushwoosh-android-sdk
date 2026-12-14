@@ -35,6 +35,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import com.pushwoosh.inbox.PushwooshInbox
 import com.pushwoosh.inbox.data.InboxMessage
 import com.pushwoosh.inbox.ui.R
 import com.pushwoosh.inbox.ui.fakeInboxMessage
@@ -47,20 +48,18 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.mockStatic
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
-import com.pushwoosh.inbox.PushwooshInbox
-import org.mockito.Mockito.mockStatic
 
 /**
- * Carousel rich card wiring in [InboxAdapter]: a `displayType=carousel`
- * message with decodable slides renders through [CarouselInboxViewHolder]
- * under [InboxAdapter.CAROUSEL_VIEW_TYPE], one gallery page per slide, page
- * dots only past a single slide, and the text block collapsing when the
- * message carries neither title nor body.
+ * Carousel rich card wiring in [InboxAdapter]: a `displayType=carousel` message with decodable
+ * slides renders through [CarouselInboxViewHolder] under [InboxAdapter.CAROUSEL_VIEW_TYPE], one
+ * gallery page per slide, page dots only past a single slide, and the text block collapsing when
+ * the message carries neither title nor body.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -69,17 +68,18 @@ class InboxAdapterCarouselCardTest {
 
     private fun ctx(): Context = RuntimeEnvironment.getApplication()
 
-    private fun fakeColorScheme(): ColorSchemeProvider = object : ColorSchemeProvider {
-        override val cellBackground: Drawable? = null
-        override val titleColor: ColorStateList = ColorStateList.valueOf(0)
-        override val descriptionColor: ColorStateList = ColorStateList.valueOf(0)
-        override val dateColor: ColorStateList = ColorStateList.valueOf(0)
-        override val divider: Drawable? = null
-        override val accentColor: Int = 0xFF2196F3.toInt()
-        override val imageColor: ColorStateList = ColorStateList.valueOf(0)
-        override val defaultIcon: Drawable? = null
-        override val backgroundColor: Int = 0
-    }
+    private fun fakeColorScheme(): ColorSchemeProvider =
+        object : ColorSchemeProvider {
+            override val cellBackground: Drawable? = null
+            override val titleColor: ColorStateList = ColorStateList.valueOf(0)
+            override val descriptionColor: ColorStateList = ColorStateList.valueOf(0)
+            override val dateColor: ColorStateList = ColorStateList.valueOf(0)
+            override val divider: Drawable? = null
+            override val accentColor: Int = 0xFF2196F3.toInt()
+            override val imageColor: ColorStateList = ColorStateList.valueOf(0)
+            override val defaultIcon: Drawable? = null
+            override val backgroundColor: Int = 0
+        }
 
     private fun msg(
         actionParams: String? = null,
@@ -87,13 +87,9 @@ class InboxAdapterCarouselCardTest {
         message: String = "body text",
         read: Boolean = false,
         code: String = "code"
-    ): InboxMessage = fakeInboxMessage(
-        code = code,
-        title = title,
-        message = message,
-        actionParams = actionParams,
-        read = read
-    )
+    ): InboxMessage =
+        fakeInboxMessage(
+            code = code, title = title, message = message, actionParams = actionParams, read = read)
 
     private fun newAdapter(): InboxAdapter = InboxAdapter(ctx(), fakeColorScheme()) { _, _ -> }
 
@@ -131,8 +127,12 @@ class InboxAdapterCarouselCardTest {
         val holder = holder(newAdapter())
         holder.fillView(msg(actionParams = twoSlides, title = "Card title"), 0)
 
-        assertEquals("Card title", holder.itemView.findViewById<TextView>(R.id.inboxCarouselTitle).text.toString())
-        assertEquals("body text", holder.itemView.findViewById<TextView>(R.id.inboxCarouselBody).text.toString())
+        assertEquals(
+            "Card title",
+            holder.itemView.findViewById<TextView>(R.id.inboxCarouselTitle).text.toString())
+        assertEquals(
+            "body text",
+            holder.itemView.findViewById<TextView>(R.id.inboxCarouselBody).text.toString())
         val dots = holder.itemView.findViewById<LinearLayout>(R.id.inboxCarouselDots)
         assertEquals(View.VISIBLE, dots.visibility)
         assertEquals(2, dots.childCount)
@@ -142,10 +142,14 @@ class InboxAdapterCarouselCardTest {
     fun fillView_singleSlide_hidesDots() {
         val holder = holder(newAdapter())
         holder.fillView(
-            msg(actionParams = """{"displayType":"carousel","carousel":[{"image":"https://cdn/1.jpg"}]}""", title = "t"),
-            0
-        )
-        assertEquals(View.GONE, holder.itemView.findViewById<LinearLayout>(R.id.inboxCarouselDots).visibility)
+            msg(
+                actionParams =
+                    """{"displayType":"carousel","carousel":[{"image":"https://cdn/1.jpg"}]}""",
+                title = "t"),
+            0)
+        assertEquals(
+            View.GONE,
+            holder.itemView.findViewById<LinearLayout>(R.id.inboxCarouselDots).visibility)
     }
 
     @Test
@@ -153,9 +157,11 @@ class InboxAdapterCarouselCardTest {
         val holder = holder(newAdapter())
         holder.fillView(msg(actionParams = twoSlides, title = null, message = ""), 0)
 
-        assertEquals(View.GONE, holder.itemView.findViewById<View>(R.id.inboxCarouselTextBlock).visibility)
+        assertEquals(
+            View.GONE, holder.itemView.findViewById<View>(R.id.inboxCarouselTextBlock).visibility)
         // No gutter to hold the unread dot once the text block is gone.
-        assertEquals(View.GONE, holder.itemView.findViewById<View>(R.id.inboxCarouselUnreadDot).visibility)
+        assertEquals(
+            View.GONE, holder.itemView.findViewById<View>(R.id.inboxCarouselUnreadDot).visibility)
     }
 
     @Test
@@ -163,8 +169,11 @@ class InboxAdapterCarouselCardTest {
         val holder = holder(newAdapter())
         holder.fillView(msg(actionParams = twoSlides, title = null), 0)
 
-        assertEquals(View.VISIBLE, holder.itemView.findViewById<View>(R.id.inboxCarouselTextBlock).visibility)
-        assertEquals(View.GONE, holder.itemView.findViewById<View>(R.id.inboxCarouselTitleRow).visibility)
+        assertEquals(
+            View.VISIBLE,
+            holder.itemView.findViewById<View>(R.id.inboxCarouselTextBlock).visibility)
+        assertEquals(
+            View.GONE, holder.itemView.findViewById<View>(R.id.inboxCarouselTitleRow).visibility)
     }
 
     @Test
@@ -185,9 +194,11 @@ class InboxAdapterCarouselCardTest {
         val chip = holder.itemView.findViewById<View>(R.id.inboxCarouselPinChip)
 
         holder.fillView(
-            msg(actionParams = """{"displayType":"carousel","pinned":true,"carousel":[{"image":"https://cdn/1.jpg"}]}""", title = "t"),
-            0
-        )
+            msg(
+                actionParams =
+                    """{"displayType":"carousel","pinned":true,"carousel":[{"image":"https://cdn/1.jpg"}]}""",
+                title = "t"),
+            0)
         assertEquals(View.VISIBLE, chip.visibility)
 
         holder.fillView(msg(actionParams = twoSlides, title = "t"), 0)
@@ -198,7 +209,8 @@ class InboxAdapterCarouselCardTest {
     private fun bindSlide(holder: BaseRecyclerAdapter.ViewHolder<InboxMessage>, index: Int): View {
         val gallery = holder.itemView.findViewById<RecyclerView>(R.id.inboxCarouselGallery)
         val slideAdapter = gallery.adapter!!
-        val slideHolder = slideAdapter.createViewHolder(gallery, slideAdapter.getItemViewType(index))
+        val slideHolder =
+            slideAdapter.createViewHolder(gallery, slideAdapter.getItemViewType(index))
         slideAdapter.bindViewHolder(slideHolder, index)
         return slideHolder.itemView
     }
@@ -236,10 +248,11 @@ class InboxAdapterCarouselCardTest {
     fun slideTap_unsafeScheme_startsNothing() {
         val holder = holder(newAdapter())
         holder.fillView(
-            msg(actionParams = """{"displayType":"carousel","carousel":[{"image":"https://cdn/1.jpg","url":"file:///etc/passwd"}]}""",
+            msg(
+                actionParams =
+                    """{"displayType":"carousel","carousel":[{"image":"https://cdn/1.jpg","url":"file:///etc/passwd"}]}""",
                 title = "t"),
-            0
-        )
+            0)
 
         runCatching { bindSlide(holder, 0).performClick() }
 
@@ -250,10 +263,11 @@ class InboxAdapterCarouselCardTest {
     fun fillView_slideWithNonNetworkImage_isDropped() {
         val holder = holder(newAdapter())
         holder.fillView(
-            msg(actionParams = """{"displayType":"carousel","carousel":[{"image":"file:///data/data/app/secret.png"},{"image":"https://cdn/2.jpg"}]}""",
+            msg(
+                actionParams =
+                    """{"displayType":"carousel","carousel":[{"image":"file:///data/data/app/secret.png"},{"image":"https://cdn/2.jpg"}]}""",
                 title = "t"),
-            0
-        )
+            0)
         val gallery = holder.itemView.findViewById<RecyclerView>(R.id.inboxCarouselGallery)
         assertEquals(1, gallery.adapter?.itemCount)
     }
@@ -264,12 +278,11 @@ class InboxAdapterCarouselCardTest {
         holder.fillView(msg(actionParams = twoSlides, title = "t"), 0)
         holder.fillView(
             msg(
-                actionParams = """{"displayType":"carousel","carousel":[{"image":"https://cdn/1.jpg"}]}""",
+                actionParams =
+                    """{"displayType":"carousel","carousel":[{"image":"https://cdn/1.jpg"}]}""",
                 title = "t",
-                code = "another"
-            ),
-            0
-        )
+                code = "another"),
+            0)
         val dots = holder.itemView.findViewById<LinearLayout>(R.id.inboxCarouselDots)
         assertEquals(0, dots.childCount)
     }
@@ -286,7 +299,8 @@ class InboxAdapterCarouselCardTest {
         holder.fillView(msg(actionParams = twoSlides, title = "t", read = true), 0)
 
         assertEquals(2, dots.childCount)
-        assertSame("dots were rebuilt, so the gallery was rewound too", firstDot, dots.getChildAt(0))
+        assertSame(
+            "dots were rebuilt, so the gallery was rewound too", firstDot, dots.getChildAt(0))
     }
 
     @Test
@@ -296,17 +310,16 @@ class InboxAdapterCarouselCardTest {
         holder.fillView(msg(actionParams = twoSlides, title = "t"), 0)
         holder.fillView(
             msg(
-                actionParams = """{"displayType":"carousel","carousel":[
+                actionParams =
+                    """{"displayType":"carousel","carousel":[
                      {"image":"https://cdn/1.jpg"},
                      {"image":"https://cdn/2.jpg"},
                      {"image":"https://cdn/3.jpg"}
                    ]}""",
-                title = "t"
-            ),
-            0
-        )
+                title = "t"),
+            0)
 
-        assertEquals(3, holder.itemView.findViewById<LinearLayout>(R.id.inboxCarouselDots).childCount)
+        assertEquals(
+            3, holder.itemView.findViewById<LinearLayout>(R.id.inboxCarouselDots).childCount)
     }
-
 }

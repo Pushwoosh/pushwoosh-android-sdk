@@ -1,6 +1,15 @@
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
 
+// Google Play upload key: lives only in GitLab, the public GitHub copy drops signing/ and falls back to the debug key.
+def uploadKeyProperties = new Properties()
+def uploadKeyPropertiesFile = file('signing/pushmart-upload.properties')
+if (uploadKeyPropertiesFile.exists()) {
+    uploadKeyPropertiesFile.withInputStream { uploadKeyProperties.load(it) }
+}
+def uploadKeyStore = uploadKeyProperties['storeFile'] ? file("signing/${uploadKeyProperties['storeFile']}") : null
+def hasUploadKey = uploadKeyStore != null && uploadKeyStore.exists()
+
 android {
     namespace 'com.pushwoosh.pushmart'
     compileSdk 36
@@ -9,8 +18,19 @@ android {
         applicationId "com.pushwoosh.pushmart"
         minSdk 24
         targetSdk 36
-        versionCode 1
-        versionName "1.0.0"
+        versionCode 4
+        versionName "1.1.2"
+    }
+
+    signingConfigs {
+        if (hasUploadKey) {
+            upload {
+                storeFile uploadKeyStore
+                storePassword uploadKeyProperties['storePassword']
+                keyAlias uploadKeyProperties['keyAlias']
+                keyPassword uploadKeyProperties['keyPassword']
+            }
+        }
     }
 
     buildTypes {
@@ -19,8 +39,9 @@ android {
         }
         release {
             manifestPlaceholders = [pushwooshLogLevel: "ERROR"]
-            signingConfig signingConfigs.debug
-            minifyEnabled false
+            signingConfig hasUploadKey ? signingConfigs.upload : signingConfigs.debug
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

@@ -41,15 +41,16 @@ import com.pushwoosh.inbox.ui.presentation.view.style.ColorSchemeProvider
 import com.pushwoosh.internal.utils.PWLog
 
 /**
- * Video rich card: a poster preview with a play badge over the message title /
- * body. Mirrors the iOS PushwooshInboxKit video cell — there is no in-card
- * playback, tapping the poster opens [InboxVideoActivity] full-screen. The
- * text block collapses when the message carries neither title nor body.
+ * Video rich card: a poster preview with a play badge over the message title / body. Mirrors the
+ * iOS PushwooshInboxKit video cell — there is no in-card playback, tapping the poster opens
+ * [InboxVideoActivity] full-screen. The text block collapses when the message carries neither title
+ * nor body.
  */
-class VideoInboxViewHolder(adapter: InboxAdapter,
-                           itemView: View,
-                           colorSchemeProvider: ColorSchemeProvider) : RichCardViewHolder(adapter, itemView, colorSchemeProvider),
-                                                                      OwnRowDestination {
+class VideoInboxViewHolder(
+    adapter: InboxAdapter,
+    itemView: View,
+    colorSchemeProvider: ColorSchemeProvider
+) : RichCardViewHolder(adapter, itemView, colorSchemeProvider), OwnRowDestination {
 
     private companion object {
         private const val TAG = "VideoInboxViewHolder"
@@ -86,14 +87,16 @@ class VideoInboxViewHolder(adapter: InboxAdapter,
         // A video card carries its picture in the descriptor's poster and nowhere else: iOS
         // feeds message.imageUrl only to its glass backdrop, never to the poster itself.
         Glide.with(itemView.context)
-                .load(content?.posterUrl)
-                .placeholder(colorSchemeProvider.defaultIcon)
-                .into(posterView)
+            .load(content?.posterUrl)
+            .placeholder(colorSchemeProvider.defaultIcon)
+            .into(posterView)
 
         playBadgeView.visibility = if (content == null) View.GONE else View.VISIBLE
         posterHostView.setOnClickListener { if (!handleRowTap()) itemView.performClick() }
 
-        val hasText = bindTextBlock(model, titleRowView, titleTextView, bodyTextView, dateTextView, textBlockView)
+        val hasText =
+            bindTextBlock(
+                model, titleRowView, titleTextView, bodyTextView, dateTextView, textBlockView)
 
         bindUnreadDot(unreadDotView, model)
         if (!hasText) {
@@ -103,9 +106,9 @@ class VideoInboxViewHolder(adapter: InboxAdapter,
     }
 
     /**
-     * The player is this card's own destination, so it opens from anywhere on the row — the
-     * poster and the text block must not lead to two different places. The open is reported even
-     * when the descriptor carries no video: the tap itself is the engagement signal.
+     * The player is this card's own destination, so it opens from anywhere on the row — the poster
+     * and the text block must not lead to two different places. The open is reported even when the
+     * descriptor carries no video: the tap itself is the engagement signal.
      */
     override fun handleRowTap(): Boolean {
         val model = boundModel ?: return false

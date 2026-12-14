@@ -45,22 +45,36 @@ class NativeBannerRendererTest {
         activity.setContentView(root)
     }
 
-    // Verifies that a tap on the image with its own action runs that action and a tap elsewhere runs the banner action with no element id.
+    // Verifies that a tap on the image with its own action runs that action and a tap elsewhere
+    // runs the banner action with no element id.
     @Test
     fun testBannerTapRunsBannerActionAndImageRunsItsOwn() {
-        val content = mount(
-            banner(
-                root = stack(
-                    JSONObject().put("type", "text").put("id", "title").put("text", "Title"),
-                    JSONObject()
-                        .put("type", "image")
-                        .put("id", "hero")
-                        .put("url", "https://example.com/hero.png")
-                        .put("aspect", 2)
-                        .put("action", JSONObject().put("type", "url").put("value", "https://example.com/hero")),
-                ).put("padding", 16),
-            ).put("action", JSONObject().put("type", "deeplink").put("value", "app://banner")),
-        )
+        val content =
+            mount(
+                banner(
+                        root =
+                            stack(
+                                    JSONObject()
+                                        .put("type", "text")
+                                        .put("id", "title")
+                                        .put("text", "Title"),
+                                    JSONObject()
+                                        .put("type", "image")
+                                        .put("id", "hero")
+                                        .put("url", "https://example.com/hero.png")
+                                        .put("aspect", 2)
+                                        .put(
+                                            "action",
+                                            JSONObject()
+                                                .put("type", "url")
+                                                .put("value", "https://example.com/hero")),
+                                )
+                                .put("padding", 16),
+                    )
+                    .put(
+                        "action",
+                        JSONObject().put("type", "deeplink").put("value", "app://banner")),
+            )
 
         tap(content.view.findViewWithTag("hero"))
         tap(content.view.findViewWithTag("title"))
@@ -74,17 +88,21 @@ class NativeBannerRendererTest {
         )
     }
 
-    // Verifies that the close button exists only when close.enabled and closing dismisses without a click.
+    // Verifies that the close button exists only when close.enabled and closing dismisses without a
+    // click.
     @Test
     fun testCloseButtonOnlyWhenEnabledAndDismissesWithoutClick() {
         val disabled = render(banner(text("a")).put("close", JSONObject().put("enabled", false)))
         assertEquals(0, closeButtons(disabled.view).size)
 
-        val enabled = mount(
-            banner(stack(text("a")).put("padding", 24))
-                .put("close", JSONObject().put("enabled", true))
-                .put("action", JSONObject().put("type", "deeplink").put("value", "app://banner")),
-        )
+        val enabled =
+            mount(
+                banner(stack(text("a")).put("padding", 24))
+                    .put("close", JSONObject().put("enabled", true))
+                    .put(
+                        "action",
+                        JSONObject().put("type", "deeplink").put("value", "app://banner")),
+            )
         val buttons = closeButtons(enabled.view)
         assertEquals(1, buttons.size)
         assertEquals(px(28), buttons[0].width)
@@ -98,18 +116,19 @@ class NativeBannerRendererTest {
     // Verifies that dark overrides apply only in dark mode (background color of the node view).
     @Test
     fun testDarkOverrideApplied() {
-        val json = banner(
-            stack(
-                JSONObject()
-                    .put("type", "text")
-                    .put("id", "label")
-                    .put("text", "x")
-                    .put("dark", JSONObject().put("color", "#00FF00")),
+        val json =
+            banner(
+                stack(
+                        JSONObject()
+                            .put("type", "text")
+                            .put("id", "label")
+                            .put("text", "x")
+                            .put("dark", JSONObject().put("color", "#00FF00")),
+                    )
+                    .put("id", "card")
+                    .put("background", "#FFFFFF")
+                    .put("dark", JSONObject().put("background", "#000000")),
             )
-                .put("id", "card")
-                .put("background", "#FFFFFF")
-                .put("dark", JSONObject().put("background", "#000000")),
-        )
 
         val light = render(json, dark = false).view
         val dark = render(json, dark = true).view
@@ -120,10 +139,13 @@ class NativeBannerRendererTest {
         assertEquals(0xFF00FF00.toInt(), dark.findViewWithTag<TextView>("label").currentTextColor)
     }
 
-    // Verifies that a fixture banner of every node type renders to a non-zero height at 360 dp width.
+    // Verifies that a fixture banner of every node type renders to a non-zero height at 360 dp
+    // width.
     @Test
     fun testFixtureBannersRender() {
-        val banners = FIXTURE_KEYS.flatMap { key -> fixtureBanners(key).map { key to it } } + ("every node type" to everyNodeType())
+        val banners =
+            FIXTURE_KEYS.flatMap { key -> fixtureBanners(key).map { key to it } } +
+                ("every node type" to everyNodeType())
         for ((label, json) in banners) {
             val banner = checkNotNull(InlineParser.parse(json, "slot")) { label }
             if (banner.format != InlineFormat.NATIVE) continue
@@ -136,48 +158,76 @@ class NativeBannerRendererTest {
         }
     }
 
-    private fun everyNodeType(): JSONObject = banner(
-        stack(
-            text("headline").put("weight", "black").put("strike", true).put("lines", 2).put("align", "center"),
-            JSONObject().put("type", "image").put("url", "https://example.com/a.png"),
-            JSONObject().put("type", "video").put("url", "https://example.com/a.mp4").put("poster", "https://example.com/p.png"),
-            JSONObject().put("type", "divider").put("thickness", 2),
-            JSONObject().put("type", "spacer").put("size", 12),
+    private fun everyNodeType(): JSONObject =
+        banner(
             stack(
-                JSONObject().put("type", "button").put("title", "Buy").put("padding", JSONArray().put(8).put(16)),
-                JSONObject().put("type", "spacer"),
-                JSONObject().put("type", "divider"),
-                text("right"),
-            ).put("axis", "row").put("distribution", "equal"),
-            stack(
-                JSONObject().put("type", "image").put("url", "https://example.com/b.png").put("aspect", 1.5),
-                text("badge").put("position", "topRight"),
-                text("caption").put("position", "bottom").put("glass", true),
-            ).put("axis", "overlay").put("spacing", 8),
-            JSONObject()
-                .put("type", "pager")
-                .put("interval", 2)
-                .put("pages", JSONArray().put(text("page 1")).put(stack(text("page 2"), text("tall"))))
-                .put("border", JSONObject().put("color", "#FF0000"))
-                .put("shadow", JSONObject())
-                .put("gradient", JSONObject().put("colors", JSONArray().put("#FF0000").put("#0000FF")).put("angle", 45))
-                .put("backgroundImage", "https://example.com/bg.png")
-                .put("cornerRadius", 12),
-        ),
-    )
+                text("headline")
+                    .put("weight", "black")
+                    .put("strike", true)
+                    .put("lines", 2)
+                    .put("align", "center"),
+                JSONObject().put("type", "image").put("url", "https://example.com/a.png"),
+                JSONObject()
+                    .put("type", "video")
+                    .put("url", "https://example.com/a.mp4")
+                    .put("poster", "https://example.com/p.png"),
+                JSONObject().put("type", "divider").put("thickness", 2),
+                JSONObject().put("type", "spacer").put("size", 12),
+                stack(
+                        JSONObject()
+                            .put("type", "button")
+                            .put("title", "Buy")
+                            .put("padding", JSONArray().put(8).put(16)),
+                        JSONObject().put("type", "spacer"),
+                        JSONObject().put("type", "divider"),
+                        text("right"),
+                    )
+                    .put("axis", "row")
+                    .put("distribution", "equal"),
+                stack(
+                        JSONObject()
+                            .put("type", "image")
+                            .put("url", "https://example.com/b.png")
+                            .put("aspect", 1.5),
+                        text("badge").put("position", "topRight"),
+                        text("caption").put("position", "bottom").put("glass", true),
+                    )
+                    .put("axis", "overlay")
+                    .put("spacing", 8),
+                JSONObject()
+                    .put("type", "pager")
+                    .put("interval", 2)
+                    .put(
+                        "pages",
+                        JSONArray().put(text("page 1")).put(stack(text("page 2"), text("tall"))))
+                    .put("border", JSONObject().put("color", "#FF0000"))
+                    .put("shadow", JSONObject())
+                    .put(
+                        "gradient",
+                        JSONObject()
+                            .put("colors", JSONArray().put("#FF0000").put("#0000FF"))
+                            .put("angle", 45))
+                    .put("backgroundImage", "https://example.com/bg.png")
+                    .put("cornerRadius", 12),
+            ),
+        )
 
-    private fun banner(root: JSONObject): JSONObject = JSONObject()
-        .put("bannerId", "b1")
-        .put("version", 1)
-        .put("format", "native")
-        .put("native", JSONObject().put("root", root))
+    private fun banner(root: JSONObject): JSONObject =
+        JSONObject()
+            .put("bannerId", "b1")
+            .put("version", 1)
+            .put("format", "native")
+            .put("native", JSONObject().put("root", root))
 
     private fun stack(vararg children: JSONObject): JSONObject =
-        JSONObject().put("type", "stack").put("children", JSONArray().apply { children.forEach { put(it) } })
+        JSONObject()
+            .put("type", "stack")
+            .put("children", JSONArray().apply { children.forEach { put(it) } })
 
     private fun text(text: String): JSONObject = JSONObject().put("type", "text").put("text", text)
 
-    private fun parse(json: JSONObject): InlineBanner = checkNotNull(InlineParser.parse(json, "slot"))
+    private fun parse(json: JSONObject): InlineBanner =
+        checkNotNull(InlineParser.parse(json, "slot"))
 
     private fun render(json: JSONObject, dark: Boolean = false): InlineContent =
         checkNotNull(NativeBannerRenderer().create(activity, parse(json), dark, host))
@@ -185,8 +235,13 @@ class NativeBannerRendererTest {
     /** Lays the banner out in the activity at 360 dp width. */
     private fun mount(json: JSONObject, dark: Boolean = false): InlineContent {
         val content = render(json, dark)
-        root.addView(content.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        root.measure(View.MeasureSpec.makeMeasureSpec(px(360), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(px(640), View.MeasureSpec.EXACTLY))
+        root.addView(
+            content.view,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(px(360), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(px(640), View.MeasureSpec.EXACTLY))
         root.layout(0, 0, root.measuredWidth, root.measuredHeight)
         ShadowLooper.idleMainLooper()
         return content
@@ -205,9 +260,12 @@ class NativeBannerRendererTest {
     }
 
     private fun closeButtons(view: View): List<View> =
-        ArrayList<View>().also { view.findViewsWithText(it, "Close", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION) }
+        ArrayList<View>().also {
+            view.findViewsWithText(it, "Close", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+        }
 
-    private fun backgroundColor(view: View): Int? = (view.background as? GradientDrawable)?.color?.defaultColor
+    private fun backgroundColor(view: View): Int? =
+        (view.background as? GradientDrawable)?.color?.defaultColor
 
     private fun px(dp: Int): Int = (dp * activity.resources.displayMetrics.density).toInt()
 

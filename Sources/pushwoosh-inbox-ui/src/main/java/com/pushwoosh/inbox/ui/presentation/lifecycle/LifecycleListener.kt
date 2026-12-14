@@ -30,10 +30,16 @@ import android.os.Bundle
 
 interface LifecycleListener {
     fun onCreate(bundle: Bundle?)
+
     fun onViewCreated()
+
     fun onStart()
+
     fun onStop()
+
     fun onSaveInstanceState(out: Bundle)
+
     fun onViewDestroy()
+
     fun onDestroy(isFinished: Boolean)
 }

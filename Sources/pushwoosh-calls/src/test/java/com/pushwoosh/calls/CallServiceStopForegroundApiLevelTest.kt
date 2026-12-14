@@ -12,9 +12,9 @@ import org.robolectric.annotation.Config
 
 /**
  * STOP_FOREGROUND_REMOVE and the stopForeground(Int) overload are API 24+ (Build.VERSION_CODES.N);
- * the module's minSdkVersion is 23. An unguarded call links against android.app.Service.stopForeground(Int),
- * which does not exist in the API 23 android-all jar, and fails exactly like it would on a real Android
- * 6.0 device.
+ * the module's minSdkVersion is 23. An unguarded call links against
+ * android.app.Service.stopForeground(Int), which does not exist in the API 23 android-all jar, and
+ * fails exactly like it would on a real Android 6.0 device.
  */
 @RunWith(RobolectricTestRunner::class)
 class CallServiceStopForegroundApiLevelTest {

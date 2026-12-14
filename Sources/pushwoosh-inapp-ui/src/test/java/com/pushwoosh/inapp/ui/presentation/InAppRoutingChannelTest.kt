@@ -31,20 +31,23 @@ class InAppRoutingChannelTest {
     fun setup() {
         activityIds.clear()
         overlayIds.clear()
-        val activityChannel = object : InAppPresentationChannel {
-            override fun present(message: InAppMessage) {
-                activityIds.add(message.id)
+        val activityChannel =
+            object : InAppPresentationChannel {
+                override fun present(message: InAppMessage) {
+                    activityIds.add(message.id)
+                }
             }
-        }
-        val overlayChannel = object : InAppPresentationChannel {
-            override fun present(message: InAppMessage) {
-                overlayIds.add(message.id)
+        val overlayChannel =
+            object : InAppPresentationChannel {
+                override fun present(message: InAppMessage) {
+                    overlayIds.add(message.id)
+                }
             }
-        }
         routing = InAppRoutingChannel(activityChannel, overlayChannel)
     }
 
-    private fun message(id: String, layout: InAppLayout) = InAppMessage(id, layout, null, null, null, "{}")
+    private fun message(id: String, layout: InAppLayout) =
+        InAppMessage(id, layout, null, null, null, "{}")
 
     private fun modal(dim: Boolean) =
         InAppLayout.Modal(ModalContent(Color.WHITE, null, null, null, true, emptyList(), dim))
@@ -53,7 +56,9 @@ class InAppRoutingChannelTest {
         InAppLayout.Sheet(SheetContent(Color.WHITE, null, null, null, true, emptyList(), dim))
 
     private fun banner() =
-        InAppLayout.Banner(BannerContent(BannerPosition.BOTTOM, null, null, null, Color.BLACK, InAppAction.Close, 0L, true))
+        InAppLayout.Banner(
+            BannerContent(
+                BannerPosition.BOTTOM, null, null, null, Color.BLACK, InAppAction.Close, 0L, true))
 
     private fun fullscreen() =
         InAppLayout.Fullscreen(FullscreenContent(null, Color.BLACK, null, null, emptyList(), true))
@@ -62,7 +67,8 @@ class InAppRoutingChannelTest {
         InAppLayout.Carousel(CarouselContent(listOf(CarouselItem(null, null, null, null)), true))
 
     private fun stories() =
-        InAppLayout.Stories(StoriesContent(listOf(StoryItem(null, null, null, emptyList(), 5000L)), false, true))
+        InAppLayout.Stories(
+            StoriesContent(listOf(StoryItem(null, null, null, emptyList(), 5000L)), false, true))
 
     @Test
     fun bannerRoutesToOverlay() {
@@ -122,10 +128,15 @@ class InAppRoutingChannelTest {
     private fun video() =
         InAppLayout.Video(
             VideoContent(
-                "https://x/v.mp4", null, null, null, null, emptyList(),
-                loops = true, muted = true, showCloseButton = true
-            )
-        )
+                "https://x/v.mp4",
+                null,
+                null,
+                null,
+                null,
+                emptyList(),
+                loops = true,
+                muted = true,
+                showCloseButton = true))
 
     // Full-screen video takes the screen over, so it is blocking by construction and must not slip
     // into the non-blocking overlay path.

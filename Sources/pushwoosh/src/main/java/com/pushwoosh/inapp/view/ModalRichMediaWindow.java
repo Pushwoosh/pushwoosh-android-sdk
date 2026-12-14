@@ -41,7 +41,6 @@ import com.pushwoosh.internal.platform.utils.GeneralUtils;
 import com.pushwoosh.internal.specific.DeviceSpecificProvider;
 import com.pushwoosh.internal.utils.PWLog;
 import com.pushwoosh.internal.utils.ReduceMotionUtil;
-import com.pushwoosh.repository.RepositoryModule;
 import com.pushwoosh.richmedia.RichMediaManager;
 
 import java.lang.ref.WeakReference;
@@ -422,8 +421,7 @@ public class ModalRichMediaWindow extends PopupWindow
     }
 
     private String htmlContentWithPushwooshInterface(String content) {
-        String messageHash =
-                RepositoryModule.getNotificationPreferences().messageHash().get();
+        String messageHash = resource.getMessageHash();
         String jsInterface = String.format(
                 PushwooshJSInterface.PUSHWOOSH_JS,
                 Pushwoosh.getInstance().getHwid(),

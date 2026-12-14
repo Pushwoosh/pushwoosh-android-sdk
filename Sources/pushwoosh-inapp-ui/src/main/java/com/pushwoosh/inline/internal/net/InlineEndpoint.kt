@@ -14,8 +14,9 @@ internal object InlineEndpoint {
     }
 
     /**
-     * The root a request is sent against. Without an override the request also declares an api path,
-     * and core swaps the `json/1.3/` tail of this root for it.
+     * The root a request is sent against. Without an override the request also declares an api
+     * path, and core swaps the `json/1.3/` tail of this root for it.
      */
-    fun sendRoot(override: String?): String? = override ?: RepositoryModule.getRegistrationPreferences()?.baseUrl()?.get()
+    fun sendRoot(override: String?): String? =
+        override ?: RepositoryModule.getRegistrationPreferences()?.baseUrl()?.get()
 }

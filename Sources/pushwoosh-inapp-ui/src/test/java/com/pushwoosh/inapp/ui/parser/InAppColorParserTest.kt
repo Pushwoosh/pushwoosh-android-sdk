@@ -60,7 +60,9 @@ class InAppColorParserTest {
         assertNull(InAppColorParser.parse("7123456"))
     }
 
-    /** Every hex-digit range edge (0,9,a,f,A,F) must count as a valid digit and map to its channel. */
+    /**
+     * Every hex-digit range edge (0,9,a,f,A,F) must count as a valid digit and map to its channel.
+     */
     @Test
     fun acceptsAllHexDigitRangeBoundaries() {
         // #09afAF touches the low/high edge of each accepted range: '0'..'9', 'a'..'f', 'A'..'F'.

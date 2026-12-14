@@ -26,35 +26,33 @@
 
 package com.pushwoosh;
 
-import com.amazon.device.messaging.ADMMessageHandlerJobBase;
 import com.amazon.device.messaging.ADMMessageReceiver;
-import com.pushwoosh.internal.utils.PWLog;
 
 /**
  * The MessageAlertReceiver class listens for messages from ADM and forwards them to the
  * SampleADMMessageHandler class.
  */
 public class PushAmazonReceiver extends ADMMessageReceiver {
-	/**
-	 * {@inheritDoc}
-	 */
+    /**
+     * {@inheritDoc}
+     */
 
-	//use current date as job id to make sure it doesn't interfere with user's other jobs
-	public static final int JOB_ID = 20220314;
+    // use current date as job id to make sure it doesn't interfere with user's other jobs
+    public static final int JOB_ID = 20220314;
 
-	public PushAmazonReceiver() {
-		super(PushAmazonIntentService.class);
+    public PushAmazonReceiver() {
+        super(PushAmazonIntentService.class);
 
-		boolean shouldUseHandlerJob = false;
-		try {
-			Class.forName("com.amazon.device.messaging.ADMMessageHandlerJobBase");
-			shouldUseHandlerJob = true;
-		} catch (ClassNotFoundException e) {
-			//ignore, old handler will be used
-		}
+        boolean shouldUseHandlerJob = false;
+        try {
+            Class.forName("com.amazon.device.messaging.ADMMessageHandlerJobBase");
+            shouldUseHandlerJob = true;
+        } catch (ClassNotFoundException | LinkageError e) {
+            // ignore, old handler will be used
+        }
 
-		if (shouldUseHandlerJob) {
-			registerJobServiceClass(PushAmazonHandlerJob.class, JOB_ID);
-		}
-	}
+        if (shouldUseHandlerJob) {
+            registerJobServiceClass(PushAmazonHandlerJob.class, JOB_ID);
+        }
+    }
 }

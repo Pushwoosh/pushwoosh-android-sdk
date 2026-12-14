@@ -55,49 +55,60 @@ object InboxRepository {
     }
 
     fun subscribeToEvent(): Subscription<InboxMessagesUpdatedEvent> =
-            EventBus.subscribe(InboxMessagesUpdatedEvent::class.java, { event ->
-                val added: MutableCollection<InboxMessage> = ArrayList(event.messagesAdded.filter { !currentInboxMessages.contains(it) })
-                val updated = event.messagesUpdated.filter {
-                    if (currentInboxMessages.contains(it)) {
-                        currentInboxMessages[currentInboxMessages.indexOf(it)] = it
-                        true
-                    } else {
-                        added.add(it)
-                        false
+        EventBus.subscribe(
+            InboxMessagesUpdatedEvent::class.java,
+            { event ->
+                val added: MutableCollection<InboxMessage> =
+                    ArrayList(event.messagesAdded.filter { !currentInboxMessages.contains(it) })
+                val updated =
+                    event.messagesUpdated.filter {
+                        if (currentInboxMessages.contains(it)) {
+                            currentInboxMessages[currentInboxMessages.indexOf(it)] = it
+                            true
+                        } else {
+                            added.add(it)
+                            false
+                        }
                     }
-                }
 
                 currentInboxMessages.addAll(added)
 
                 if (currentInboxMessages.isEmpty()) {
-                    // Only an empty screen redraws: it picks up tabs from this sync without the loading blink.
-                    if (currentInboxEvent is InboxEvent.InboxEmpty) updateEvent(InboxEvent.InboxEmpty())
+                    // Only an empty screen redraws: it picks up tabs from this sync without the
+                    // loading blink.
+                    if (currentInboxEvent is InboxEvent.InboxEmpty)
+                        updateEvent(InboxEvent.InboxEmpty())
                     return@subscribe
                 }
 
-                val deleted = currentInboxMessages.remove {
-                    event.messagesDeleted.contains(it.code)
-                }
+                val deleted =
+                    currentInboxMessages.remove { event.messagesDeleted.contains(it.code) }
 
-                updateEvent(if (currentInboxMessages.isEmpty()) InboxEvent.InboxEmpty() else InboxEvent.InboxMessagesUpdated(added, updated, deleted))
+                updateEvent(
+                    if (currentInboxMessages.isEmpty()) InboxEvent.InboxEmpty()
+                    else InboxEvent.InboxMessagesUpdated(added, updated, deleted))
             })
 
     @Suppress("UNUSED_PARAMETER")
-    fun loadInbox(forceRequest: Boolean, inboxMessage: InboxMessage?, limit:Int) {
+    fun loadInbox(forceRequest: Boolean, inboxMessage: InboxMessage?, limit: Int) {
         updateEvent(InboxEvent.Loading())
-        PushwooshInbox.loadMessages(getLoadMessagesCallback(isLoadingCachedMessages = false), inboxMessage, limit)
+        PushwooshInbox.loadMessages(
+            getLoadMessagesCallback(isLoadingCachedMessages = false), inboxMessage, limit)
     }
 
-    fun loadCachedInbox(inboxMessage: InboxMessage?, limit:Int) : Collection<InboxMessage> {
+    fun loadCachedInbox(inboxMessage: InboxMessage?, limit: Int): Collection<InboxMessage> {
         return PushwooshInbox.loadCachedMessages(inboxMessage, limit)
     }
 
-    fun loadCachedInboxAsync(inboxMessage: InboxMessage?, limit:Int) {
-        PushwooshInbox.loadCachedMessages(getLoadMessagesCallback(isLoadingCachedMessages = true), inboxMessage, limit)
+    fun loadCachedInboxAsync(inboxMessage: InboxMessage?, limit: Int) {
+        PushwooshInbox.loadCachedMessages(
+            getLoadMessagesCallback(isLoadingCachedMessages = true), inboxMessage, limit)
     }
 
-    private fun getLoadMessagesCallback(isLoadingCachedMessages : Boolean) : Callback<Collection<InboxMessage>, InboxMessagesException> {
-        return Callback{ result ->
+    private fun getLoadMessagesCallback(
+        isLoadingCachedMessages: Boolean
+    ): Callback<Collection<InboxMessage>, InboxMessagesException> {
+        return Callback { result ->
             val source = if (isLoadingCachedMessages) "loadCachedInbox" else "loadInbox"
             PWLog.noise(TAG, "$source result isSuccess: " + result.isSuccess)
             updateEvent(InboxEvent.FinishLoading())
@@ -105,12 +116,11 @@ object InboxRepository {
             val error = result.exception
 
             currentInboxMessages.clear()
-            data?.let{
-                currentInboxMessages.addAll(ArrayList(data))
-            }
+            data?.let { currentInboxMessages.addAll(ArrayList(data)) }
 
             if (isLoadingCachedMessages) {
-                // An empty cache is a cache read like any other: only the sync it starts may call the Inbox empty.
+                // An empty cache is a cache read like any other: only the sync it starts may call
+                // the Inbox empty.
                 if (error == null) {
                     updateEvent(InboxEvent.SuccessLoadingCache(currentInboxMessages))
                 }
@@ -143,32 +153,43 @@ object InboxRepository {
 
 sealed class InboxEvent {
     class OnCreate : InboxEvent()
+
     class Loading : InboxEvent()
+
     class FinishLoading : InboxEvent()
+
     class FailedLoading(val error: Throwable) : InboxEvent()
+
     class SuccessLoadingCache(val inboxMessages: Collection<InboxMessage>) : InboxEvent()
+
     class SuccessLoading(val inboxMessages: Collection<InboxMessage>) : InboxEvent()
+
     class InboxEmpty : InboxEvent()
-    class InboxMessagesUpdated(val addedInboxMessages: Collection<InboxMessage>,
-                               val updatedInboxMessages: Collection<InboxMessage>,
-                               val deleted: Collection<InboxMessage>) : InboxEvent()
-    class RestoreState: InboxEvent()
+
+    class InboxMessagesUpdated(
+        val addedInboxMessages: Collection<InboxMessage>,
+        val updatedInboxMessages: Collection<InboxMessage>,
+        val deleted: Collection<InboxMessage>
+    ) : InboxEvent()
+
+    class RestoreState : InboxEvent()
 }
 
 // Literal names, not javaClass.name: R8 in the consumer app renames these classes
 // (InboxMessagesUpdated -> J4.d), which blanks the log exactly where it gets read.
-private fun InboxEvent.describe(): String = when (this) {
-    is InboxEvent.OnCreate -> "OnCreate"
-    is InboxEvent.Loading -> "Loading"
-    is InboxEvent.FinishLoading -> "FinishLoading"
-    is InboxEvent.FailedLoading -> "FailedLoading(${error.message})"
-    is InboxEvent.SuccessLoadingCache -> "SuccessLoadingCache(${inboxMessages.size})"
-    is InboxEvent.SuccessLoading -> "SuccessLoading(${inboxMessages.size})"
-    is InboxEvent.InboxEmpty -> "InboxEmpty"
-    is InboxEvent.InboxMessagesUpdated ->
-        "InboxMessagesUpdated(added=${addedInboxMessages.size}, updated=${updatedInboxMessages.size}, deleted=${deleted.size})"
-    is InboxEvent.RestoreState -> "RestoreState"
-}
+private fun InboxEvent.describe(): String =
+    when (this) {
+        is InboxEvent.OnCreate -> "OnCreate"
+        is InboxEvent.Loading -> "Loading"
+        is InboxEvent.FinishLoading -> "FinishLoading"
+        is InboxEvent.FailedLoading -> "FailedLoading(${error.message})"
+        is InboxEvent.SuccessLoadingCache -> "SuccessLoadingCache(${inboxMessages.size})"
+        is InboxEvent.SuccessLoading -> "SuccessLoading(${inboxMessages.size})"
+        is InboxEvent.InboxEmpty -> "InboxEmpty"
+        is InboxEvent.InboxMessagesUpdated ->
+            "InboxMessagesUpdated(added=${addedInboxMessages.size}, updated=${updatedInboxMessages.size}, deleted=${deleted.size})"
+        is InboxEvent.RestoreState -> "RestoreState"
+    }
 
 fun <T> MutableCollection<T>.remove(filter: (T) -> Boolean): Collection<T> {
     val deleted = ArrayList<T>()

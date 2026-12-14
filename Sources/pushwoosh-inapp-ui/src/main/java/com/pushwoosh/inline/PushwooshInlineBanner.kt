@@ -10,11 +10,14 @@ package com.pushwoosh.inline
  * @property format `"native"` or `"html"`; empty for a control-group banner that carries no format.
  * @property html the HTML document of an `html` banner, `null` for other formats.
  * @property payload the banner's custom data; only string values are kept.
- * @property expireDate Unix epoch seconds from which the banner is no longer shown; `null` = never expires.
- * @property isTest `true` for a draft sent to a test device; its events are not counted in campaign statistics.
+ * @property expireDate Unix epoch seconds from which the banner is no longer shown; `null` = never
+ *   expires.
+ * @property isTest `true` for a draft sent to a test device; its events are not counted in campaign
+ *   statistics.
  * @property json the banner object exactly as the server sent it.
  */
-class PushwooshInlineBanner internal constructor(
+class PushwooshInlineBanner
+internal constructor(
     val slotId: String,
     val bannerId: String,
     val version: Int,

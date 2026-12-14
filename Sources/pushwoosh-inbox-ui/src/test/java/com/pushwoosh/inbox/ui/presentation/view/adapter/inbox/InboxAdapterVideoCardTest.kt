@@ -32,7 +32,10 @@ import android.graphics.drawable.Drawable
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
+import com.pushwoosh.inbox.PushwooshInbox
 import com.pushwoosh.inbox.data.InboxMessage
+import com.pushwoosh.inbox.ui.OnInboxMessageClickListener
+import com.pushwoosh.inbox.ui.PushwooshInboxUi
 import com.pushwoosh.inbox.ui.R
 import com.pushwoosh.inbox.ui.fakeInboxMessage
 import com.pushwoosh.inbox.ui.presentation.view.activity.InboxVideoActivity
@@ -43,21 +46,17 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.mockStatic
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
-import com.pushwoosh.inbox.PushwooshInbox
-import com.pushwoosh.inbox.ui.OnInboxMessageClickListener
-import com.pushwoosh.inbox.ui.PushwooshInboxUi
-import org.mockito.Mockito.mockStatic
 
 /**
- * Video rich card wiring in [InboxAdapter]: a `displayType=video` message with
- * a decodable descriptor renders through [VideoInboxViewHolder] under
- * [InboxAdapter.VIDEO_VIEW_TYPE], and tapping the poster starts
- * [InboxVideoActivity] with the video URL.
+ * Video rich card wiring in [InboxAdapter]: a `displayType=video` message with a decodable
+ * descriptor renders through [VideoInboxViewHolder] under [InboxAdapter.VIDEO_VIEW_TYPE], and
+ * tapping the poster starts [InboxVideoActivity] with the video URL.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -66,29 +65,26 @@ class InboxAdapterVideoCardTest {
 
     private fun ctx(): Context = RuntimeEnvironment.getApplication()
 
-    private fun fakeColorScheme(): ColorSchemeProvider = object : ColorSchemeProvider {
-        override val cellBackground: Drawable? = null
-        override val titleColor: ColorStateList = ColorStateList.valueOf(0)
-        override val descriptionColor: ColorStateList = ColorStateList.valueOf(0)
-        override val dateColor: ColorStateList = ColorStateList.valueOf(0)
-        override val divider: Drawable? = null
-        override val accentColor: Int = 0xFF2196F3.toInt()
-        override val imageColor: ColorStateList = ColorStateList.valueOf(0)
-        override val defaultIcon: Drawable? = null
-        override val backgroundColor: Int = 0
-    }
+    private fun fakeColorScheme(): ColorSchemeProvider =
+        object : ColorSchemeProvider {
+            override val cellBackground: Drawable? = null
+            override val titleColor: ColorStateList = ColorStateList.valueOf(0)
+            override val descriptionColor: ColorStateList = ColorStateList.valueOf(0)
+            override val dateColor: ColorStateList = ColorStateList.valueOf(0)
+            override val divider: Drawable? = null
+            override val accentColor: Int = 0xFF2196F3.toInt()
+            override val imageColor: ColorStateList = ColorStateList.valueOf(0)
+            override val defaultIcon: Drawable? = null
+            override val backgroundColor: Int = 0
+        }
 
     private fun msg(
         actionParams: String? = null,
         title: String? = null,
         message: String = "body text",
         read: Boolean = false
-    ): InboxMessage = fakeInboxMessage(
-        title = title,
-        message = message,
-        actionParams = actionParams,
-        read = read
-    )
+    ): InboxMessage =
+        fakeInboxMessage(title = title, message = message, actionParams = actionParams, read = read)
 
     private fun newAdapter(): InboxAdapter = InboxAdapter(ctx(), fakeColorScheme()) { _, _ -> }
 
@@ -115,9 +111,14 @@ class InboxAdapterVideoCardTest {
         val holder = holder(newAdapter())
         holder.fillView(msg(actionParams = videoParams, title = "Card title"), 0)
 
-        assertEquals("Card title", holder.itemView.findViewById<TextView>(R.id.inboxVideoTitle).text.toString())
-        assertEquals("body text", holder.itemView.findViewById<TextView>(R.id.inboxVideoBody).text.toString())
-        assertEquals(View.VISIBLE, holder.itemView.findViewById<View>(R.id.inboxVideoPlayBadge).visibility)
+        assertEquals(
+            "Card title",
+            holder.itemView.findViewById<TextView>(R.id.inboxVideoTitle).text.toString())
+        assertEquals(
+            "body text",
+            holder.itemView.findViewById<TextView>(R.id.inboxVideoBody).text.toString())
+        assertEquals(
+            View.VISIBLE, holder.itemView.findViewById<View>(R.id.inboxVideoPlayBadge).visibility)
     }
 
     @Test
@@ -137,7 +138,8 @@ class InboxAdapterVideoCardTest {
         val started = Shadows.shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
         assertNotNull(started)
         assertEquals(InboxVideoActivity::class.java.name, started.component?.className)
-        assertEquals("https://cdn/clip.mp4", started.getStringExtra(InboxVideoActivity.VIDEO_URL_EXTRA))
+        assertEquals(
+            "https://cdn/clip.mp4", started.getStringExtra(InboxVideoActivity.VIDEO_URL_EXTRA))
     }
 
     @Test
@@ -152,7 +154,8 @@ class InboxAdapterVideoCardTest {
         }
 
         assertNull(Shadows.shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity)
-        assertEquals(View.GONE, holder.itemView.findViewById<View>(R.id.inboxVideoPlayBadge).visibility)
+        assertEquals(
+            View.GONE, holder.itemView.findViewById<View>(R.id.inboxVideoPlayBadge).visibility)
     }
 
     @Test
@@ -160,8 +163,10 @@ class InboxAdapterVideoCardTest {
         val holder = holder(newAdapter())
         holder.fillView(msg(actionParams = videoParams, title = null, message = ""), 0)
 
-        assertEquals(View.GONE, holder.itemView.findViewById<View>(R.id.inboxVideoTextBlock).visibility)
-        assertEquals(View.GONE, holder.itemView.findViewById<View>(R.id.inboxVideoUnreadDot).visibility)
+        assertEquals(
+            View.GONE, holder.itemView.findViewById<View>(R.id.inboxVideoTextBlock).visibility)
+        assertEquals(
+            View.GONE, holder.itemView.findViewById<View>(R.id.inboxVideoUnreadDot).visibility)
     }
 
     @Test
@@ -198,7 +203,9 @@ class InboxAdapterVideoCardTest {
     fun rowTap_notifiesTheHostAboutTheTap() {
         Shadows.shadowOf(RuntimeEnvironment.getApplication()).checkActivities(true)
         var seen: InboxMessage? = null
-        PushwooshInboxUi.onMessageClickListener = OnInboxMessageClickListener { message -> seen = message }
+        PushwooshInboxUi.onMessageClickListener = OnInboxMessageClickListener { message ->
+            seen = message
+        }
         val adapter = newAdapter()
         adapter.setCollection(listOf(msg(actionParams = videoParams, title = "t")))
         val holder = holder(adapter)
@@ -215,14 +222,16 @@ class InboxAdapterVideoCardTest {
         val adapter = newAdapter()
         var rowActions = 0
         adapter.onItemClick = { rowActions++ }
-        adapter.setCollection(listOf(msg(actionParams = """{"displayType":"video"}""", title = "t")))
+        adapter.setCollection(
+            listOf(msg(actionParams = """{"displayType":"video"}""", title = "t")))
         val holder = adapter.onCreateViewHolder(FrameLayout(ctx()), InboxAdapter.VIDEO_VIEW_TYPE)
         adapter.onBindViewHolder(holder, 0)
 
         mockStatic(PushwooshInbox::class.java).use { holder.itemView.performClick() }
 
         assertNull(Shadows.shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity)
-        assertEquals("a video card stays a video card even with a payload it cannot play", 0, rowActions)
+        assertEquals(
+            "a video card stays a video card even with a payload it cannot play", 0, rowActions)
     }
 
     @Test
@@ -231,13 +240,14 @@ class InboxAdapterVideoCardTest {
         val chip = holder.itemView.findViewById<View>(R.id.inboxVideoPinChip)
 
         holder.fillView(
-            msg(actionParams = """{"displayType":"video","pinned":true,"video":{"url":"https://cdn/clip.mp4"}}""", title = "t"),
-            0
-        )
+            msg(
+                actionParams =
+                    """{"displayType":"video","pinned":true,"video":{"url":"https://cdn/clip.mp4"}}""",
+                title = "t"),
+            0)
         assertEquals(View.VISIBLE, chip.visibility)
 
         holder.fillView(msg(actionParams = videoParams, title = "t"), 0)
         assertEquals(View.GONE, chip.visibility)
     }
-
 }

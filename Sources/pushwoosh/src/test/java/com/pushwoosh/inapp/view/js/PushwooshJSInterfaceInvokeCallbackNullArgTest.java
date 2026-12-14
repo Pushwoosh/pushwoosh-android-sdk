@@ -78,7 +78,7 @@ public class PushwooshJSInterfaceInvokeCallbackNullArgTest {
     @Before
     public void setUp() {
         mocks = MockitoAnnotations.openMocks(this);
-        jsInterface = new PushwooshJSInterface(jsCallbackMock, webViewMock, null, null, null);
+        jsInterface = new PushwooshJSInterface(jsCallbackMock, webViewMock, null, null);
     }
 
     @After

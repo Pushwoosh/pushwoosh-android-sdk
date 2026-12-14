@@ -42,9 +42,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * Every [PushwooshInboxStyle] color key reaches the row on its own, and with no key set the
- * library theme supplies the documented default: unread action icon = accent, read action icon =
- * read date color, unread date = secondary text color.
+ * Every [PushwooshInboxStyle] color key reaches the row on its own, and with no key set the library
+ * theme supplies the documented default: unread action icon = accent, read action icon = read date
+ * color, unread date = secondary text color.
  *
  * A key set in code outranks the theme attribute it would otherwise come from, and a specific key
  * outranks the general one it defaults to.
@@ -109,7 +109,8 @@ class InboxStyleColorKeyTest {
         val provider = ColorSchemeProviderFactory.generateColorScheme(context)
 
         assertEquals("provider accent is the theme accent", accent, provider.accentColor)
-        assertEquals("unread action icon defaults to the accent", accent, provider.imageColor.of(UNREAD))
+        assertEquals(
+            "unread action icon defaults to the accent", accent, provider.imageColor.of(UNREAD))
         assertEquals("unread date defaults to secondary", secondary, provider.dateColor.of(UNREAD))
     }
 
@@ -129,7 +130,8 @@ class InboxStyleColorKeyTest {
 
         val provider = ColorSchemeProviderFactory.generateColorScheme(pwInboxThemeContext())
 
-        assertEquals("read action icon follows the read date color", GREEN, provider.imageColor.of(READ))
+        assertEquals(
+            "read action icon follows the read date color", GREEN, provider.imageColor.of(READ))
     }
 
     @Test
@@ -138,13 +140,19 @@ class InboxStyleColorKeyTest {
 
         val provider = ColorSchemeProviderFactory.generateColorScheme(bareThemeContext())
 
-        assertEquals("a code key works under a theme that defines nothing", ORANGE, provider.imageColor.of(UNREAD))
+        assertEquals(
+            "a code key works under a theme that defines nothing",
+            ORANGE,
+            provider.imageColor.of(UNREAD))
     }
 
     @Test
     fun bareTheme_noKeys_unreadIconDegradesToNeutralFallback() {
         val provider = ColorSchemeProviderFactory.generateColorScheme(bareThemeContext())
 
-        assertEquals("unresolvable chain degrades, it does not throw", Color.GRAY, provider.imageColor.of(UNREAD))
+        assertEquals(
+            "unresolvable chain degrades, it does not throw",
+            Color.GRAY,
+            provider.imageColor.of(UNREAD))
     }
 }

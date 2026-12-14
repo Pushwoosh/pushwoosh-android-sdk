@@ -16,6 +16,8 @@ import com.pushwoosh.internal.event.UserIdUpdatedEvent
 import com.pushwoosh.internal.network.NetworkException
 import com.pushwoosh.internal.network.RequestBlockedException
 import com.pushwoosh.internal.platform.ApplicationOpenDetector
+import java.io.File
+import java.util.concurrent.Executor
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,15 +32,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowLooper
-import java.io.File
-import java.util.concurrent.Executor
 
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.LEGACY)
 class InlineModuleTest {
 
-    @get:Rule
-    val folder = TemporaryFolder()
+    @get:Rule val folder = TemporaryFolder()
 
     private lateinit var clock: FakeClock
     private lateinit var scheduler: FakeScheduler
@@ -55,7 +54,12 @@ class InlineModuleTest {
         identity = FakeIdentity()
         transport = FakeTransport()
         events = FakeEventSink()
-        store = InlineStore(File(folder.root, "pushwoosh/inline-banners.json"), clock, scheduler, Executor { it.run() })
+        store =
+            InlineStore(
+                File(folder.root, "pushwoosh/inline-banners.json"),
+                clock,
+                scheduler,
+                Executor { it.run() })
         manager = InlineManager(store, transport, events, identity, clock, scheduler)
         InlineModule.resetForTest(manager)
         InlineModule.install()
@@ -82,7 +86,8 @@ class InlineModuleTest {
         return !thread.isAlive
     }
 
-    // Verifies that core lifecycle events reach the manager: foreground starts a session, an app code change clears, a confirmed user requests again, a refusal requests held slots.
+    // Verifies that core lifecycle events reach the manager: foreground starts a session, an app
+    // code change clears, a confirmed user requests again, a refusal requests held slots.
     @Test
     fun testCoreEventsReachTheManager() {
         store.load(identity.owner())
@@ -121,7 +126,8 @@ class InlineModuleTest {
     fun testPostEventSeamAppliesEventSlots() {
         val handler = InlineContentHandlerProvider.get()!!
 
-        handler.onInlineContent(JSONObject().put("slots", slots("a" to nativeBanner("b1"))), "u1", "APP-1")
+        handler.onInlineContent(
+            JSONObject().put("slots", slots("a" to nativeBanner("b1"))), "u1", "APP-1")
 
         assertEquals("b1", PushwooshInline.getBanner("a")?.bannerId)
         assertTrue(transport.calls.isEmpty())
@@ -130,7 +136,8 @@ class InlineModuleTest {
     // Verifies that void calls from a background thread return without waiting for the main thread.
     @Test
     fun testCallsWithoutResultDoNotWaitForMainThread() {
-        manager.onEventAnswer(JSONObject().put("slots", slots("a" to nativeBanner("b1"))), "u1", "APP-1")
+        manager.onEventAnswer(
+            JSONObject().put("slots", slots("a" to nativeBanner("b1"))), "u1", "APP-1")
         ShadowLooper.pauseMainLooper()
 
         val finished = runOffMain {
@@ -155,32 +162,57 @@ class InlineModuleTest {
     fun testRequestCallbackOnMainThread() {
         val results = mutableListOf<Pair<Thread, Int?>>()
 
-        assertTrue(runOffMain { PushwooshInline.requestSlots(emptyList()) { error -> results += Thread.currentThread() to error?.code } })
+        assertTrue(
+            runOffMain {
+                PushwooshInline.requestSlots(emptyList()) { error ->
+                    results += Thread.currentThread() to error?.code
+                }
+            })
         ShadowLooper.idleMainLooper()
-        assertTrue(runOffMain { PushwooshInline.requestSlots(listOf("a")) { error -> results += Thread.currentThread() to error?.code } })
+        assertTrue(
+            runOffMain {
+                PushwooshInline.requestSlots(listOf("a")) { error ->
+                    results += Thread.currentThread() to error?.code
+                }
+            })
         ShadowLooper.idleMainLooper()
         transport.answer(0, slots("a" to nativeBanner("b1")))
 
         val main = Looper.getMainLooper().thread
-        assertEquals(listOf(main to PushwooshInlineException.INVALID_ARGUMENT, main to null), results)
+        assertEquals(
+            listOf(main to PushwooshInlineException.INVALID_ARGUMENT, main to null), results)
     }
 
-    @Suppress("UNCHECKED_CAST")
-    private fun <T> fromJava(value: Any?): T = value as T
+    @Suppress("UNCHECKED_CAST") private fun <T> fromJava(value: Any?): T = value as T
 
-    // Verifies that a Java caller passing a null slot id or a null list gets INVALID_ARGUMENT once on the main thread, with no request, no remembered slot and no manual token spent.
+    // Verifies that a Java caller passing a null slot id or a null list gets INVALID_ARGUMENT once
+    // on the main thread, with no request, no remembered slot and no manual token spent.
     @Test
     fun testNullSlotIdsFromJavaAreInvalidArgument() {
         val results = mutableListOf<Pair<Thread, Int?>>()
         val main = Looper.getMainLooper().thread
         val invalid = main to PushwooshInlineException.INVALID_ARGUMENT
 
-        PushwooshInline.requestSlots(fromJava(java.util.Arrays.asList("home", null))) { results += Thread.currentThread() to it?.code }
-        PushwooshInline.requestSlots(fromJava(null)) { results += Thread.currentThread() to it?.code }
+        PushwooshInline.requestSlots(fromJava(java.util.Arrays.asList("home", null))) {
+            results += Thread.currentThread() to it?.code
+        }
+        PushwooshInline.requestSlots(fromJava(null)) {
+            results += Thread.currentThread() to it?.code
+        }
         assertEquals(listOf(invalid, invalid), results)
 
-        assertTrue(runOffMain { PushwooshInline.requestSlots(fromJava(java.util.Arrays.asList(null, "home"))) { results += Thread.currentThread() to it?.code } })
-        assertTrue(runOffMain { PushwooshInline.requestSlots(fromJava(null)) { results += Thread.currentThread() to it?.code } })
+        assertTrue(
+            runOffMain {
+                PushwooshInline.requestSlots(fromJava(java.util.Arrays.asList(null, "home"))) {
+                    results += Thread.currentThread() to it?.code
+                }
+            })
+        assertTrue(
+            runOffMain {
+                PushwooshInline.requestSlots(fromJava(null)) {
+                    results += Thread.currentThread() to it?.code
+                }
+            })
         ShadowLooper.idleMainLooper()
         assertEquals(listOf(invalid, invalid, invalid, invalid), results)
 
@@ -190,19 +222,29 @@ class InlineModuleTest {
         assertEquals(5, transport.calls.size)
     }
 
-    // Verifies that core starting server communication sends the events it blocked, and a device data removal deletes the queued events for good.
+    // Verifies that core starting server communication sends the events it blocked, and a device
+    // data removal deletes the queued events for good.
     @Test
     fun testServerCommunicationStartAndDeviceRemovalReachTheQueue() {
         var allowed = false
         val sent = mutableListOf<String>()
-        val sender = object : InlineEventSender {
-            override fun send(event: JSONObject, root: String?, callback: (NetworkException?) -> Unit) {
-                sent += event.getString("eventId")
-                callback(if (allowed) null else RequestBlockedException("Server communication stopped"))
+        val sender =
+            object : InlineEventSender {
+                override fun send(
+                    event: JSONObject,
+                    root: String?,
+                    callback: (NetworkException?) -> Unit
+                ) {
+                    sent += event.getString("eventId")
+                    callback(
+                        if (allowed) null
+                        else RequestBlockedException("Server communication stopped"))
+                }
             }
-        }
         val file = File(folder.root, "pushwoosh/inline-events.json")
-        val queue = InlineEventQueue(file, sender, clock, scheduler, { true }, { null }, { it.run() }, { false })
+        val queue =
+            InlineEventQueue(
+                file, sender, clock, scheduler, { true }, { null }, { it.run() }, { false })
         InlineModule.resetForTest(manager, queue)
         InlineModule.install()
 

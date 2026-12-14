@@ -13,8 +13,9 @@ internal object InAppActionDispatcher {
 
     fun open(context: Context, action: InAppAction.Url) {
         try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(action.url))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val intent =
+                Intent(Intent.ACTION_VIEW, Uri.parse(action.url))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
         } catch (e: Exception) {
             PWLog.error(TAG, "Failed to open in-app action url: ${action.url}", e)

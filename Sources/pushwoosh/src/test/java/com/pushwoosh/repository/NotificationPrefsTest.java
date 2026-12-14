@@ -1,8 +1,16 @@
 package com.pushwoosh.repository;
 
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.content.SharedPreferences;
+
+import com.pushwoosh.internal.platform.AndroidPlatformModule;
+import com.pushwoosh.internal.platform.AndroidPlatformModuleTest;
 import com.pushwoosh.internal.preference.PreferenceBooleanValue;
+import com.pushwoosh.internal.prefs.TestPrefsProvider;
 import com.pushwoosh.internal.utils.Config;
 import com.pushwoosh.internal.utils.MockConfig;
 import com.pushwoosh.richmedia.RichMediaColorScheme;
@@ -59,5 +67,35 @@ public class NotificationPrefsTest {
         NotificationPrefs reloaded = new NotificationPrefs(config);
 
         Assert.assertEquals("LIGHT", reloaded.richMediaColorScheme().get());
+    }
+
+    // Verifies that a message hash left by a pre-upgrade SDK is cleared when preferences initialize.
+    @Test
+    public void init_clearsLegacyMessageHash() {
+        SharedPreferences stored =
+                AndroidPlatformModule.getPrefsProvider().providePrefs("com.pushwoosh.pushnotifications");
+        stored.edit().putString("pw_message_hash", "stale").commit();
+
+        NotificationPrefs prefs = new NotificationPrefs(MockConfig.createMock());
+
+        Assert.assertNull(prefs.messageHash().get());
+        Assert.assertNull(
+                new NotificationPrefs(MockConfig.createMock()).messageHash().get());
+    }
+
+    // Verifies that a cold start without a legacy message hash does not open a preferences editor.
+    @Test
+    public void init_withoutLegacyMessageHash_doesNotEditPreferences() {
+        SharedPreferences stored = spy(new TestPrefsProvider().providePrefs("com.pushwoosh.pushnotifications"));
+        AndroidPlatformModuleTest.changePrefsProvider(new TestPrefsProvider() {
+            @Override
+            public SharedPreferences providePrefs(String tag) {
+                return "com.pushwoosh.pushnotifications".equals(tag) ? stored : super.providePrefs(tag);
+            }
+        });
+
+        new NotificationPrefs(MockConfig.createMock());
+
+        verify(stored, never()).edit();
     }
 }

@@ -51,7 +51,7 @@ public class InboxPerformActionStrategyFactory {
                 inboxActionStrategy = new PlainActionStrategy();
                 break;
             case RICH_MEDIA:
-                inboxActionStrategy = new RichmediaActionStrategy();
+                inboxActionStrategy = new RichmediaActionStrategy(inboxMessageInternal.getHash());
                 break;
             case URL:
                 inboxActionStrategy = new UrlActionStrategy();

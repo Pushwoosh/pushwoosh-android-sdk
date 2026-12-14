@@ -1,18 +1,24 @@
 package com.pushwoosh.internal.richmedia;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.pushwoosh.PushwooshPlatform;
+import com.pushwoosh.inapp.view.strategy.model.ResourceWrapper;
 import com.pushwoosh.internal.preference.PreferenceIntValue;
 import com.pushwoosh.repository.NotificationPrefs;
 import com.pushwoosh.repository.RepositoryModule;
+import com.pushwoosh.richmedia.RichMediaController;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
@@ -39,6 +45,9 @@ import org.robolectric.annotation.LooperMode;
 @LooperMode(LooperMode.Mode.LEGACY)
 @Config(manifest = Config.NONE)
 public class ResourceActionTest {
+
+    private static final String VALID_RICH_MEDIA =
+            "{\"ts\":1730321891,\"url\":\"https://richmedia.pushwoosh.com/C/A/XXXXX-XXXXX.zip?ts=1730321891\"}";
 
     @Mock
     private NotificationPrefs notificationPrefs;
@@ -91,9 +100,40 @@ public class ResourceActionTest {
     @Test
     public void performRichMediaAction_sdkNotInitialized_returnsGracefullyWithoutThrowing() {
         // No assertThrows: must not throw. If the NPE regressed, this call would crash the test.
-        ResourceAction.performRichMediaAction("{\"richmedia\":\"r-123\"}");
+        ResourceAction.performRichMediaAction("{\"richmedia\":\"r-123\"}", null);
 
         // The guard returns before the ResourceWrapper build, so prefs are never read.
         verify(notificationPrefs, never()).richMediaDelayMs();
+    }
+
+    private ResourceWrapper performAndCaptureShown(Runnable action) {
+        RichMediaController controller = mock(RichMediaController.class);
+        PushwooshPlatform platform = mock(PushwooshPlatform.class);
+        when(platform.getRichMediaController()).thenReturn(controller);
+        pushwooshPlatformStatic.when(PushwooshPlatform::getInstance).thenReturn(platform);
+
+        action.run();
+
+        ArgumentCaptor<ResourceWrapper> captor = ArgumentCaptor.forClass(ResourceWrapper.class);
+        verify(controller).showResourceWrapper(captor.capture());
+        return captor.getValue();
+    }
+
+    // Verifies that the message hash passed to performRichMediaAction ends up on the shown resource.
+    @Test
+    public void performRichMediaAction_withMessageHash_shownResourceCarriesIt() {
+        ResourceWrapper shown =
+                performAndCaptureShown(() -> ResourceAction.performRichMediaAction(VALID_RICH_MEDIA, "hash-I"));
+
+        assertEquals("hash-I", shown.getResource().getMessageHash());
+    }
+
+    // Verifies that the deprecated one-argument overload still shows rich media, without a message hash.
+    @Test
+    @SuppressWarnings("deprecation")
+    public void performRichMediaAction_deprecatedOverload_showsWithoutHash() {
+        ResourceWrapper shown = performAndCaptureShown(() -> ResourceAction.performRichMediaAction(VALID_RICH_MEDIA));
+
+        assertNull(shown.getResource().getMessageHash());
     }
 }

@@ -28,9 +28,11 @@ private const val CLOSE_INSET_DP = 8f
 
 private fun View.dp(value: Float): Int = (value * resources.displayMetrics.density).roundToInt()
 
-private fun exactly(size: Int): Int = View.MeasureSpec.makeMeasureSpec(max(size, 0), View.MeasureSpec.EXACTLY)
+private fun exactly(size: Int): Int =
+    View.MeasureSpec.makeMeasureSpec(max(size, 0), View.MeasureSpec.EXACTLY)
 
-private fun atMost(size: Int): Int = View.MeasureSpec.makeMeasureSpec(max(size, 0), View.MeasureSpec.AT_MOST)
+private fun atMost(size: Int): Int =
+    View.MeasureSpec.makeMeasureSpec(max(size, 0), View.MeasureSpec.AT_MOST)
 
 /** Empty space: as long as an exact size from its parent, else 0. */
 internal class FlexibleSpace(context: Context) : View(context) {
@@ -38,13 +40,14 @@ internal class FlexibleSpace(context: Context) : View(context) {
         setMeasuredDimension(exactOrZero(widthMeasureSpec), exactOrZero(heightMeasureSpec))
     }
 
-    private fun exactOrZero(spec: Int): Int = if (MeasureSpec.getMode(spec) == MeasureSpec.EXACTLY) MeasureSpec.getSize(spec) else 0
+    private fun exactOrZero(spec: Int): Int =
+        if (MeasureSpec.getMode(spec) == MeasureSpec.EXACTLY) MeasureSpec.getSize(spec) else 0
 }
 
 /**
  * A node's style around its [content]: the background drawable, then [decor] (background image,
- * glass) sized to the box, then the content inset by the box padding. Decor never changes the
- * box size. A clickable box dims while pressed.
+ * glass) sized to the box, then the content inset by the box padding. Decor never changes the box
+ * size. A clickable box dims while pressed.
  */
 internal class NodeBox(context: Context, val content: View) : ViewGroup(context) {
     private val decor = ArrayList<View>()
@@ -56,7 +59,10 @@ internal class NodeBox(context: Context, val content: View) : ViewGroup(context)
     /** Adds a layer between the background and the content. */
     fun addDecor(view: View) {
         decor += view
-        addView(view, indexOfChild(content), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(
+            view,
+            indexOfChild(content),
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -68,7 +74,8 @@ internal class NodeBox(context: Context, val content: View) : ViewGroup(context)
         )
         val width = resolveSize(content.measuredWidth + horizontal, widthMeasureSpec)
         val height = resolveSize(content.measuredHeight + vertical, heightMeasureSpec)
-        if (content.measuredWidth != width - horizontal || content.measuredHeight != height - vertical) {
+        if (content.measuredWidth != width - horizontal ||
+            content.measuredHeight != height - vertical) {
             content.measure(exactly(width - horizontal), exactly(height - vertical))
         }
         decor.forEach { it.measure(exactly(width), exactly(height)) }
@@ -77,7 +84,11 @@ internal class NodeBox(context: Context, val content: View) : ViewGroup(context)
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         decor.forEach { it.layout(0, 0, r - l, b - t) }
-        content.layout(paddingLeft, paddingTop, paddingLeft + content.measuredWidth, paddingTop + content.measuredHeight)
+        content.layout(
+            paddingLeft,
+            paddingTop,
+            paddingLeft + content.measuredWidth,
+            paddingTop + content.measuredHeight)
     }
 
     override fun drawableStateChanged() {
@@ -105,13 +116,16 @@ internal open class AspectFrame(context: Context, ratio: Float) : FrameLayout(co
         }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val width = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) 0 else MeasureSpec.getSize(widthMeasureSpec)
+        val width =
+            if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) 0
+            else MeasureSpec.getSize(widthMeasureSpec)
         val natural = (width / ratio).roundToInt()
-        val height = when (MeasureSpec.getMode(heightMeasureSpec)) {
-            MeasureSpec.EXACTLY -> MeasureSpec.getSize(heightMeasureSpec)
-            MeasureSpec.AT_MOST -> min(natural, MeasureSpec.getSize(heightMeasureSpec))
-            else -> natural
-        }
+        val height =
+            when (MeasureSpec.getMode(heightMeasureSpec)) {
+                MeasureSpec.EXACTLY -> MeasureSpec.getSize(heightMeasureSpec)
+                MeasureSpec.AT_MOST -> min(natural, MeasureSpec.getSize(heightMeasureSpec))
+                else -> natural
+            }
         super.onMeasure(exactly(width), exactly(height))
     }
 }
@@ -130,7 +144,8 @@ internal class OverlayLayout(context: Context, private val inset: Int) : ViewGro
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         if (childCount == 0) {
-            setMeasuredDimension(resolveSize(0, widthMeasureSpec), resolveSize(0, heightMeasureSpec))
+            setMeasuredDimension(
+                resolveSize(0, widthMeasureSpec), resolveSize(0, heightMeasureSpec))
             return
         }
         val first = getChildAt(0)
@@ -140,13 +155,16 @@ internal class OverlayLayout(context: Context, private val inset: Int) : ViewGro
         )
         val width = resolveSize(first.measuredWidth, widthMeasureSpec)
         val height = resolveSize(first.measuredHeight, heightMeasureSpec)
-        if (first.measuredWidth != width || first.measuredHeight != height) first.measure(exactly(width), exactly(height))
+        if (first.measuredWidth != width || first.measuredHeight != height)
+            first.measure(exactly(width), exactly(height))
         val innerWidth = width - 2 * inset
         val innerHeight = height - 2 * inset
         for (i in 1 until childCount) {
             when (positions[i]) {
                 InlinePosition.FILL -> getChildAt(i).measure(exactly(width), exactly(height))
-                InlinePosition.TOP, InlinePosition.BOTTOM -> getChildAt(i).measure(exactly(innerWidth), atMost(innerHeight))
+                InlinePosition.TOP,
+                InlinePosition.BOTTOM ->
+                    getChildAt(i).measure(exactly(innerWidth), atMost(innerHeight))
                 else -> getChildAt(i).measure(atMost(innerWidth), atMost(innerHeight))
             }
         }
@@ -160,18 +178,23 @@ internal class OverlayLayout(context: Context, private val inset: Int) : ViewGro
             val child = getChildAt(i)
             val w = child.measuredWidth
             val h = child.measuredHeight
-            val left = when (positions[i]) {
-                InlinePosition.FILL -> 0
-                InlinePosition.CENTER -> (width - w) / 2
-                InlinePosition.TOP_RIGHT, InlinePosition.BOTTOM_RIGHT -> width - inset - w
-                else -> inset
-            }
-            val top = when (positions[i]) {
-                InlinePosition.FILL -> 0
-                InlinePosition.CENTER -> (height - h) / 2
-                InlinePosition.BOTTOM, InlinePosition.BOTTOM_LEFT, InlinePosition.BOTTOM_RIGHT -> height - inset - h
-                else -> inset
-            }
+            val left =
+                when (positions[i]) {
+                    InlinePosition.FILL -> 0
+                    InlinePosition.CENTER -> (width - w) / 2
+                    InlinePosition.TOP_RIGHT,
+                    InlinePosition.BOTTOM_RIGHT -> width - inset - w
+                    else -> inset
+                }
+            val top =
+                when (positions[i]) {
+                    InlinePosition.FILL -> 0
+                    InlinePosition.CENTER -> (height - h) / 2
+                    InlinePosition.BOTTOM,
+                    InlinePosition.BOTTOM_LEFT,
+                    InlinePosition.BOTTOM_RIGHT -> height - inset - h
+                    else -> inset
+                }
             child.layout(left, top, left + w, top + h)
         }
     }
@@ -179,8 +202,8 @@ internal class OverlayLayout(context: Context, private val inset: Int) : ViewGro
 
 /**
  * Pages side by side with a dot indicator under them, as tall as the tallest page. Turns every
- * [intervalMs] while attached, unless the user drags or animations are off. [onPageTap] runs for
- * a tap on a page area no element inside the page handles.
+ * [intervalMs] while attached, unless the user drags or animations are off. [onPageTap] runs for a
+ * tap on a page area no element inside the page handles.
  */
 @SuppressLint("ViewConstructor")
 internal class InlinePagerView(
@@ -202,13 +225,15 @@ internal class InlinePagerView(
         recycler?.overScrollMode = View.OVER_SCROLL_NEVER
         recycler?.itemAnimator = null
         pager.adapter = PageAdapter()
-        pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-            override fun onPageSelected(position: Int) = selectDot(position)
+        pager.registerOnPageChangeCallback(
+            object : ViewPager2.OnPageChangeCallback() {
+                override fun onPageSelected(position: Int) = selectDot(position)
 
-            override fun onPageScrollStateChanged(state: Int) {
-                if (state == ViewPager2.SCROLL_STATE_DRAGGING) stopTurning() else if (state == ViewPager2.SCROLL_STATE_IDLE) startTurning()
-            }
-        })
+                override fun onPageScrollStateChanged(state: Int) {
+                    if (state == ViewPager2.SCROLL_STATE_DRAGGING) stopTurning()
+                    else if (state == ViewPager2.SCROLL_STATE_IDLE) startTurning()
+                }
+            })
         addView(pager, LayoutParams(LayoutParams.MATCH_PARENT, 0))
 
         indicator.orientation = HORIZONTAL
@@ -217,12 +242,14 @@ internal class InlinePagerView(
         indicator.setPadding(0, dp(INDICATOR_PADDING_DP), 0, dp(INDICATOR_PADDING_DP))
         for (i in pages.indices) {
             val dot = View(context)
-            dot.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(indicatorColor)
-            }
+            dot.background =
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(indicatorColor)
+                }
             dots += dot
-            indicator.addView(dot, LayoutParams(size, size).apply { setMargins(size / 2, 0, size / 2, 0) })
+            indicator.addView(
+                dot, LayoutParams(size, size).apply { setMargins(size / 2, 0, size / 2, 0) })
         }
         indicator.visibility = if (pages.size > 1) View.VISIBLE else View.GONE
         addView(indicator, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -231,10 +258,12 @@ internal class InlinePagerView(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
-        val tallest = pages.maxOf { page ->
-            page.measure(exactly(width), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-            page.measuredHeight
-        }
+        val tallest =
+            pages.maxOf { page ->
+                page.measure(
+                    exactly(width), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+                page.measuredHeight
+            }
         pager.layoutParams.height = tallest
         // The pages were just measured at their natural height: make the pager lay them out again.
         pager.forceLayout()
@@ -260,7 +289,10 @@ internal class InlinePagerView(
     private fun startTurning() {
         stopTurning()
         val interval = intervalMs ?: return
-        if (pages.size < 2 || !isAttachedToWindow || ReduceMotionUtil.isReduceMotionEnabled(context)) return
+        if (pages.size < 2 ||
+            !isAttachedToWindow ||
+            ReduceMotionUtil.isReduceMotionEnabled(context))
+            return
         turning = true
         postDelayed(turn, interval)
     }
@@ -285,7 +317,9 @@ internal class InlinePagerView(
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PageHolder {
             val frame = FrameLayout(parent.context)
-            frame.layoutParams = RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.MATCH_PARENT)
+            frame.layoutParams =
+                RecyclerView.LayoutParams(
+                    RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.MATCH_PARENT)
             onPageTap?.let { tap -> frame.setOnClickListener { tap() } }
             return PageHolder(frame)
         }
@@ -295,7 +329,9 @@ internal class InlinePagerView(
             if (page.parent === holder.frame) return
             (page.parent as? ViewGroup)?.removeView(page)
             holder.frame.removeAllViews()
-            holder.frame.addView(page, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            holder.frame.addView(
+                page,
+                FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         }
     }
 
@@ -307,8 +343,8 @@ internal class InlinePagerView(
 }
 
 /**
- * A muted looping video in its aspect ratio that plays only while at least half of its height is
- * on screen, checked every 300 ms. The player is built on attach and released on detach, so a
+ * A muted looping video in its aspect ratio that plays only while at least half of its height is on
+ * screen, checked every 300 ms. The player is built on attach and released on detach, so a
  * re-attached banner plays again.
  */
 @SuppressLint("ViewConstructor")
@@ -321,12 +357,13 @@ internal class InlineVideoView(
     private var player: InAppVideoPlayerView? = null
     private var playing = false
     private val probe = Rect()
-    private val check = object : Runnable {
-        override fun run() {
-            updatePlayback()
-            postDelayed(this, CHECK_MS)
+    private val check =
+        object : Runnable {
+            override fun run() {
+                updatePlayback()
+                postDelayed(this, CHECK_MS)
+            }
         }
-    }
 
     init {
         setBackgroundColor(Color.BLACK)
@@ -362,8 +399,12 @@ internal class InlineVideoView(
 
     private fun updatePlayback() {
         val view = player ?: return
-        val visible = isShown && windowVisibility == View.VISIBLE && height > 0 &&
-            getGlobalVisibleRect(probe) && probe.height() * 2 >= height
+        val visible =
+            isShown &&
+                windowVisibility == View.VISIBLE &&
+                height > 0 &&
+                getGlobalVisibleRect(probe) &&
+                probe.height() * 2 >= height
         if (visible && !playing) {
             playing = true
             view.resumeForHost()
@@ -378,15 +419,24 @@ internal class InlineVideoView(
     }
 }
 
-/** The banner content with the optional close button over its top corner; the button does not size the banner. */
+/**
+ * The banner content with the optional close button over its top corner; the button does not size
+ * the banner.
+ */
 @SuppressLint("ViewConstructor")
-internal class BannerFrame(context: Context, private val content: View, close: InlineClose?, onClose: () -> Unit) : ViewGroup(context) {
+internal class BannerFrame(
+    context: Context,
+    private val content: View,
+    close: InlineClose?,
+    onClose: () -> Unit
+) : ViewGroup(context) {
     private val closeButton: View?
     private val closeLeft = close?.position == InlineClosePosition.TOP_LEFT
 
     init {
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        closeButton = close?.let { CloseButton(context, it).apply { setOnClickListener { onClose() } } }
+        closeButton =
+            close?.let { CloseButton(context, it).apply { setOnClickListener { onClose() } } }
         closeButton?.let { addView(it) }
     }
 
@@ -397,7 +447,9 @@ internal class BannerFrame(context: Context, private val content: View, close: I
         )
         val size = dp(CLOSE_SIZE_DP)
         closeButton?.measure(exactly(size), exactly(size))
-        setMeasuredDimension(resolveSize(content.measuredWidth, widthMeasureSpec), resolveSize(content.measuredHeight, heightMeasureSpec))
+        setMeasuredDimension(
+            resolveSize(content.measuredWidth, widthMeasureSpec),
+            resolveSize(content.measuredHeight, heightMeasureSpec))
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
@@ -412,18 +464,21 @@ internal class BannerFrame(context: Context, private val content: View, close: I
 /** A cross on a rounded background. */
 @SuppressLint("ViewConstructor")
 private class CloseButton(context: Context, close: InlineClose) : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = close.color
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeWidth = 2f * resources.displayMetrics.density
-    }
+    private val paint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = close.color
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = 2f * resources.displayMetrics.density
+        }
 
     init {
-        background = GradientDrawable().apply {
-            setColor(close.background)
-            cornerRadius = min(close.cornerRadius, CLOSE_SIZE_DP / 2) * resources.displayMetrics.density
-        }
+        background =
+            GradientDrawable().apply {
+                setColor(close.background)
+                cornerRadius =
+                    min(close.cornerRadius, CLOSE_SIZE_DP / 2) * resources.displayMetrics.density
+            }
         contentDescription = "Close"
         isClickable = true
     }

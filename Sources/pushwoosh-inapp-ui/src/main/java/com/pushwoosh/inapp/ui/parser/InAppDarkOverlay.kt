@@ -8,16 +8,15 @@ import org.json.JSONObject
  *
  * Only visual keys cross over from `dark`: color leaves (`background`, `color`) and media leaves
  * (`image`, `poster`, `fallback`); nested objects (`title`, `cover`, `border`, …) merge
- * recursively, `buttons`/`items` arrays positionally with equal length required. Everything
- * else — texts, `action`, timings, unknown keys, JSON nulls — is ignored silently, so a theme
- * can never change what the message says or does. A scalar in `dark` where the light value is
- * an object (e.g. `"title": "#FFFFFF"`) is silently ignored, neither applied nor treated as
- * damage. The `dark` overlay may introduce optional visual leaves absent from light (e.g. add
- * `image` to a modal that had none). Structural damage (non-object `dark`, non-/mismatched
- * arrays, non-object array elements) fails the whole overlay: [merge] returns `null` and the
- * caller falls back to the light block. Value-level damage (bad hex, wrong scalar type) is
- * copied through on purpose: the strict parser downstream rejects the merged block and the
- * caller falls back the same way.
+ * recursively, `buttons`/`items` arrays positionally with equal length required. Everything else —
+ * texts, `action`, timings, unknown keys, JSON nulls — is ignored silently, so a theme can never
+ * change what the message says or does. A scalar in `dark` where the light value is an object (e.g.
+ * `"title": "#FFFFFF"`) is silently ignored, neither applied nor treated as damage. The `dark`
+ * overlay may introduce optional visual leaves absent from light (e.g. add `image` to a modal that
+ * had none). Structural damage (non-object `dark`, non-/mismatched arrays, non-object array
+ * elements) fails the whole overlay: [merge] returns `null` and the caller falls back to the light
+ * block. Value-level damage (bad hex, wrong scalar type) is copied through on purpose: the strict
+ * parser downstream rejects the merged block and the caller falls back the same way.
  */
 internal object InAppDarkOverlay {
 
@@ -56,11 +55,12 @@ internal object InAppDarkOverlay {
                     if (darkValue is JSONObject && !overlay(lightValue, darkValue)) return false
                 }
                 key in VISUAL_LEAF_KEYS -> {
-                    val valueToPut = when (darkValue) {
-                        is JSONArray -> JSONArray(darkValue.toString())
-                        is JSONObject -> JSONObject(darkValue.toString())
-                        else -> darkValue
-                    }
+                    val valueToPut =
+                        when (darkValue) {
+                            is JSONArray -> JSONArray(darkValue.toString())
+                            is JSONObject -> JSONObject(darkValue.toString())
+                            else -> darkValue
+                        }
                     light.put(key, valueToPut)
                 }
                 else -> Unit

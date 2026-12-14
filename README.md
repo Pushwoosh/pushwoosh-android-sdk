@@ -37,6 +37,7 @@
 ### Push Transport Providers
 - **Firebase Cloud Messaging (FCM)** — Google Play devices
 - **Huawei Mobile Services (HMS)** — Huawei devices without Google Play
+- **Amazon Device Messaging (ADM)** — Amazon Fire devices
 
 ## Quick Start
 
@@ -48,7 +49,7 @@ plugins {
 }
 
 dependencies {
-    implementation 'com.pushwoosh:pushwoosh-firebase:6.17.5'
+    implementation 'com.pushwoosh:pushwoosh-firebase:6.17.6'
 }
 ```
 

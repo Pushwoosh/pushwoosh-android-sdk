@@ -4,11 +4,15 @@ import androidx.annotation.ColorInt
 import com.pushwoosh.inline.PushwooshInlineBanner
 import org.json.JSONObject
 
-internal enum class InlineFormat { NATIVE, HTML, NONE }
+internal enum class InlineFormat {
+    NATIVE,
+    HTML,
+    NONE
+}
 
 /**
- * The banner stored for one slot. [raw] is the banner object as the server sent it, kept to
- * persist it as is. [format] is [InlineFormat.NONE] for a control-group banner.
+ * The banner stored for one slot. [raw] is the banner object as the server sent it, kept to persist
+ * it as is. [format] is [InlineFormat.NONE] for a control-group banner.
  */
 internal class InlineBanner(
     val slotId: String,
@@ -36,24 +40,30 @@ internal class InlineBanner(
     fun sameShown(o: InlineBanner?): Boolean =
         o != null && bannerId == o.bannerId && version == o.version && isTest == o.isTest
 
-    fun toPublic(): PushwooshInlineBanner = PushwooshInlineBanner(
-        slotId = slotId,
-        bannerId = bannerId,
-        version = version,
-        format = raw.opt("format") as? String ?: "",
-        html = html,
-        payload = payload,
-        expireDate = expireDate,
-        isTest = isTest,
-        json = raw.toString(),
-    )
+    fun toPublic(): PushwooshInlineBanner =
+        PushwooshInlineBanner(
+            slotId = slotId,
+            bannerId = bannerId,
+            version = version,
+            format = raw.opt("format") as? String ?: "",
+            html = html,
+            payload = payload,
+            expireDate = expireDate,
+            isTest = isTest,
+            json = raw.toString(),
+        )
 }
 
 /** A color with an optional dark-theme variant; [dark] `null` = the same in both themes. */
 internal data class InlineColor(@ColorInt val light: Int, @ColorInt val dark: Int?)
 
 /** Insets in dp, CSS order of the source payload. */
-internal data class InlineInsets(val top: Float, val right: Float, val bottom: Float, val left: Float) {
+internal data class InlineInsets(
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+    val left: Float
+) {
     companion object {
         val ZERO = InlineInsets(0f, 0f, 0f, 0f)
     }
@@ -103,17 +113,49 @@ internal data class InlineStyleOverride(
 )
 
 /** Where a child sits inside an overlay stack. */
-internal enum class InlinePosition { FILL, TOP, BOTTOM, CENTER, TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT }
+internal enum class InlinePosition {
+    FILL,
+    TOP,
+    BOTTOM,
+    CENTER,
+    TOP_LEFT,
+    TOP_RIGHT,
+    BOTTOM_LEFT,
+    BOTTOM_RIGHT
+}
 
-internal enum class InlineWeight { REGULAR, MEDIUM, SEMIBOLD, BOLD, HEAVY, BLACK }
+internal enum class InlineWeight {
+    REGULAR,
+    MEDIUM,
+    SEMIBOLD,
+    BOLD,
+    HEAVY,
+    BLACK
+}
 
-internal enum class InlineAlign { LEFT, CENTER, RIGHT }
+internal enum class InlineAlign {
+    LEFT,
+    CENTER,
+    RIGHT
+}
 
-internal enum class InlineAxis { ROW, COLUMN, OVERLAY }
+internal enum class InlineAxis {
+    ROW,
+    COLUMN,
+    OVERLAY
+}
 
-internal enum class InlineStackAlign { START, CENTER, END, FILL }
+internal enum class InlineStackAlign {
+    START,
+    CENTER,
+    END,
+    FILL
+}
 
-internal enum class InlineDistribution { FILL, EQUAL }
+internal enum class InlineDistribution {
+    FILL,
+    EQUAL
+}
 
 internal sealed class InlineNode {
     /** The node's `id`, or its type when it has none; reported with its clicks. */
@@ -235,7 +277,10 @@ internal sealed class InlineAction {
     data class Copy(val text: String, val toast: String?) : InlineAction()
 }
 
-internal enum class InlineClosePosition { TOP_RIGHT, TOP_LEFT }
+internal enum class InlineClosePosition {
+    TOP_RIGHT,
+    TOP_LEFT
+}
 
 internal data class InlineClose(
     val enabled: Boolean,

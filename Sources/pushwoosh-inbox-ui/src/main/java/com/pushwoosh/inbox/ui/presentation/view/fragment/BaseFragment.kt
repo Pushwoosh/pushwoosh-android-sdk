@@ -27,8 +27,8 @@
 package com.pushwoosh.inbox.ui.presentation.view.fragment
 
 import android.os.Bundle
-import androidx.fragment.app.Fragment
 import android.view.View
+import androidx.fragment.app.Fragment
 import com.pushwoosh.inbox.ui.presentation.lifecycle.Lifecycle
 import com.pushwoosh.inbox.ui.presentation.lifecycle.LifecycleListener
 import com.pushwoosh.internal.SdkScreen

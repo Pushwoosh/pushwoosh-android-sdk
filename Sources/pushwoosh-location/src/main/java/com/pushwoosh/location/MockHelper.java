@@ -32,18 +32,15 @@ import java.lang.reflect.Field;
 
 public class MockHelper {
 
-	public static void changeLogLevel(PWLog.Level level) {
-		try {
-			Field currentLevel = PWLog.class.getDeclaredField("currentLevel");
-			currentLevel.setAccessible(true);
-			currentLevel.set(PWLog.class, level);
-		}
-		catch (NoSuchFieldException e) {
-			e.printStackTrace();
-		}
-		catch (IllegalAccessException e) {
-			e.printStackTrace();
-		}
-	}
-
+    public static void changeLogLevel(PWLog.Level level) {
+        try {
+            Field currentLevel = PWLog.class.getDeclaredField("currentLevel");
+            currentLevel.setAccessible(true);
+            currentLevel.set(PWLog.class, level);
+        } catch (NoSuchFieldException e) {
+            PWLog.exception(e);
+        } catch (IllegalAccessException e) {
+            PWLog.exception(e);
+        }
+    }
 }

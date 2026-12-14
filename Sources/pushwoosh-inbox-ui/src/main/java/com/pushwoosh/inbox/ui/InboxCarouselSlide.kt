@@ -33,15 +33,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * A single slide inside a carousel inbox card, mirroring the iOS
- * PushwooshInboxCarouselSlide contract.
+ * A single slide inside a carousel inbox card, mirroring the iOS PushwooshInboxCarouselSlide
+ * contract.
  *
- * Unlike the other card kinds — which render the message's single image — a
- * carousel shows several images from one message. Those slides cannot live in
- * the standard message fields, so they arrive in `actionParams["carousel"]`
- * (at the root, inside `u` as a dict, or inside `u` as a JSON-encoded string)
- * and are decoded by [decode]:
- *
+ * Unlike the other card kinds — which render the message's single image — a carousel shows several
+ * images from one message. Those slides cannot live in the standard message fields, so they arrive
+ * in `actionParams["carousel"]` (at the root, inside `u` as a dict, or inside `u` as a JSON-encoded
+ * string) and are decoded by [decode]:
  * ```
  * { "carousel": [
  *     { "image": "https://…/1.jpg", "title": "New in", "url": "myapp://p/1" },
@@ -51,16 +49,16 @@ import org.json.JSONObject
  *
  * @property imageUrl remote image of the slide; a slide without one is dropped
  * @property title optional caption drawn over the bottom of the slide
- * @property url optional destination opened on tap; `null` falls through to the
- *               message's default row action
+ * @property url optional destination opened on tap; `null` falls through to the message's default
+ *   row action
  */
 class InboxCarouselSlide(val imageUrl: String, val title: String?, val url: String?) {
 
     companion object {
 
         /**
-         * Slides past this many are dropped: every slide costs a view, a page dot
-         * and an image request, so a mis-authored campaign must not freeze the list.
+         * Slides past this many are dropped: every slide costs a view, a page dot and an image
+         * request, so a mis-authored campaign must not freeze the list.
          */
         const val MAX_SLIDES = 5
 
@@ -72,8 +70,11 @@ class InboxCarouselSlide(val imageUrl: String, val title: String?, val url: Stri
             if (params == null) {
                 return emptyList()
             }
-            params.optJSONArray("carousel")?.let { return parse(it) }
-            return InboxCardKind.readU(params)?.optJSONArray("carousel")?.let { parse(it) } ?: emptyList()
+            params.optJSONArray("carousel")?.let {
+                return parse(it)
+            }
+            return InboxCardKind.readU(params)?.optJSONArray("carousel")?.let { parse(it) }
+                ?: emptyList()
         }
 
         private fun parse(rawSlides: JSONArray): List<InboxCarouselSlide> {
@@ -90,8 +91,8 @@ class InboxCarouselSlide(val imageUrl: String, val title: String?, val url: Stri
                     continue
                 }
                 val title = item.optString("title").takeIf { it.isNotEmpty() }
-                val url = item.optString("url")
-                    .takeIf { it.isNotEmpty() && Uri.parse(it).scheme != null }
+                val url =
+                    item.optString("url").takeIf { it.isNotEmpty() && Uri.parse(it).scheme != null }
                 result.add(InboxCarouselSlide(image, title, url))
             }
             return result

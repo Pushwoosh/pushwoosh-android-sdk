@@ -25,9 +25,11 @@ import kotlin.math.roundToInt
 /** iOS card proportion: `height = width × 1.32`. */
 private const val CARD_ASPECT = 1.32f
 
-/** Card size for the available [widthPx] and [maxHeightPx] (`0` = height unbounded). iOS pins the
- *  height to `width × 1.32` and simply lets the card overflow the screen in landscape; we narrow
- *  the width instead, so slides keep their aspect and the ✕ and dots stay on screen. */
+/**
+ * Card size for the available [widthPx] and [maxHeightPx] (`0` = height unbounded). iOS pins the
+ * height to `width × 1.32` and simply lets the card overflow the screen in landscape; we narrow the
+ * width instead, so slides keep their aspect and the ✕ and dots stay on screen.
+ */
 internal fun carouselCardSize(widthPx: Int, maxHeightPx: Int): Pair<Int, Int> {
     // Rounded, not truncated: 660 / 1.32f is 499.99994 in float, and dropping the fraction would
     // shave a pixel off a card whose aspect is exact.
@@ -36,80 +38,85 @@ internal fun carouselCardSize(widthPx: Int, maxHeightPx: Int): Pair<Int, Int> {
     return (maxHeightPx / CARD_ASPECT).roundToInt() to maxHeightPx
 }
 
-/** Swipeable slides inside a black card of fixed proportion over a dimmed backdrop, with a
- *  page-dot indicator and the ✕ on the card itself (1:1 with iOS `PWCarouselInAppView`). */
-internal class CarouselInAppView(context: Context, content: CarouselContent) : InAppTemplateView(context) {
+/**
+ * Swipeable slides inside a black card of fixed proportion over a dimmed backdrop, with a page-dot
+ * indicator and the ✕ on the card itself (1:1 with iOS `PWCarouselInAppView`).
+ */
+internal class CarouselInAppView(context: Context, content: CarouselContent) :
+    InAppTemplateView(context) {
 
     private val reduceMotion = ReduceMotionUtil.isReduceMotionEnabled(context)
-    private val dots = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER
-    }
+    private val dots =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
     private val closeMargin = dp(5f)
     private val cardMargin = dp(22f)
     private val dim: View
     private val card: FrameLayout
 
     init {
-        // The dim is a child of its own rather than the root's background: its alpha animates
-        // independently of the card's scale, and the card's clipToOutline doesn't fight a root fill.
-        dim = View(context).apply {
-            setBackgroundColor(Color.parseColor("#CC000000"))
-            setOnClickListener { requestClose() }
-        }
+        // The dim is its own child, not the root's background: its alpha animates independently of
+        // the card's scale, and the card's clipToOutline doesn't fight a root fill.
+        dim =
+            View(context).apply {
+                setBackgroundColor(Color.parseColor("#CC000000"))
+                setOnClickListener { requestClose() }
+            }
         addView(dim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
         // isClickable so the card swallows taps that missed the slide: without it they fall through
         // to the dim with its tap-to-close, and the card closes itself.
-        card = AspectCard(context).apply {
-            background = InAppViewUtils.roundedBackground(Color.BLACK, dp(24f).toFloat())
-            clipToOutline = true
-            isClickable = true
-        }
-        addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply {
-            leftMargin = cardMargin
-            rightMargin = cardMargin
-            topMargin = cardMargin
-            bottomMargin = cardMargin
-        })
+        card =
+            AspectCard(context).apply {
+                background = InAppViewUtils.roundedBackground(Color.BLACK, dp(24f).toFloat())
+                clipToOutline = true
+                isClickable = true
+            }
+        addView(
+            card,
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+                .apply {
+                    leftMargin = cardMargin
+                    rightMargin = cardMargin
+                    topMargin = cardMargin
+                    bottomMargin = cardMargin
+                })
 
-        val pager = ViewPager2(context).apply {
-            adapter = CarouselAdapter(content.items) { dispatchAction(it) }
-        }
+        val pager =
+            ViewPager2(context).apply {
+                adapter = CarouselAdapter(content.items) { dispatchAction(it) }
+            }
         card.addView(pager, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        card.addView(dots, LayoutParams(
-            LayoutParams.WRAP_CONTENT,
-            LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        ).apply { bottomMargin = dp(12f) })
+        card.addView(
+            dots,
+            LayoutParams(
+                    LayoutParams.WRAP_CONTENT,
+                    LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                .apply { bottomMargin = dp(12f) })
 
         // The ✕ is always shown: slide taps are optional and there is no swipe-dismiss; iOS treats
         // the backdrop tap as not guaranteed and forces the button — mirrored here.
         val size = dp(InAppViewUtils.CLOSE_BUTTON_SIZE_DP)
-        card.addView(InAppViewUtils.makeCardCloseButton(context) { requestClose() },
+        card.addView(
+            InAppViewUtils.makeCardCloseButton(context) { requestClose() },
             LayoutParams(size, size, Gravity.TOP or Gravity.END).apply {
                 topMargin = closeMargin
                 marginEnd = closeMargin
             })
 
         buildDots(content.items.size)
-        pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-            override fun onPageSelected(position: Int) = highlightDot(position)
-        })
+        pager.registerOnPageChangeCallback(
+            object : ViewPager2.OnPageChangeCallback() {
+                override fun onPageSelected(position: Int) = highlightDot(position)
+            })
     }
 
     override fun onInsetsApplied(insets: Insets) {
-        // Insets land on the card, so the ✕ and the dots need no inset logic: the card is already
-        // clear of cutouts and they live inside it. The margins are physical, like Insets, so
-        // there is nothing to mirror in RTL.
-        //
-        // Symmetric on purpose — the larger inset of each axis is applied to both sides. A
-        // centered FrameLayout child is offset by the *whole* leftMargin − rightMargin (see
-        // FrameLayout.layoutChildren), not half of it, so asymmetric margins would shift the card
-        // by twice the inset difference and push it off screen once a one-sided inset passes
-        // 2 × 22dp. Paying the bigger inset on both sides keeps the card centered on the screen,
-        // which is where iOS centers it too (its constraints ignore the safe area), and every edge
-        // clear of the bars.
+        // The bigger inset of each axis goes on both sides: a centered FrameLayout child shifts by
+        // the whole margin difference, so asymmetric margins push the card off screen.
         val horizontal = cardMargin + maxOf(insets.left, insets.right)
         val vertical = cardMargin + maxOf(insets.top, insets.bottom)
         (card.layoutParams as LayoutParams).apply {
@@ -129,17 +136,21 @@ internal class CarouselInAppView(context: Context, content: CarouselContent) : I
         }
         val size = dp(8f)
         for (i in 0 until count) {
-            val dot = View(context).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.WHITE)
+            val dot =
+                View(context).apply {
+                    background =
+                        GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(Color.WHITE)
+                        }
                 }
-            }
-            dots.addView(dot, LinearLayout.LayoutParams(size, size).apply {
-                val m = dp(4f)
-                leftMargin = m
-                rightMargin = m
-            })
+            dots.addView(
+                dot,
+                LinearLayout.LayoutParams(size, size).apply {
+                    val m = dp(4f)
+                    leftMargin = m
+                    rightMargin = m
+                })
         }
         highlightDot(0)
     }
@@ -158,15 +169,17 @@ internal class CarouselInAppView(context: Context, content: CarouselContent) : I
     }
 
     override fun animateOut(onEnd: () -> Unit) {
-        // onEnd rides the card only, so the callback fires once; fadeOut and scaleOut share the same
-        // duration, so the dim never outlives the card.
+        // onEnd rides the card only, so it fires once; fadeOut and scaleOut share one duration, so
+        // the dim never outlives the card.
         InAppAnimations.fadeOut(dim) {}
         InAppAnimations.scaleOut(card, reduceMotion, onEnd)
     }
 
-    /** The card recomputes its proportion on every measure: `InAppOverlayActivity` declares
-     *  `configChanges="orientation|..."`, so it is never recreated and the view is never rebuilt —
-     *  a height computed once from `displayMetrics` would be left over from the last orientation. */
+    /**
+     * The card recomputes its proportion on every measure: `InAppOverlayActivity` declares
+     * `configChanges="orientation|..."`, so it is never recreated and the view is never rebuilt — a
+     * height computed once from `displayMetrics` would be left over from the last orientation.
+     */
     private class AspectCard(context: Context) : FrameLayout(context) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val maxHeight =
@@ -175,8 +188,7 @@ internal class CarouselInAppView(context: Context, content: CarouselContent) : I
             val (width, height) = carouselCardSize(MeasureSpec.getSize(widthMeasureSpec), maxHeight)
             super.onMeasure(
                 MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY)
-            )
+                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
         }
     }
 
@@ -196,47 +208,52 @@ internal class CarouselInAppView(context: Context, content: CarouselContent) : I
         // The cell's shape mirrors the iOS cell: assembled once, then bind only sets values.
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PageHolder {
             val context = parent.context
-            val root = FrameLayout(context).apply {
-                layoutParams = RecyclerView.LayoutParams(
-                    RecyclerView.LayoutParams.MATCH_PARENT,
-                    RecyclerView.LayoutParams.MATCH_PARENT
-                )
-            }
+            val root =
+                FrameLayout(context).apply {
+                    layoutParams =
+                        RecyclerView.LayoutParams(
+                            RecyclerView.LayoutParams.MATCH_PARENT,
+                            RecyclerView.LayoutParams.MATCH_PARENT)
+                }
 
             val image = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-            root.addView(image, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            ))
+            root.addView(
+                image,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
             val scrim = InAppViewUtils.bottomScrim(context)
-            root.addView(scrim, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                InAppViewUtils.dp(context, InAppViewUtils.BOTTOM_SCRIM_HEIGHT_DP),
-                Gravity.BOTTOM
-            ))
+            root.addView(
+                scrim,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    InAppViewUtils.dp(context, InAppViewUtils.BOTTOM_SCRIM_HEIGHT_DP),
+                    Gravity.BOTTOM))
 
             val textColumn = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            root.addView(textColumn, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM
-            ).apply {
-                marginStart = InAppViewUtils.dp(context, 18f)
-                marginEnd = InAppViewUtils.dp(context, 18f)
-                bottomMargin = InAppViewUtils.dp(context, 36f)
-            })
+            root.addView(
+                textColumn,
+                FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        Gravity.BOTTOM)
+                    .apply {
+                        marginStart = InAppViewUtils.dp(context, 18f)
+                        marginEnd = InAppViewUtils.dp(context, 18f)
+                        bottomMargin = InAppViewUtils.dp(context, 36f)
+                    })
 
             val title = InAppViewUtils.makeText(context, "", Color.WHITE, 20f, true, maxLines = 2)
-            textColumn.addView(title, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ))
-            val message = InAppViewUtils.makeText(context, "", Color.WHITE, 14f, false, maxLines = 2)
-            textColumn.addView(message, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ))
+            textColumn.addView(
+                title,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            val message =
+                InAppViewUtils.makeText(context, "", Color.WHITE, 14f, false, maxLines = 2)
+            textColumn.addView(
+                message,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
             return PageHolder(root, image, scrim, title, message)
         }
@@ -265,8 +282,10 @@ internal class CarouselInAppView(context: Context, content: CarouselContent) : I
             }
         }
 
-        /** `true` when [text] has something to show. A blank string is an absence (iOS hides the
-         *  label): it takes no line and does not light up the scrim. */
+        /**
+         * `true` when [text] has something to show. A blank string is an absence (iOS hides the
+         * label): it takes no line and does not light up the scrim.
+         */
         private fun bindText(view: TextView, text: InAppText?): Boolean {
             if (text == null || text.text.isBlank()) {
                 view.visibility = View.GONE

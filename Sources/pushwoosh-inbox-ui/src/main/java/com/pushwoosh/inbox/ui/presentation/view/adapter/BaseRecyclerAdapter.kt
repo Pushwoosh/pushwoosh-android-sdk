@@ -28,15 +28,15 @@ package com.pushwoosh.inbox.ui.presentation.view.adapter
 
 import android.annotation.SuppressLint
 import android.content.Context
-import androidx.annotation.LayoutRes
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.Interpolator
 import android.view.animation.LinearInterpolator
 import com.pushwoosh.inbox.ui.utils.clear
 
-abstract class BaseRecyclerAdapter<VH : BaseRecyclerAdapter.ViewHolder<Model>, Model>(val context: Context) : androidx.recyclerview.widget.RecyclerView.Adapter<VH>() {
+abstract class BaseRecyclerAdapter<VH : BaseRecyclerAdapter.ViewHolder<Model>, Model>(
+    val context: Context
+) : androidx.recyclerview.widget.RecyclerView.Adapter<VH>() {
     private val mDataList = ArrayList<Model>()
 
     protected var mOnItemClickListener: ((View, Int) -> Unit) = { _, _ -> }
@@ -59,7 +59,8 @@ abstract class BaseRecyclerAdapter<VH : BaseRecyclerAdapter.ViewHolder<Model>, M
 
     protected abstract fun createViewHolderInstance(parent: ViewGroup, viewType: Int): VH
 
-    // position is only used during this bind; lastPosition is an animate-once high-water mark, not an item index
+    // position is only used during this bind; lastPosition is an animate-once high-water mark, not
+    // an item index
     @SuppressLint("RecyclerView")
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = getItem(position)
@@ -133,11 +134,10 @@ abstract class BaseRecyclerAdapter<VH : BaseRecyclerAdapter.ViewHolder<Model>, M
         holder.recycled()
     }
 
-    abstract class ViewHolder<Model>(view: View, private var adapter: BaseRecyclerAdapter<*, *>) : androidx.recyclerview.widget.RecyclerView.ViewHolder(view), View.OnClickListener {
+    abstract class ViewHolder<Model>(view: View, private var adapter: BaseRecyclerAdapter<*, *>) :
+        androidx.recyclerview.widget.RecyclerView.ViewHolder(view), View.OnClickListener {
 
-
-        fun onCreate() {
-        }
+        fun onCreate() {}
 
         fun bindView() {
             itemView.setOnClickListener(this)
@@ -152,13 +152,10 @@ abstract class BaseRecyclerAdapter<VH : BaseRecyclerAdapter.ViewHolder<Model>, M
             adapter.mOnItemClickListener.invoke(v, adapterPosition)
         }
 
-        internal fun onAttach() {
-        }
+        internal fun onAttach() {}
 
-        internal fun onDetach() {
-        }
+        internal fun onDetach() {}
 
-        internal fun recycled() {
-        }
+        internal fun recycled() {}
     }
 }

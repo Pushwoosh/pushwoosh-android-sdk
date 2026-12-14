@@ -24,7 +24,6 @@
  * WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-
 package com.pushwoosh.inbox.ui.presentation.view.activity
 
 import android.view.View
@@ -51,7 +50,8 @@ import org.robolectric.Robolectric
  * The core with the cache and the server told apart: the open path reads [cached], the sync answers
  * with [syncAnswer], and holding either answer freezes the screen where a test can read it.
  */
-class InboxCore internal constructor(
+class InboxCore
+internal constructor(
     val statics: MockedStatic<PushwooshInbox>,
     private val cached: List<InboxMessage>,
     private val cacheAnswer: Result<Collection<InboxMessage>, InboxMessagesException>,
@@ -63,19 +63,25 @@ class InboxCore internal constructor(
     var syncRequests = 0
         private set
 
-    private val heldSyncs = mutableListOf<Callback<Collection<InboxMessage>, InboxMessagesException>>()
+    private val heldSyncs =
+        mutableListOf<Callback<Collection<InboxMessage>, InboxMessagesException>>()
 
     internal fun stub(tabs: InboxTabs?) {
         statics.`when`<InboxTabs?> { PushwooshInbox.getTabs() }.thenReturn(tabs)
-        statics.`when`<Collection<InboxMessage>> { PushwooshInbox.loadCachedMessages(isNull(), anyInt()) }
+        statics
+            .`when`<Collection<InboxMessage>> {
+                PushwooshInbox.loadCachedMessages(isNull(), anyInt())
+            }
             .thenReturn(cached)
-        statics.`when`<Unit> { PushwooshInbox.loadCachedMessages(any(), isNull(), anyInt()) }
+        statics
+            .`when`<Unit> { PushwooshInbox.loadCachedMessages(any(), isNull(), anyInt()) }
             .thenAnswer { invocation ->
                 val callback = callbackOf(invocation.arguments[0])
                 if (!holdCacheRead) callback.process(cacheAnswer)
                 null
             }
-        statics.`when`<Unit> { PushwooshInbox.loadMessages(any(), isNull(), anyInt()) }
+        statics
+            .`when`<Unit> { PushwooshInbox.loadMessages(any(), isNull(), anyInt()) }
             .thenAnswer { invocation ->
                 syncRequests++
                 val callback = callbackOf(invocation.arguments[0])
@@ -98,19 +104,21 @@ class InboxCore internal constructor(
 }
 
 /** The read answers with these messages. */
-fun answerWith(vararg messages: InboxMessage): Result<Collection<InboxMessage>, InboxMessagesException> =
-    Result.fromData(messages.toList())
+fun answerWith(
+    vararg messages: InboxMessage
+): Result<Collection<InboxMessage>, InboxMessagesException> = Result.fromData(messages.toList())
 
 /** The read answers with nothing at all. */
-fun answerNull(): Result<Collection<InboxMessage>, InboxMessagesException> =
-    Result.fromData(null)
+fun answerNull(): Result<Collection<InboxMessage>, InboxMessagesException> = Result.fromData(null)
 
 /**
  * The read fails. The core reports a failed sync as the storage it holds plus the exception
  * (GetInboxMessagesTask: Result.from(inboxMessages, exception)), not as a bare exception, so the
  * fake answers the same shape.
  */
-fun answerFailure(message: String = "offline"): Result<Collection<InboxMessage>, InboxMessagesException> =
+fun answerFailure(
+    message: String = "offline"
+): Result<Collection<InboxMessage>, InboxMessagesException> =
     Result.from(emptyList(), InboxMessagesException(message))
 
 /**
@@ -121,7 +129,8 @@ fun answerFailure(message: String = "offline"): Result<Collection<InboxMessage>,
 fun withInboxCore(
     cached: List<InboxMessage> = emptyList(),
     cacheAnswer: Result<Collection<InboxMessage>, InboxMessagesException> = Result.fromData(cached),
-    syncAnswer: Result<Collection<InboxMessage>, InboxMessagesException> = Result.fromData(emptyList()),
+    syncAnswer: Result<Collection<InboxMessage>, InboxMessagesException> =
+        Result.fromData(emptyList()),
     tabs: InboxTabs? = null,
     holdCacheRead: Boolean = false,
     holdSync: Boolean = false,
@@ -147,34 +156,48 @@ fun withInbox(
     tabs: InboxTabs?,
     body: (InboxActivity, MockedStatic<PushwooshInbox>) -> Unit
 ) {
-    withInboxCore(
-        cached = messages,
-        syncAnswer = Result.fromData(messages),
-        tabs = tabs
-    ) { activity, core -> body(activity, core.statics) }
+    withInboxCore(cached = messages, syncAnswer = Result.fromData(messages), tabs = tabs) {
+        activity,
+        core ->
+        body(activity, core.statics)
+    }
 }
 
-/** Stubs an already-mocked facade the way [withInbox] does, for tests that build the activity themselves. */
-fun stubCore(statics: MockedStatic<PushwooshInbox>, messages: List<InboxMessage>, tabs: InboxTabs?) {
+/**
+ * Stubs an already-mocked facade the way [withInbox] does, for tests that build the activity
+ * themselves.
+ */
+fun stubCore(
+    statics: MockedStatic<PushwooshInbox>,
+    messages: List<InboxMessage>,
+    tabs: InboxTabs?
+) {
     InboxCore(
-        statics = statics,
-        cached = messages,
-        cacheAnswer = Result.fromData(messages),
-        syncAnswer = Result.fromData(messages),
-        holdCacheRead = false,
-        holdSync = false
-    ).stub(tabs)
+            statics = statics,
+            cached = messages,
+            cacheAnswer = Result.fromData(messages),
+            syncAnswer = Result.fromData(messages),
+            holdCacheRead = false,
+            holdSync = false)
+        .stub(tabs)
 }
 
 /** The ui repository is an object that replays its last event to every new subscriber. */
 @Suppress("UNCHECKED_CAST")
 fun resetUiRepository() {
     val type = InboxRepository::class.java
-    type.getDeclaredField("currentInboxEvent").apply { isAccessible = true }.set(InboxRepository, null)
-    (type.getDeclaredField("currentInboxMessages").apply { isAccessible = true }.get(InboxRepository)
-            as MutableList<Any>).clear()
+    type
+        .getDeclaredField("currentInboxEvent")
+        .apply { isAccessible = true }
+        .set(InboxRepository, null)
+    (type
+            .getDeclaredField("currentInboxMessages")
+            .apply { isAccessible = true }
+            .get(InboxRepository) as MutableList<Any>)
+        .clear()
     (type.getDeclaredField("callbacks").apply { isAccessible = true }.get(InboxRepository)
-            as MutableList<Any>).clear()
+            as MutableList<Any>)
+        .clear()
 }
 
 fun InboxActivity.tabLayout(): TabLayout = findViewById(R.id.inboxTabLayout)
@@ -202,7 +225,8 @@ fun InboxActivity.reopenInbox() {
 
     val returning = InboxFragment()
     returning.setInitialSavedState(savedState)
-    manager.beginTransaction()
+    manager
+        .beginTransaction()
         .add(R.id.inboxContentContainer, returning, InboxActivity.FRAGMENT_TAG)
         .commitNow()
     layoutList()
@@ -226,7 +250,6 @@ fun InboxActivity.layoutList() {
     val recycler = recycler()
     recycler.measure(
         View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
-        View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY)
-    )
+        View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY))
     recycler.layout(0, 0, 1080, 1920)
 }

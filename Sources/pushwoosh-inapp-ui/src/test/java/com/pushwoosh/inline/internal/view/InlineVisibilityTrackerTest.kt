@@ -19,9 +19,15 @@ class InlineVisibilityTrackerTest {
     }
 
     private fun onScreen() =
-        VisibilitySample(foreground = true, frontmost = true, visibleShare = 1f, lineVisible = true, contentReady = true)
+        VisibilitySample(
+            foreground = true,
+            frontmost = true,
+            visibleShare = 1f,
+            lineVisible = true,
+            contentReady = true)
 
-    private fun tracker() = InlineVisibilityTracker({ sample }, { control }, scheduler) { reports++ }
+    private fun tracker() =
+        InlineVisibilityTracker({ sample }, { control }, scheduler) { reports++ }
 
     // Verifies that a banner on screen is shown after 0.3 s and not before.
     @Test
@@ -36,7 +42,8 @@ class InlineVisibilityTrackerTest {
         assertEquals(1, reports)
     }
 
-    // Verifies that leaving the 50 % share restarts the 0.3 s count, also when it happens just before the count ends.
+    // Verifies that leaving the 50 % share restarts the 0.3 s count, also when it happens just
+    // before the count ends.
     @Test
     fun testScrolledBannerCountsOnlyThreeTenthsInView() {
         val tracker = tracker()
@@ -60,7 +67,8 @@ class InlineVisibilityTrackerTest {
         assertEquals(1, reports)
     }
 
-    // Verifies that a banner under a dialog / another activity (no window focus) is not shown until it is frontmost again.
+    // Verifies that a banner under a dialog / another activity (no window focus) is not shown until
+    // it is frontmost again.
     @Test
     fun testBannerUnderPresentedScreenIsNotShown() {
         sample = sample.copy(frontmost = false)
@@ -75,7 +83,8 @@ class InlineVisibilityTrackerTest {
         assertEquals(1, reports)
     }
 
-    // Verifies that a banner of an app in the background is not shown and is not sampled until a recheck brings it back to the foreground.
+    // Verifies that a banner of an app in the background is not shown and is not sampled until a
+    // recheck brings it back to the foreground.
     @Test
     fun testBannerOfBackgroundedAppIsNotShown() {
         sample = sample.copy(foreground = false)
@@ -93,11 +102,16 @@ class InlineVisibilityTrackerTest {
         assertEquals(1, reports)
     }
 
-    // Verifies that sampling stops while the app goes to the background, the slot loses its window focus or its content is not ready, and goes on while only the slot's place fails.
+    // Verifies that sampling stops while the app goes to the background, the slot loses its window
+    // focus or its content is not ready, and goes on while only the slot's place fails.
     @Test
     fun testSamplingPausesOnlyWhileTheStateCannotCount() {
         val tracker = tracker()
-        for (paused in listOf(sample.copy(foreground = false), sample.copy(frontmost = false), sample.copy(contentReady = false))) {
+        for (paused in
+            listOf(
+                sample.copy(foreground = false),
+                sample.copy(frontmost = false),
+                sample.copy(contentReady = false))) {
             sample = onScreen().copy(visibleShare = 0.1f)
             tracker.start()
             scheduler.advance(1_000)
@@ -128,7 +142,8 @@ class InlineVisibilityTrackerTest {
         assertEquals(1, reports)
     }
 
-    // Verifies that a control slot reports when its line is on screen with zero height, and not while the line is off screen.
+    // Verifies that a control slot reports when its line is on screen with zero height, and not
+    // while the line is off screen.
     @Test
     fun testControlSlotReportsWhenItsPlaceIsOnScreen() {
         control = true

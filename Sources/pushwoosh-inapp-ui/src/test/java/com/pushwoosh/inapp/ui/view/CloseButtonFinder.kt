@@ -8,7 +8,9 @@ internal fun findCloseButton(root: View): View? {
     if (root.contentDescription == "Close") return root
     if (root is ViewGroup) {
         for (i in 0 until root.childCount) {
-            findCloseButton(root.getChildAt(i))?.let { return it }
+            findCloseButton(root.getChildAt(i))?.let {
+                return it
+            }
         }
     }
     return null

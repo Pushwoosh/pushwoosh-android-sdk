@@ -50,18 +50,22 @@ import org.robolectric.annotation.Config
  * `InboxFragment.kt:73`. Before the fix its first statement built `Intent(activity, …)` on a null
  * `getActivity()` (a detached / never-attached fragment), and Kotlin passed the nullable `activity`
  * to the platform-type `Intent(Context!, Class)` parameter with no inserted null-check, so the ctor
- * NPEd inside `ComponentName.<init>` — escaping unwrapped through the View callback to the main thread.
+ * NPEd inside `ComponentName.<init>` — escaping unwrapped through the View callback to the main
+ * thread.
  *
- * The fix adds `val activity = activity ?: return` at the top of `onAttachmentClicked`, mirroring the
- * sibling safe-call discipline already at `:323` (`activity?.overridePendingTransition(...)`). A
- * detached-fragment banner click is now a graceful no-op: the method early-returns before building the
- * Intent or calling `startActivity`, so nothing is thrown.
+ * The fix adds `val activity = activity ?: return` at the top of `onAttachmentClicked`, mirroring
+ * the sibling safe-call discipline already at `:323` (`activity?.overridePendingTransition(...)`).
+ * A detached-fragment banner click is now a graceful no-op: the method early-returns before
+ * building the Intent or calling `startActivity`, so nothing is thrown.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class InboxFragmentAttachmentActivityCastNullTest {
 
-    /** Pull the EXACT prod closure InboxFragment registers at :73 (the banner OnClickListener target). */
+    /**
+     * Pull the EXACT prod closure InboxFragment registers at :73 (the banner OnClickListener
+     * target).
+     */
     @Suppress("UNCHECKED_CAST")
     private fun prodClickListener(fragment: InboxFragment): (String, View) -> Unit {
         val field = InboxFragment::class.java.getDeclaredField("attachmentClickListener")
@@ -69,12 +73,17 @@ class InboxFragmentAttachmentActivityCastNullTest {
         return field.get(fragment) as (String, View) -> Unit
     }
 
-    // ---- Regression guard: the REAL prod closure (:73) on a detached fragment is a graceful no-op ----
-    // Verifies that a banner click while getActivity()==null early-returns instead of NPE-ing at the
+    // ---- Regression guard: the REAL prod closure (:73) on a detached fragment is a graceful no-op
+    // ----
+    // Verifies that a banner click while getActivity()==null early-returns instead of NPE-ing at
+    // the
     // Intent ctor: the call completes without throwing AND never reaches startActivity. The
-    // assertNull(getNextStartedActivity()) discriminator proves the method exited via the early-return
-    // BEFORE reaching the body — without the guard the body throws (NPE at the Intent ctor on the null
-    // activity), so a started activity would be impossible; with the guard the body is skipped entirely.
+    // assertNull(getNextStartedActivity()) discriminator proves the method exited via the
+    // early-return
+    // BEFORE reaching the body — without the guard the body throws (NPE at the Intent ctor on the
+    // null
+    // activity), so a started activity would be impossible; with the guard the body is skipped
+    // entirely.
 
     @Test
     fun detachedFragmentBannerClick_isGracefulNoOp() {
@@ -87,17 +96,20 @@ class InboxFragmentAttachmentActivityCastNullTest {
 
         assertNull(
             "detached-fragment banner click must early-return, not start AttachmentActivity",
-            Shadows.shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
-        )
+            Shadows.shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity)
     }
 
-    // ---- Negative controls isolate the necessary condition at the EXACT crash mechanism ------------
-    // onAttachmentClicked:316 is `Intent(activity, AttachmentActivity::class.java)`. Attaching a real
+    // ---- Negative controls isolate the necessary condition at the EXACT crash mechanism
+    // ------------
+    // onAttachmentClicked:316 is `Intent(activity, AttachmentActivity::class.java)`. Attaching a
+    // real
     // InboxFragment to drive getActivity()!=null is off-target — it triggers the fragment's full
     // lifecycle (InboxPresenter -> PushwooshInbox.loadCachedMessages -> uninitialized-SDK
-    // IllegalArgumentException), a different failure entirely. So the controls exercise the identical
+    // IllegalArgumentException), a different failure entirely. So the controls exercise the
+    // identical
     // `Intent(context, AttachmentActivity::class.java)` construction the crash site builds, varying
-    // ONLY the context (null vs a real one) — that is precisely the `getActivity()` value the defect
+    // ONLY the context (null vs a real one) — that is precisely the `getActivity()` value the
+    // defect
     // turns on.
 
     private val CRASH_CLASS = "android.content.ComponentName"
@@ -112,8 +124,7 @@ class InboxFragmentAttachmentActivityCastNullTest {
         assertEquals(
             "wrong target component",
             AttachmentActivity::class.java.name,
-            intent.component?.className
-        )
+            intent.component?.className)
     }
 
     @Test
@@ -122,8 +133,7 @@ class InboxFragmentAttachmentActivityCastNullTest {
         val nullContext: Context? = null
         var threwOnNull = false
         try {
-            @Suppress("DEPRECATION")
-            Intent(nullContext, AttachmentActivity::class.java)
+            @Suppress("DEPRECATION") Intent(nullContext, AttachmentActivity::class.java)
         } catch (t: NullPointerException) {
             if (t.stackTrace.any { it.className == CRASH_CLASS && it.methodName == CRASH_METHOD }) {
                 threwOnNull = true

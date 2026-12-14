@@ -177,4 +177,26 @@ public class RichMediaPushNotificationOpenHandlerTest {
             verify(richMediaController).showResourceWrapper(any(ResourceWrapper.class));
         }
     }
+
+    // Verifies that the resource built for a tapped rich media push carries that push's hash.
+    @Test
+    public void postHandleNotification_richMediaPush_resourceCarriesPushHash() {
+        RichMediaPushNotificationOpenHandler handler = new RichMediaPushNotificationOpenHandler();
+
+        try (MockedStatic<PushBundleDataProvider> bundleProviderMock =
+                Mockito.mockStatic(PushBundleDataProvider.class)) {
+            bundleProviderMock
+                    .when(() -> PushBundleDataProvider.getRichMedia(bundle))
+                    .thenReturn(VALID_RICH_MEDIA);
+            bundleProviderMock
+                    .when(() -> PushBundleDataProvider.getPushHash(bundle))
+                    .thenReturn("hash-B");
+
+            handler.postHandleNotification(bundle);
+
+            ArgumentCaptor<ResourceWrapper> captor = ArgumentCaptor.forClass(ResourceWrapper.class);
+            verify(richMediaController).showResourceWrapper(captor.capture());
+            assertEquals("hash-B", captor.getValue().getResource().getMessageHash());
+        }
+    }
 }

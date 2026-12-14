@@ -28,8 +28,12 @@ class IncomingCallActivity : AppCompatActivity(), SdkScreen {
     private val closeReceiver =
         object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
-                PWLog.noise(TAG, "Received broadcast to close activity")
-                finish()
+                try {
+                    PWLog.noise(TAG, "Received broadcast to close activity")
+                    finish()
+                } catch (e: Exception) {
+                    PWLog.error(TAG, "Failed to close activity", e)
+                }
             }
         }
 

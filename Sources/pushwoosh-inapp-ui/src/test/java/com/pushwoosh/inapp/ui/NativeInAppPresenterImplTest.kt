@@ -55,17 +55,20 @@ class NativeInAppPresenterImplTest {
 
     @Test
     fun presentReturnsTrueForValidModalConfig() {
-        val json = """{"displayType":"modal","modal":{"showClose":true,"dimBackground":true,"background":"#FFFFFFFF","buttons":[]}}"""
+        val json =
+            """{"displayType":"modal","modal":{"showClose":true,"dimBackground":true,"background":"#FFFFFFFF","buttons":[]}}"""
         assertTrue(presenter.present(json, resource))
     }
 
     @Test
     fun presentResolvesColorSchemeBeforeParsing() {
         Mockito.mockStatic(AndroidPlatformModule::class.java).use { platformModule ->
-            platformModule.`when`<Context> { AndroidPlatformModule.getApplicationContext() }
+            platformModule
+                .`when`<Context> { AndroidPlatformModule.getApplicationContext() }
                 .thenReturn(RuntimeEnvironment.getApplication())
             Mockito.mockStatic(RichMediaColorSchemeResolver::class.java).use { resolver ->
-                resolver.`when`<Boolean> { RichMediaColorSchemeResolver.isCurrentSchemeDark(any()) }
+                resolver
+                    .`when`<Boolean> { RichMediaColorSchemeResolver.isCurrentSchemeDark(any()) }
                     .thenReturn(true)
                 assertTrue(presenter.present(modalNoId, resource))
                 resolver.verify { RichMediaColorSchemeResolver.isCurrentSchemeDark(any()) }
@@ -79,10 +82,12 @@ class NativeInAppPresenterImplTest {
             """{"displayType":"modal","modal":{"showClose":true,"dimBackground":true,
                 "background":"#FFFFFFFF","buttons":[],"dark":"night"}}"""
         Mockito.mockStatic(AndroidPlatformModule::class.java).use { platformModule ->
-            platformModule.`when`<Context> { AndroidPlatformModule.getApplicationContext() }
+            platformModule
+                .`when`<Context> { AndroidPlatformModule.getApplicationContext() }
                 .thenReturn(RuntimeEnvironment.getApplication())
             Mockito.mockStatic(RichMediaColorSchemeResolver::class.java).use { resolver ->
-                resolver.`when`<Boolean> { RichMediaColorSchemeResolver.isCurrentSchemeDark(any()) }
+                resolver
+                    .`when`<Boolean> { RichMediaColorSchemeResolver.isCurrentSchemeDark(any()) }
                     .thenReturn(true)
                 assertTrue(presenter.present(broken, resource))
             }

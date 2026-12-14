@@ -64,7 +64,7 @@ public class PushwooshJSInterface {
     private final WeakReference<WebView> webView;
     private final View mainContainer;
     private final String customData;
-    private final String messageHash;
+    private volatile String messageHash;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private String richMediaCode;
@@ -240,20 +240,31 @@ public class PushwooshJSInterface {
             + "};"
             + "}());";
 
+    /**
+     * The hash argument is ignored: the hash is taken from the resource on page start and finish.
+     *
+     * @deprecated Kept for mixed module versions (new core with older pushwoosh-inapp-ui / pushwoosh-inbox); remove in the next major.
+     */
+    @Deprecated
     public PushwooshJSInterface(
             JsCallback jsCallback,
             WebView webView,
             @Nullable View mainContainer,
             @Nullable String customData,
             @Nullable String messageHash) {
+        this(jsCallback, webView, mainContainer, customData);
+    }
+
+    public PushwooshJSInterface(
+            JsCallback jsCallback, WebView webView, @Nullable View mainContainer, @Nullable String customData) {
         this.jsCallback = jsCallback;
         this.webView = new WeakReference<>(webView);
         this.mainContainer = mainContainer;
         this.customData = customData;
-        this.messageHash = messageHash;
     }
 
     public void onPageStarted(WebView webView, Resource resource) {
+        messageHash = resource.getMessageHash();
         String url = String.format(
                 "javascript:" + PUSHWOOSH_JS,
                 Pushwoosh.getInstance().getHwid(),
@@ -262,7 +273,7 @@ public class PushwooshJSInterface {
                 Pushwoosh.getInstance().getUserId(),
                 !resource.isInApp() ? resource.getCode().substring(2) : "",
                 DeviceSpecificProvider.getInstance().deviceType(),
-                this.messageHash != null ? this.messageHash : "",
+                messageHash != null ? messageHash : "",
                 resource.isInApp() ? resource.getCode() : "");
         richMediaCode = !resource.isInApp() ? resource.getCode().substring(2) : "";
         inAppCode = resource.isInApp() ? resource.getCode() : "";
@@ -272,6 +283,7 @@ public class PushwooshJSInterface {
 
     // webView.loadUrl onPageStarted may fail on first start
     public void onPageFinished(WebView webView, Resource resource) {
+        messageHash = resource.getMessageHash();
         String url = String.format(
                 "javascript:" + PUSHWOOSH_JS,
                 Pushwoosh.getInstance().getHwid(),
@@ -280,7 +292,7 @@ public class PushwooshJSInterface {
                 Pushwoosh.getInstance().getUserId(),
                 !resource.isInApp() ? resource.getCode().substring(2) : "",
                 DeviceSpecificProvider.getInstance().deviceType(),
-                this.messageHash != null ? this.messageHash : "",
+                messageHash != null ? messageHash : "",
                 resource.isInApp() ? resource.getCode() : "");
         webView.loadUrl(url);
     }

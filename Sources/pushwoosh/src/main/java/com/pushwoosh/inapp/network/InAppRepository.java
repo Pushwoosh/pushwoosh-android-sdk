@@ -58,7 +58,6 @@ import com.pushwoosh.internal.event.EventBus;
 import com.pushwoosh.internal.event.UserIdUpdatedEvent;
 import com.pushwoosh.internal.network.NetworkException;
 import com.pushwoosh.internal.network.NetworkModule;
-import com.pushwoosh.internal.preference.PreferenceStringValue;
 import com.pushwoosh.internal.utils.BackgroundExecutor;
 import com.pushwoosh.internal.utils.PWLog;
 import com.pushwoosh.repository.RepositoryModule;
@@ -69,7 +68,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -123,24 +121,16 @@ public class InAppRepository {
 
         inAppDeployedChecker = new InAppDeployedChecker(inAppStorage, inAppFolderProvider);
         EventBus.subscribe(InAppViewEvent.class, (event) -> {
-            PreferenceStringValue preferenceValue =
-                    RepositoryModule.getNotificationPreferences().messageHash();
-            String slotHash = preferenceValue.get();
-            String msgHash = event.hasOwnMessageHash() ? event.getMessageHash() : slotHash;
-
             PWLog.noise(
                     TAG,
                     String.format(
                             "Sending show analytics for: %s",
                             event.getResource().getCode()));
             TriggerInAppActionRequest request = new TriggerInAppActionRequest(
-                    event.getResource().getCode(), msgHash, event.getResource().getCode());
+                    event.getResource().getCode(),
+                    event.getResource().getMessageHash(),
+                    event.getResource().getCode());
             NetworkModule.getRequestManager().sendRequest(request);
-
-            // Consume only our own hash: a message still waiting to be shown must keep its attribution.
-            if (!event.hasOwnMessageHash() || Objects.equals(preferenceValue.get(), msgHash)) {
-                RepositoryModule.getNotificationPreferences().messageHash().set(null);
-            }
         });
     }
 
@@ -480,7 +470,7 @@ public class InAppRepository {
                 if (inAppLoaded.get()) {
                     Resource resource = inAppStorage.getResource(inapp.getCode());
                     if (resource != null) {
-                        inapp = resource;
+                        inapp = resource.withMessageHash(inapp.getMessageHash());
                     } else {
                         return Result.fromException(new ResourceParseException(
                                 String.format("Rich media with code %s does not exist.", inapp.getCode())));
@@ -634,15 +624,11 @@ public class InAppRepository {
                 // worker thread
                 io.submit(() -> {
                     Resource postEventResource = getResourceFromPostEvent(result.getData());
-                    if (postEventResource != null && !TextUtils.isEmpty(data.getMessageHash())) {
-                        PWLog.info(TAG, "Setting messageHash from postEvent response: " + data.getMessageHash());
-                        RepositoryModule.getNotificationPreferences()
-                                .messageHash()
-                                .set(data.getMessageHash());
-                    }
+                    Resource resourceWithHash =
+                            postEventResource == null ? null : postEventResource.withMessageHash(data.getMessageHash());
                     // presenting rich media is UI operation, should be done in main thread
                     BackgroundExecutor.main(() -> {
-                        callback.process(Result.fromData(postEventResource));
+                        callback.process(Result.fromData(resourceWithHash));
                     });
                 });
             }

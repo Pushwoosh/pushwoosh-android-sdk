@@ -13,25 +13,30 @@ class PushwooshCallReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context?, intent: Intent) {
-        PWLog.noise(TAG, "onReceive() action=${intent.action}")
-        val payload = intent.extras
-        when (intent.action) {
-            "ACTION_ACCEPT_CALL" -> {
-                PWLog.debug(TAG, "CALL ACCEPTED")
-                PushwooshConnectionService.stopCallNotificationService(payload)
-                PushwooshConnectionService.startCallNotificationService(Constants.PW_POST_ONGOING_CALL_ACTION, payload)
-                PushwooshConnectionService.acceptCall()
+        try {
+            PWLog.noise(TAG, "onReceive() action=${intent.action}")
+            val payload = intent.extras
+            when (intent.action) {
+                "ACTION_ACCEPT_CALL" -> {
+                    PWLog.debug(TAG, "CALL ACCEPTED")
+                    PushwooshConnectionService.stopCallNotificationService(payload)
+                    PushwooshConnectionService.startCallNotificationService(
+                        Constants.PW_POST_ONGOING_CALL_ACTION, payload)
+                    PushwooshConnectionService.acceptCall()
+                }
+                "ACTION_REJECT_CALL" -> {
+                    PWLog.debug(TAG, "CALL DECLINED")
+                    PushwooshConnectionService.stopCallNotificationService(payload)
+                    PushwooshConnectionService.rejectCall()
+                }
+                "ACTION_END_CALL" -> {
+                    PWLog.debug(TAG, "CALL ENDED")
+                    PushwooshConnectionService.stopCallNotificationService(payload)
+                    PushwooshConnectionService.endCall()
+                }
             }
-            "ACTION_REJECT_CALL" -> {
-                PWLog.debug(TAG, "CALL DECLINED")
-                PushwooshConnectionService.stopCallNotificationService(payload)
-                PushwooshConnectionService.rejectCall()
-            }
-            "ACTION_END_CALL" -> {
-                PWLog.debug(TAG, "CALL ENDED")
-                PushwooshConnectionService.stopCallNotificationService(payload)
-                PushwooshConnectionService.endCall()
-            }
+        } catch (e: Exception) {
+            PWLog.error(TAG, "Failed to handle call action", e)
         }
     }
 }

@@ -16,19 +16,20 @@ import java.util.Collections
 /**
  * Core plugin for managing Pushwoosh VoIP call functionality in the Android SDK.
  *
- * This singleton plugin handles VoIP push notifications, manages call lifecycle events,
- * and provides access to call-related preferences and custom event listeners.
+ * This singleton plugin handles VoIP push notifications, manages call lifecycle events, and
+ * provides access to call-related preferences and custom event listeners.
  *
- * **Custom Listener Setup:**
- * To use a custom [CallEventListener], add this to AndroidManifest.xml:
+ * **Custom Listener Setup:** To use a custom [CallEventListener], add this to AndroidManifest.xml:
  * ```xml
  * <meta-data
  *     android:name="com.pushwoosh.CALL_EVENT_LISTENER"
  *     android:value="com.example.MyCallEventListener" />
  * ```
+ *
  * If not specified, [PushwooshCallEventListener] is used as default.
  *
  * **Usage:**
+ *
  * ```kotlin
  * val plugin = PushwooshCallPlugin.instance
  * val listener = plugin.callEventListener
@@ -43,23 +44,23 @@ class PushwooshCallPlugin : Plugin {
          *
          * Thread-safe lazy initialization ensures single instance across the SDK.
          */
-        @JvmStatic
-        val instance: PushwooshCallPlugin by lazy { PushwooshCallPlugin() }
+        @JvmStatic val instance: PushwooshCallPlugin by lazy { PushwooshCallPlugin() }
     }
 
     /**
      * Listener for VoIP call lifecycle events (answer, reject, disconnect, etc.).
      *
-     * Resolved at initialization from AndroidManifest.xml or defaults to [PushwooshCallEventListener].
-     * Implements callbacks for call actions and Android system events (ConnectionService, InCallService).
+     * Resolved at initialization from AndroidManifest.xml or defaults to
+     * [PushwooshCallEventListener]. Implements callbacks for call actions and Android system events
+     * (ConnectionService, InCallService).
      */
     val callEventListener: CallEventListener
 
     /**
      * Preferences manager for call-related settings.
      *
-     * Provides access to phone account names, notification channel names,
-     * custom ringtones, and VoIP permission status.
+     * Provides access to phone account names, notification channel names, custom ringtones, and
+     * VoIP permission status.
      */
     val callPrefs: CallPrefs
 
@@ -71,26 +72,26 @@ class PushwooshCallPlugin : Plugin {
     /**
      * Initializes the plugin by registering the call notification handler.
      *
-     * Adds [CallNotificationHandler] to the SDK's message processing chain
-     * to intercept and handle VoIP push notifications.
+     * Adds [CallNotificationHandler] to the SDK's message processing chain to intercept and handle
+     * VoIP push notifications.
      */
     override fun init() {
         PWLog.noise("PushwooshCallPlugin", "init pushwoosh-call-plugin")
-        MessageSystemHandleChainProvider.getMessageSystemChain()
-            .addItem(CallNotificationHandler())
+        MessageSystemHandleChainProvider.getMessageSystemChain().addItem(CallNotificationHandler())
     }
 
-    override fun getPrefsMigrationSchemes(prefsProvider: PrefsProvider?):
-            MutableCollection<out MigrationScheme> {
+    override fun getPrefsMigrationSchemes(
+        prefsProvider: PrefsProvider?
+    ): MutableCollection<out MigrationScheme> {
         return Collections.emptyList()
     }
 
     /**
      * Resolves the custom call event listener from AndroidManifest.xml metadata.
      *
-     * Looks for `com.pushwoosh.CALL_EVENT_LISTENER` meta-data key and instantiates
-     * the specified class. Falls back to [PushwooshCallEventListener] if not found,
-     * invalid, or if any error occurs during instantiation.
+     * Looks for `com.pushwoosh.CALL_EVENT_LISTENER` meta-data key and instantiates the specified
+     * class. Falls back to [PushwooshCallEventListener] if not found, invalid, or if any error
+     * occurs during instantiation.
      *
      * @return Custom [CallEventListener] implementation or default [PushwooshCallEventListener]
      */
@@ -98,9 +99,10 @@ class PushwooshCallPlugin : Plugin {
         return try {
             val context: Context? = AndroidPlatformModule.getApplicationContext()
             if (context != null) {
-                val meta = context.packageManager
-                    .getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
-                    .metaData
+                val meta =
+                    context.packageManager
+                        .getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
+                        .metaData
 
                 val className = meta?.getString("com.pushwoosh.CALL_EVENT_LISTENER")
                 val clazz = className?.let { Class.forName(it) }
@@ -110,6 +112,12 @@ class PushwooshCallPlugin : Plugin {
                 PushwooshCallEventListener()
             }
         } catch (e: Exception) {
+            PushwooshCallEventListener()
+        } catch (e: LinkageError) {
+            PWLog.error(
+                "PushwooshCallPlugin",
+                "Failed to load CALL_EVENT_LISTENER, using the default listener",
+                e)
             PushwooshCallEventListener()
         }
     }

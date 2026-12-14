@@ -42,6 +42,14 @@ import com.pushwoosh.inbox.data.InboxMessage;
  * read) and reports the click before the listener runs, so returning
  * {@code false} suppresses only the default action (open the URL, copy the
  * text) and never the statistics.
+ *
+ * <p>A server button of any action can carry app data. Read it from
+ * {@link InboxCardButton#getData()}: it is the same for open, copy and custom
+ * buttons and is {@code null} when the server sent no data. The SDK still opens
+ * the link or copies the text itself, so the app gets the data without
+ * performing the action; returning {@code false} cancels the action, but the
+ * data has already been delivered. The payload of a {@code Custom} action keeps
+ * working as before.
  */
 public interface OnInboxButtonClickListener {
     /**

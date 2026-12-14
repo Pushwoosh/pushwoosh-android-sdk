@@ -37,36 +37,22 @@ import com.pushwoosh.internal.event.Event;
  */
 public class InAppViewEvent implements Event {
     private final Resource resource;
-    private final String messageHash;
-    private final boolean hasOwnMessageHash;
 
     @NonNull public Resource getResource() {
         return resource;
     }
 
-    @Nullable public String getMessageHash() {
-        return messageHash;
+    public InAppViewEvent(@NonNull Resource resource) {
+        this.resource = resource;
     }
 
     /**
-     * True when the sender captured the hash itself: a captured {@code null} then means "this show has
-     * no hash", not "fall back to the global message hash slot".
+     * The hash argument is ignored: the hash is taken from the resource.
+     *
+     * @deprecated Kept for mixed module versions (new core with older pushwoosh-inapp-ui / pushwoosh-inbox); remove in the next major.
      */
-    public boolean hasOwnMessageHash() {
-        return hasOwnMessageHash;
-    }
-
-    public InAppViewEvent(@NonNull Resource resource) {
-        this(resource, null, false);
-    }
-
+    @Deprecated
     public InAppViewEvent(@NonNull Resource resource, @Nullable String messageHash) {
-        this(resource, messageHash, true);
-    }
-
-    private InAppViewEvent(@NonNull Resource resource, @Nullable String messageHash, boolean hasOwnMessageHash) {
-        this.resource = resource;
-        this.messageHash = messageHash;
-        this.hasOwnMessageHash = hasOwnMessageHash;
+        this(resource);
     }
 }

@@ -5,8 +5,8 @@ import android.os.Bundle
 /**
  * Data model representing a VoIP push notification message.
  *
- * Parses VoIP call data from push notification payload and provides typed access to call properties.
- * Boolean fields support automatic conversion from String, Int, and Boolean types.
+ * Parses VoIP call data from push notification payload and provides typed access to call
+ * properties. Boolean fields support automatic conversion from String, Int, and Boolean types.
  *
  * @see PushwooshCallSettings
  */
@@ -26,7 +26,10 @@ class PushwooshVoIPMessage(payload: Bundle?) {
     /** Unique identifier for this call. Null if not provided in the push payload. */
     val callId: String? = getStringFromBundle(payload, "callId")
 
-    /** Whether this is a call cancellation message. When `true`, triggers the call cancellation event. */
+    /**
+     * Whether this is a call cancellation message. When `true`, triggers the call cancellation
+     * event.
+     */
     val cancelCall: Boolean = getBooleanFromBundle(payload, "cancelCall", false)
 
     /** Original push notification payload Bundle with all raw data including custom fields. */
@@ -73,27 +76,31 @@ class PushwooshVoIPMessage(payload: Bundle?) {
             return defaultValue
         }
 
-        val result = try {
-            @Suppress("DEPRECATION")
-            when (val value = bundle.get(key)) {
-                is Boolean -> value
-                is String -> {
-                    when (value.lowercase()) {
-                        "true", "1", "yes" -> true
-                        "false", "0", "no" -> false
-                        else -> defaultValue
+        val result =
+            try {
+                @Suppress("DEPRECATION")
+                when (val value = bundle.get(key)) {
+                    is Boolean -> value
+                    is String -> {
+                        when (value.lowercase()) {
+                            "true",
+                            "1",
+                            "yes" -> true
+                            "false",
+                            "0",
+                            "no" -> false
+                            else -> defaultValue
+                        }
                     }
+                    is Int -> value != 0
+                    is Long -> value != 0L
+                    is Double -> value != 0.0
+                    is Float -> value != 0.0f
+                    else -> defaultValue
                 }
-                is Int -> value != 0
-                is Long -> value != 0L
-                is Double -> value != 0.0
-                is Float -> value != 0.0f
-                else -> defaultValue
+            } catch (e: Exception) {
+                defaultValue
             }
-        } catch (e:Exception) {
-            defaultValue
-        }
         return result
     }
 }
-

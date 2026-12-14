@@ -83,7 +83,8 @@ class InAppFrequencyStoreTest {
         assertTrue(store.canShow(m))
     }
 
-    /// Verifies expiry is exclusive: a message is shown at its exact expiry second, blocked only after.
+    /// Verifies expiry is exclusive: a message is shown at its exact expiry second, blocked only
+    // after.
     @Test
     fun expiryIsExclusiveAtExactSecond() {
         val m = message("a", expireEpochSec = 500)
@@ -107,7 +108,8 @@ class InAppFrequencyStoreTest {
         assertTrue(store.canShow(m, nowSec = 10))
     }
 
-    /// Verifies canShow with no explicit time consults the real clock — an ancient expiry is blocked.
+    /// Verifies canShow with no explicit time consults the real clock — an ancient expiry is
+    // blocked.
     @Test
     fun usesRealClockWhenNowOmitted() {
         val m = message("a", expireEpochSec = 1)

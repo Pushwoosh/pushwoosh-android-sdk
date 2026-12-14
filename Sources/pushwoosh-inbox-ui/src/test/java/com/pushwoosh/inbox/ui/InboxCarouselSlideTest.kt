@@ -35,10 +35,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Mirrors the iOS PushwooshInboxCarouselSlide decoder: slides live in
- * `actionParams["carousel"]` at the root, inside `u` as a dict, or inside `u`
- * as a JSON-encoded string. A slide without an image is dropped; an empty
- * title becomes null; a url without a scheme becomes null.
+ * Mirrors the iOS PushwooshInboxCarouselSlide decoder: slides live in `actionParams["carousel"]` at
+ * the root, inside `u` as a dict, or inside `u` as a JSON-encoded string. A slide without an image
+ * is dropped; an empty title becomes null; a url without a scheme becomes null.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -49,12 +48,12 @@ class InboxCarouselSlideTest {
 
     @Test
     fun decode_rootCarousel_returnsSlidesInOrder() {
-        val result = slides(
-            """{"carousel":[
+        val result =
+            slides(
+                """{"carousel":[
                  {"image":"https://cdn/1.jpg","title":"New in","url":"myapp://p/1"},
                  {"image":"https://cdn/2.jpg","title":"On sale","url":"myapp://p/2"}
-               ]}"""
-        )
+               ]}""")
 
         assertEquals(2, result.size)
         assertEquals("https://cdn/1.jpg", result[0].imageUrl)
@@ -96,7 +95,9 @@ class InboxCarouselSlideTest {
 
     @Test
     fun decode_emptyTitleAndSchemelessUrl_becomeNull() {
-        val result = slides("""{"carousel":[{"image":"https://cdn/1.jpg","title":"","url":"cdn/relative"}]}""")
+        val result =
+            slides(
+                """{"carousel":[{"image":"https://cdn/1.jpg","title":"","url":"cdn/relative"}]}""")
 
         assertEquals(1, result.size)
         assertNull(result[0].title)

@@ -36,9 +36,9 @@ import org.robolectric.annotation.Config
 
 /**
  * Mirrors the iOS PushwooshInboxVideoContent decoder: the descriptor lives in
- * `actionParams["video"]` at the root, inside `u` as a dict, or inside `u` as
- * a JSON-encoded string. Only http/https urls are accepted — the url is fed to
- * a player, which would happily load a local `file://` from a payload string.
+ * `actionParams["video"]` at the root, inside `u` as a dict, or inside `u` as a JSON-encoded
+ * string. Only http/https urls are accepted — the url is fed to a player, which would happily load
+ * a local `file://` from a payload string.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -49,7 +49,8 @@ class InboxVideoContentTest {
 
     @Test
     fun decode_rootVideo_returnsUrlAndPoster() {
-        val result = content("""{"video":{"url":"https://cdn/clip.mp4","poster":"https://cdn/p.jpg"}}""")
+        val result =
+            content("""{"video":{"url":"https://cdn/clip.mp4","poster":"https://cdn/p.jpg"}}""")
 
         assertNotNull(result)
         assertEquals("https://cdn/clip.mp4", result!!.videoUrl)

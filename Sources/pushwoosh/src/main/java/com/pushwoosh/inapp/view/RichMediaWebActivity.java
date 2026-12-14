@@ -35,6 +35,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -70,7 +71,7 @@ public class RichMediaWebActivity extends WebActivity implements OnRichMediaList
     private static final String KEY_IS_ANIMATED = "IS_ANIMATED";
     private static final String KEY_IS_SOUND_PLAYED = "KEY_IS_SOUND_PLAYED";
     private boolean onBackPressedEnable;
-    final Handler handler = new Handler();
+    final Handler handler = new Handler(Looper.getMainLooper());
     private boolean isAnimatedClose;
 
     @Nullable private OnBackInvokedCallback backInvokedCallback;
@@ -166,6 +167,8 @@ public class RichMediaWebActivity extends WebActivity implements OnRichMediaList
         this.sound = sound;
         this.mode = mode;
         this.isSoundPlayed = false;
+        this.htmlData = null;
+        this.isAnimated = false;
 
         InAppFragment inAppFragment = (InAppFragment) getFragmentManager().findFragmentByTag(FRAGMENT_TAG);
         FragmentTransaction fragmentTransaction = getFragmentManager().beginTransaction();
@@ -233,8 +236,7 @@ public class RichMediaWebActivity extends WebActivity implements OnRichMediaList
     }
 
     private String htmlContentWithPushwooshInterface(String content) {
-        String messageHash =
-                RepositoryModule.getNotificationPreferences().messageHash().get();
+        String messageHash = resource.getMessageHash();
         String jsInterface = String.format(
                 PushwooshJSInterface.PUSHWOOSH_JS,
                 Pushwoosh.getInstance().getHwid(),

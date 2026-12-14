@@ -35,13 +35,17 @@ internal object MainInlineScheduler : InlineScheduler {
 internal interface InlineIdentity {
     /** `null` or empty = no user id set. */
     fun userId(): String?
+
     fun hwid(): String
 
     /** `null` or empty = the app code is not known yet. */
     fun appCode(): String?
 }
 
-/** `userId-or-hwid|appCode`; `null` while the app code, or both the user id and the hwid, are not known. */
+/**
+ * `userId-or-hwid|appCode`; `null` while the app code, or both the user id and the hwid, are not
+ * known.
+ */
 internal fun inlineOwner(userId: String?, hwid: String?, appCode: String?): String? {
     val app = appCode?.takeIf { it.isNotEmpty() } ?: return null
     val user = userId?.takeIf { it.isNotEmpty() } ?: hwid?.takeIf { it.isNotEmpty() } ?: return null
@@ -54,7 +58,9 @@ internal fun InlineIdentity.owner(): String? = inlineOwner(userId(), hwid(), app
 internal object CoreInlineIdentity : InlineIdentity {
     override fun userId(): String? = RepositoryModule.getRegistrationPreferences()?.userId()?.get()
 
-    override fun hwid(): String = RepositoryModule.getRegistrationPreferences()?.hwid()?.get().orEmpty()
+    override fun hwid(): String =
+        RepositoryModule.getRegistrationPreferences()?.hwid()?.get().orEmpty()
 
-    override fun appCode(): String? = RepositoryModule.getRegistrationPreferences()?.applicationId()?.get()
+    override fun appCode(): String? =
+        RepositoryModule.getRegistrationPreferences()?.applicationId()?.get()
 }

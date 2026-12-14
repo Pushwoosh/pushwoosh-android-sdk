@@ -31,6 +31,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -58,12 +59,14 @@ import com.pushwoosh.inbox.ui.utils.parseToString
 import com.pushwoosh.internal.utils.PWLog
 
 /**
- * Shared chrome for rich inbox cards: the hero image, the unread dot, the pin
- * chip and the inline CTA buttons behave identically on every card kind.
+ * Shared chrome for rich inbox cards: the hero image, the unread dot, the pin chip and the inline
+ * CTA buttons behave identically on every card kind.
  */
-abstract class RichCardViewHolder(adapter: InboxAdapter,
-                                  itemView: View,
-                                  protected val colorSchemeProvider: ColorSchemeProvider) : BaseRecyclerAdapter.ViewHolder<InboxMessage>(itemView, adapter) {
+abstract class RichCardViewHolder(
+    adapter: InboxAdapter,
+    itemView: View,
+    protected val colorSchemeProvider: ColorSchemeProvider
+) : BaseRecyclerAdapter.ViewHolder<InboxMessage>(itemView, adapter) {
 
     private companion object {
         private const val TAG = "RichCardViewHolder"
@@ -74,15 +77,15 @@ abstract class RichCardViewHolder(adapter: InboxAdapter,
     protected fun loadHero(target: ImageView, heroUrl: String?, @DimenRes cornerRadiusRes: Int) {
         val cornerRadius = context.resources.getDimensionPixelSize(cornerRadiusRes)
         Glide.with(itemView.context)
-                .load(heroUrl)
-                .transform(CenterCrop(), RoundedCorners(cornerRadius))
-                .into(target)
+            .load(heroUrl)
+            .transform(CenterCrop(), RoundedCorners(cornerRadius))
+            .into(target)
     }
 
     /**
-     * The unread dot mirrors the iOS cards: visible until the message is read
-     * — by a row tap or a navigating element (OPEN) or by an explicit Mark read
-     * button (READ); [InboxMessage.isRead] covers both statuses.
+     * The unread dot mirrors the iOS cards: visible until the message is read — by a row tap or a
+     * navigating element (OPEN) or by an explicit Mark read button (READ); [InboxMessage.isRead]
+     * covers both statuses.
      */
     protected fun bindUnreadDot(dot: View, model: InboxMessage) {
         dot.backgroundTintList = ColorStateList.valueOf(colorSchemeProvider.accentColor)
@@ -94,25 +97,26 @@ abstract class RichCardViewHolder(adapter: InboxAdapter,
     }
 
     /**
-     * Rounds a container's content, replacing `android:clipToOutline` — that attribute is
-     * honoured only from API 31, and this SDK ships from 23.
+     * Rounds a container's content, replacing `android:clipToOutline` — that attribute is honoured
+     * only from API 31, and this SDK ships from 23.
      */
     protected fun clipToRoundedCorners(view: View, @DimenRes cornerRadiusRes: Int) {
         val radius = context.resources.getDimension(cornerRadiusRes)
-        view.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(target: View, outline: Outline) {
-                outline.setRoundRect(0, 0, target.width, target.height, radius)
+        view.outlineProvider =
+            object : ViewOutlineProvider() {
+                override fun getOutline(target: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, target.width, target.height, radius)
+                }
             }
-        }
         view.clipToOutline = true
     }
 
     protected fun isUnread(model: InboxMessage): Boolean = !model.isRead
 
     /**
-     * Binds the title / body / date trio shared by every card that shows text, and collapses
-     * the whole block when the message carries neither title nor body (a pure media card).
-     * Returns `true` when the block stayed visible, so the caller can align its unread dot.
+     * Binds the title / body / date trio shared by every card that shows text, and collapses the
+     * whole block when the message carries neither title nor body (a pure media card). Returns
+     * `true` when the block stayed visible, so the caller can align its unread dot.
      */
     protected fun bindTextBlock(
         model: InboxMessage,
@@ -143,10 +147,10 @@ abstract class RichCardViewHolder(adapter: InboxAdapter,
     }
 
     /**
-     * Opens a destination carried by card content — an inline button or a
-     * carousel slide. The open is reported by the tap handler that got here,
-     * so an unsafe scheme still counts as an interaction. Returns whether an
-     * activity was started, so a caller can fall back when the URL went nowhere.
+     * Opens a destination carried by card content — an inline button or a carousel slide. The open
+     * is reported by the tap handler that got here, so an unsafe scheme still counts as an
+     * interaction. Returns whether an activity was started, so a caller can fall back when the URL
+     * went nowhere.
      */
     protected fun openCardUrl(url: String): Boolean {
         if (!InboxCardButton.isSafeUrl(url)) {
@@ -165,10 +169,14 @@ abstract class RichCardViewHolder(adapter: InboxAdapter,
     }
 
     /**
-     * Renders up to three inline CTA buttons into [buttonsRow], hiding the row
-     * when the message carries none. Mirrors the iOS card button strip.
+     * Renders up to three inline CTA buttons into [buttonsRow], hiding the row when the message
+     * carries none. Mirrors the iOS card button strip.
      */
-    protected fun renderButtons(buttonsRow: LinearLayout, buttons: List<InboxCardButton>, model: InboxMessage) {
+    protected fun renderButtons(
+        buttonsRow: LinearLayout,
+        buttons: List<InboxCardButton>,
+        model: InboxMessage
+    ) {
         buttonsRow.removeAllViews()
         if (buttons.isEmpty()) {
             buttonsRow.visibility = View.GONE
@@ -179,6 +187,7 @@ abstract class RichCardViewHolder(adapter: InboxAdapter,
         val height = res.getDimensionPixelSize(R.dimen.pw_rich_card_button_height)
         val gap = res.getDimensionPixelSize(R.dimen.pw_rich_card_button_gap)
         val radius = res.getDimensionPixelSize(R.dimen.pw_rich_card_button_radius).toFloat()
+        val borderWidth = res.getDimensionPixelSize(R.dimen.pw_rich_card_button_border_width)
         val accent = colorSchemeProvider.accentColor
 
         buttons.take(MAX_BUTTONS).forEachIndexed { index, button ->
@@ -189,16 +198,20 @@ abstract class RichCardViewHolder(adapter: InboxAdapter,
             view.gravity = Gravity.CENTER
             view.maxLines = 1
             view.ellipsize = TextUtils.TruncateAt.END
-            val fill: Int? = when {
-                button.id == null -> (accent and 0x00FFFFFF) or (BUTTON_BACKGROUND_ALPHA shl 24)
-                else -> button.backgroundColor
-            }
-            view.background = fill?.let {
-                GradientDrawable().apply {
-                    cornerRadius = radius
-                    setColor(it)
+            val fill: Int? =
+                when {
+                    button.id == null -> (accent and 0x00FFFFFF) or (BUTTON_BACKGROUND_ALPHA shl 24)
+                    else -> button.backgroundColor
                 }
-            }
+            val border = if (button.id == null) null else button.borderColor
+            view.background =
+                if (fill == null && border == null) null
+                else
+                    GradientDrawable().apply {
+                        cornerRadius = radius
+                        setColor(fill ?: Color.TRANSPARENT)
+                        border?.let { setStroke(borderWidth, it) }
+                    }
             view.setOnClickListener { handleButtonTap(button, model) }
             val params = LinearLayout.LayoutParams(0, height, 1f)
             if (index > 0) {
@@ -218,23 +231,28 @@ abstract class RichCardViewHolder(adapter: InboxAdapter,
         // button kind is inspected: a consumed tap used to leave statistics with nothing.
         PushwooshInbox.markMessageOpened(model.code)
         // Mirrors the iOS delegate contract: the host returning false consumes the tap.
-        val shouldPerformDefault = PushwooshInboxUi.onButtonClickListener?.onInboxButtonClick(model, button) ?: true
+        val shouldPerformDefault =
+            PushwooshInboxUi.onButtonClickListener?.onInboxButtonClick(model, button) ?: true
         if (!shouldPerformDefault) return
         when (val action = button.action) {
             is InboxCardButton.Action.OpenUrl ->
                 // A message with its own l/rm runs it; its second OPEN is a no-op in storage.
-                if (model.carriesMessageAction()) PushwooshInbox.performAction(model.code) else openCardUrl(action.url)
+                if (model.carriesMessageAction()) PushwooshInbox.performAction(model.code)
+                else openCardUrl(action.url)
             is InboxCardButton.Action.Copy -> Unit
             is InboxCardButton.Action.Dismiss -> PushwooshInbox.deleteMessage(model.code)
-            // The open above already made the message read; readMessage would report a lower status.
+            // The open above already made the message read; readMessage would report a lower
+            // status.
             is InboxCardButton.Action.MarkRead -> Unit
-            is InboxCardButton.Action.Custom -> PWLog.noise(TAG, "Custom inbox button tapped: ${button.title}")
+            is InboxCardButton.Action.Custom ->
+                PWLog.noise(TAG, "Custom inbox button tapped: ${button.title}")
         }
     }
 
     private fun handleServerButtonTap(id: String, button: InboxCardButton, model: InboxMessage) {
         PushwooshInbox.reportButtonClick(model.code, id)
-        val shouldPerformDefault = PushwooshInboxUi.onButtonClickListener?.onInboxButtonClick(model, button) ?: true
+        val shouldPerformDefault =
+            PushwooshInboxUi.onButtonClickListener?.onInboxButtonClick(model, button) ?: true
         if (!shouldPerformDefault) return
         when (val action = button.action) {
             is InboxCardButton.Action.OpenUrl -> openCardUrl(action.url)
@@ -244,9 +262,11 @@ abstract class RichCardViewHolder(adapter: InboxAdapter,
     }
 
     private fun copyToClipboard(label: CharSequence, text: String) {
-        val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        val manager =
+            context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         manager.setPrimaryClip(ClipData.newPlainText(label, text))
-        // Android 13+ confirms the copy with its own clipboard overlay; a toast lands on the same spot.
+        // Android 13+ confirms the copy with its own clipboard overlay; a toast lands on the same
+        // spot.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return
         Toast.makeText(context, R.string.pw_inbox_copy_confirmation, Toast.LENGTH_SHORT).show()
     }

@@ -10,30 +10,38 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Top-level keys of the shared iOS fixture `pushmart-inline-banners.json`. */
-internal val FIXTURE_KEYS = listOf(
-    "home_deals",
-    "home_deals@member",
-    "home_deals@ordered",
-    "home_deals@test",
-    "shop_grid",
-    "cart_checkout",
-    "pdp_offer",
-    "perk_card",
-)
+internal val FIXTURE_KEYS =
+    listOf(
+        "home_deals",
+        "home_deals@member",
+        "home_deals@ordered",
+        "home_deals@test",
+        "shop_grid",
+        "cart_checkout",
+        "pdp_offer",
+        "perk_card",
+    )
 
 private val fixture: JSONObject by lazy {
-    val stream = checkNotNull(object {}.javaClass.getResourceAsStream("/inline/pushmart-inline-banners.json"))
+    val stream =
+        checkNotNull(
+            object {}.javaClass.getResourceAsStream("/inline/pushmart-inline-banners.json"))
     JSONObject(stream.bufferedReader().use { it.readText() })
 }
 
 /** The banners stored under [key] in the fixture: a single banner object or an array of them. */
-internal fun fixtureBanners(key: String): List<JSONObject> = when (val value = fixture.get(key)) {
-    is JSONObject -> listOf(JSONObject(value.toString()))
-    is JSONArray -> List(value.length()) { JSONObject(value.getJSONObject(it).toString()) }
-    else -> error("fixture key '$key' holds neither a banner nor a list of banners")
-}
+internal fun fixtureBanners(key: String): List<JSONObject> =
+    when (val value = fixture.get(key)) {
+        is JSONObject -> listOf(JSONObject(value.toString()))
+        is JSONArray -> List(value.length()) { JSONObject(value.getJSONObject(it).toString()) }
+        else -> error("fixture key '$key' holds neither a banner nor a list of banners")
+    }
 
-internal fun nativeBanner(id: String = "b1", version: Int = 1, extra: JSONObject.() -> Unit = {}): JSONObject =
+internal fun nativeBanner(
+    id: String = "b1",
+    version: Int = 1,
+    extra: JSONObject.() -> Unit = {}
+): JSONObject =
     JSONObject()
         .put("bannerId", id)
         .put("version", version)
@@ -41,7 +49,11 @@ internal fun nativeBanner(id: String = "b1", version: Int = 1, extra: JSONObject
         .put("native", JSONObject().put("root", JSONObject().put("type", "text").put("text", "hi")))
         .apply(extra)
 
-internal fun htmlBanner(id: String = "h1", version: Int = 1, html: String = "<p>x</p>"): JSONObject =
+internal fun htmlBanner(
+    id: String = "h1",
+    version: Int = 1,
+    html: String = "<p>x</p>"
+): JSONObject =
     JSONObject().put("bannerId", id).put("version", version).put("format", "html").put("html", html)
 
 internal fun controlBanner(id: String = "c1", version: Int = 1): JSONObject =
@@ -61,10 +73,12 @@ internal class FakeScheduler(private val clock: FakeClock) : InlineScheduler {
     private val tasks = mutableListOf<Task>()
     private var seq = 0L
 
-    val pendingCount: Int get() = tasks.count { !it.cancelled }
+    val pendingCount: Int
+        get() = tasks.count { !it.cancelled }
 
     /** Time left until the earliest pending task, or `null` when none is pending. */
-    val nextDelayMs: Long? get() = tasks.filter { !it.cancelled }.minOfOrNull { it.dueMillis - clock.nowMillis }
+    val nextDelayMs: Long?
+        get() = tasks.filter { !it.cancelled }.minOfOrNull { it.dueMillis - clock.nowMillis }
 
     override fun postDelayed(delayMs: Long, task: () -> Unit): Cancelable {
         val entry = Task(clock.nowMillis + delayMs.coerceAtLeast(0), seq++, task)
@@ -76,7 +90,10 @@ internal class FakeScheduler(private val clock: FakeClock) : InlineScheduler {
         val target = clock.nowMillis + ms
         while (true) {
             tasks.removeAll { it.cancelled }
-            val next = tasks.filter { it.dueMillis <= target }.minWithOrNull(compareBy({ it.dueMillis }, { it.seq })) ?: break
+            val next =
+                tasks
+                    .filter { it.dueMillis <= target }
+                    .minWithOrNull(compareBy({ it.dueMillis }, { it.seq })) ?: break
             tasks.remove(next)
             clock.nowMillis = maxOf(clock.nowMillis, next.dueMillis)
             next.run()
@@ -134,7 +151,10 @@ internal class FakeIdentity(
     override fun appCode(): String? = appCode
 }
 
-/** Records `onSlotUpdated` as `slotId to bannerId`, plus every other callback in [shown], [clicked], [dismissed]. */
+/**
+ * Records `onSlotUpdated` as `slotId to bannerId`, plus every other callback in [shown], [clicked],
+ * [dismissed].
+ */
 internal class RecordingListener : PushwooshInlineListener {
     val updates = mutableListOf<Pair<String, String?>>()
     val shown = mutableListOf<Pair<String, String>>()

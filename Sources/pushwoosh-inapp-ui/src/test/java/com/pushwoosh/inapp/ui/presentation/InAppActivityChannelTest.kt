@@ -33,15 +33,16 @@ class InAppActivityChannelTest {
 
     /// startActivity stand-in: fails once with the queued [launchFailure], then records the
     /// launched message (its rawJson extra) like a healthy launch would.
-    private val launchContext = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
-        override fun startActivity(intent: Intent) {
-            launchFailure?.let {
-                launchFailure = null
-                throw it
+    private val launchContext =
+        object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+            override fun startActivity(intent: Intent) {
+                launchFailure?.let {
+                    launchFailure = null
+                    throw it
+                }
+                launched.add(intent.getStringExtra("pw_inapp_raw_json"))
             }
-            launched.add(intent.getStringExtra("pw_inapp_raw_json"))
         }
-    }
 
     @Before
     fun setup() {
@@ -52,14 +53,19 @@ class InAppActivityChannelTest {
         resetStatic(InAppModule, "frequencyStoreInstance")
 
         platformModule = Mockito.mockStatic(AndroidPlatformModule::class.java)
-        platformModule.`when`<Context> { AndroidPlatformModule.getApplicationContext() }.thenReturn(context)
-        platformModule.`when`<Boolean> { AndroidPlatformModule.isApplicationInForeground() }.thenReturn(true)
+        platformModule
+            .`when`<Context> { AndroidPlatformModule.getApplicationContext() }
+            .thenReturn(context)
+        platformModule
+            .`when`<Boolean> { AndroidPlatformModule.isApplicationInForeground() }
+            .thenReturn(true)
 
-        delegate = object : InAppMessageDelegate {
-            override fun didClose(messageId: String?) {
-                closed.add(messageId)
+        delegate =
+            object : InAppMessageDelegate {
+                override fun didClose(messageId: String?) {
+                    closed.add(messageId)
+                }
             }
-        }
         InAppModule.delegate = delegate
 
         manager = InAppModule.queueManager(context)
@@ -81,7 +87,13 @@ class InAppActivityChannelTest {
     }
 
     private fun msg(id: String) =
-        InAppMessage(id, InAppLayout.Modal(ModalContent(Color.WHITE, null, null, null, true, emptyList(), true)), null, null, null, id)
+        InAppMessage(
+            id,
+            InAppLayout.Modal(ModalContent(Color.WHITE, null, null, null, true, emptyList(), true)),
+            null,
+            null,
+            null,
+            id)
 
     /// A failed startActivity never reaches the Activity's onDestroy, so the channel itself must
     /// release the queue slot via onDismissed or every later in-app stalls. The release is

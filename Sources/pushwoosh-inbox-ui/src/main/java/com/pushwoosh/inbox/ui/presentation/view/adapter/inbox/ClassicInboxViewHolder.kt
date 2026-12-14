@@ -42,15 +42,16 @@ import com.pushwoosh.inbox.ui.presentation.view.style.ColorSchemeProvider
 import com.pushwoosh.inbox.ui.utils.parseToString
 
 /**
- * Classic rich card: a compact text-first row inside a card surface — round
- * avatar, unread dot at the leading edge, title with date, two lines of body
- * and optional inline CTA buttons. Mirrors the iOS PushwooshInboxKit classic
- * cell, which is also what every other kind degrades to when its payload is
- * missing (see [InboxCardKind.resolve]).
+ * Classic rich card: a compact text-first row inside a card surface — round avatar, unread dot at
+ * the leading edge, title with date, two lines of body and optional inline CTA buttons. Mirrors the
+ * iOS PushwooshInboxKit classic cell, which is also what every other kind degrades to when its
+ * payload is missing (see [InboxCardKind.resolve]).
  */
-class ClassicInboxViewHolder(adapter: InboxAdapter,
-                             itemView: View,
-                             colorSchemeProvider: ColorSchemeProvider) : RichCardViewHolder(adapter, itemView, colorSchemeProvider) {
+class ClassicInboxViewHolder(
+    adapter: InboxAdapter,
+    itemView: View,
+    colorSchemeProvider: ColorSchemeProvider
+) : RichCardViewHolder(adapter, itemView, colorSchemeProvider) {
 
     companion object {
         private const val READ_AVATAR_COLOR = Color.GRAY
@@ -61,7 +62,9 @@ class ClassicInboxViewHolder(adapter: InboxAdapter,
         private var cachedInitial: String? = null
 
         private fun appInitial(context: Context): String {
-            cachedInitial?.let { return it }
+            cachedInitial?.let {
+                return it
+            }
             val label = context.applicationInfo.loadLabel(context.packageManager).toString().trim()
             val initial = label.take(1).uppercase().takeIf { it.isNotEmpty() } ?: FALLBACK_INITIAL
             cachedInitial = initial
@@ -69,9 +72,9 @@ class ClassicInboxViewHolder(adapter: InboxAdapter,
         }
 
         /**
-         * The launcher icon as a resource id, not a Drawable: one cached Drawable handed to
-         * several rows would share bounds and a single callback, and would survive a theme
-         * or density change. 0 means the app ships no icon.
+         * The launcher icon as a resource id, not a Drawable: one cached Drawable handed to several
+         * rows would share bounds and a single callback, and would survive a theme or density
+         * change. 0 means the app ships no icon.
          */
         private fun appIconRes(context: Context): Int = context.applicationInfo.icon
     }
@@ -114,11 +117,14 @@ class ClassicInboxViewHolder(adapter: InboxAdapter,
 
         val decoded = InboxCardButton.decode(model)
         // Server buttons are out of scope on wallet cards, which have no buttons on iOS.
-        val buttons = if (InboxCardKind.isWallet(params)) decoded.filter { it.id == null } else decoded
+        val buttons =
+            if (InboxCardKind.isWallet(params)) decoded.filter { it.id == null } else decoded
         renderButtons(buttonsRow, buttons, model)
     }
 
-    /** Message image, then the host app's launcher icon, then its first letter on a tinted circle. */
+    /**
+     * Message image, then the host app's launcher icon, then its first letter on a tinted circle.
+     */
     private fun bindAvatar(iconUrl: String?, model: InboxMessage) {
         val iconRes = appIconRes(context)
 

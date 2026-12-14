@@ -4,8 +4,12 @@
     would produce wrong or harmful code for an SDK, or when the decision belongs to the host
     app. "Annoying" or "many findings" is not a reason: fix the code instead. A single false
     positive is suppressed in code with a reason, never by adding the check here.
+    Warnings are ignored by the build; checks raised to error below are the ones that block it.
 -->
 <lint>
+    <!-- Formatting with the device locale breaks data sent to the server (e.g. Turkish dotless i, Arabic digits): pass Locale.US or Locale.ROOT. -->
+    <issue id="SimpleDateFormat" severity="error" />
+    <issue id="DefaultLocale" severity="error" />
     <!-- SDK views are created from code with extra arguments; a (Context) constructor would be dead code. -->
     <issue id="ViewConstructor" severity="ignore" />
     <!-- Integrators override SDK layouts by resource name; changing the view hierarchy breaks their overrides. -->

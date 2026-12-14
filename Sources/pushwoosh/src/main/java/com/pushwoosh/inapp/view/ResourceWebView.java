@@ -35,6 +35,7 @@ import android.content.Context;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.ContextThemeWrapper;
@@ -218,7 +219,7 @@ public class ResourceWebView extends FrameLayout {
     protected void showProgress() {
         if (progressVisible) return;
         progressVisible = true;
-        handler = new Handler();
+        handler = new Handler(Looper.getMainLooper());
         handler.postDelayed(
                 postedShowLoading = () -> {
                     loadingView.setAlpha(0);

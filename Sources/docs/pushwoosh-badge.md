@@ -9,5 +9,5 @@ notification counts on the app icon. The primary entry point is [PushwooshBadge]
 
 [PushwooshBadge] is the main class for managing the application icon badge number. Use it to set
 the badge to a specific value, retrieve the current value, or increment it by a delta. Passing `0`
-to `setBadgeNumber` clears the badge. Changes are synchronized with the Pushwoosh backend
-automatically.
+to `setBadgeNumber` clears the badge. The value is applied to the launcher icon and stored on the
+device only; it is not sent to the Pushwoosh backend.

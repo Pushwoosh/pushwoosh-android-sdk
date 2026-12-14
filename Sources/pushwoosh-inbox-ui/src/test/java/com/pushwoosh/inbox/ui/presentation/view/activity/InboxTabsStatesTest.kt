@@ -24,7 +24,6 @@
  * WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-
 package com.pushwoosh.inbox.ui.presentation.view.activity
 
 import android.view.View
@@ -51,15 +50,16 @@ import org.robolectric.annotation.LooperMode
 
 /**
  * The empty state, the error state and a swipe all read the whole inbox, not the rows the current
- * tab happens to show: an empty tab is not an empty inbox, and a deleted message must not come
- * back when the user switches tabs.
+ * tab happens to show: an empty tab is not an empty inbox, and a deleted message must not come back
+ * when the user switches tabs.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 @LooperMode(LooperMode.Mode.LEGACY)
 class InboxTabsStatesTest {
 
-    private val tabs = InboxTabs("All", listOf(InboxTab("bills", "Bills"), InboxTab("promos", "Promos")))
+    private val tabs =
+        InboxTabs("All", listOf(InboxTab("bills", "Bills"), InboxTab("promos", "Promos")))
 
     @After
     fun tearDown() {
@@ -76,7 +76,8 @@ class InboxTabsStatesTest {
 
             assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.inboxEmpty).visibility)
             assertEquals(View.GONE, activity.findViewById<View>(R.id.inboxRecyclerView).visibility)
-            assertEquals("the tab bar stays on an empty tab", View.VISIBLE, activity.tabLayout().visibility)
+            assertEquals(
+                "the tab bar stays on an empty tab", View.VISIBLE, activity.tabLayout().visibility)
             assertEquals(listOf("All", "Bills", "Promos"), activity.tabTitles())
         }
     }
@@ -89,17 +90,17 @@ class InboxTabsStatesTest {
             activity.selectTab(2)
 
             InboxRepository.loadInbox(true, null, -1)
-            fragmentOf(activity).failedLoadingInboxList(
-                com.pushwoosh.inbox.ui.presentation.data.UserError(message = "offline")
-            )
+            fragmentOf(activity)
+                .failedLoadingInboxList(
+                    com.pushwoosh.inbox.ui.presentation.data.UserError(message = "offline"))
 
             assertEquals(
                 "a non-empty inbox never gets the full-screen error",
                 View.GONE,
-                activity.findViewById<View>(R.id.inboxError).visibility
-            )
+                activity.findViewById<View>(R.id.inboxError).visibility)
 
-            val snackbarText = activity.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
+            val snackbarText =
+                activity.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
             assertNotNull("the error must still reach the user as a snackbar", snackbarText)
             assertEquals("offline", snackbarText!!.text.toString())
         }
@@ -108,9 +109,9 @@ class InboxTabsStatesTest {
     @Test
     fun networkErrorOnAnEmptyInbox_isTheFullScreenError() {
         withInbox(emptyList(), tabs) { activity, _ ->
-            fragmentOf(activity).failedLoadingInboxList(
-                com.pushwoosh.inbox.ui.presentation.data.UserError(message = "offline")
-            )
+            fragmentOf(activity)
+                .failedLoadingInboxList(
+                    com.pushwoosh.inbox.ui.presentation.data.UserError(message = "offline"))
 
             assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.inboxError).visibility)
         }
@@ -126,13 +127,17 @@ class InboxTabsStatesTest {
 
             assertEquals(listOf("All", "Bills", "Promos"), activity.tabTitles())
 
-            fragment.failedLoadingInboxList(com.pushwoosh.inbox.ui.presentation.data.UserError(message = "offline"))
+            fragment.failedLoadingInboxList(
+                com.pushwoosh.inbox.ui.presentation.data.UserError(message = "offline"))
 
             assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.inboxError).visibility)
         }
     }
 
-    /** The first sync of an empty inbox brings tabs but no messages: the empty screen must still show them. */
+    /**
+     * The first sync of an empty inbox brings tabs but no messages: the empty screen must still
+     * show them.
+     */
     @Test
     fun emptyInbox_showsTabsThatArriveWithAnEmptySync() {
         withInbox(emptyList(), tabs = null) { activity, statics ->
@@ -150,10 +155,10 @@ class InboxTabsStatesTest {
     /** Review Focus 5: a swiped message must not reappear when the user goes back to All. */
     @Test
     fun swipeDeleteInATab_removesTheMessageFromTheWholeList() {
-        val messages = listOf(
-            fakeInboxMessage(code = "b1", tabId = "bills"),
-            fakeInboxMessage(code = "p1", tabId = "promos")
-        )
+        val messages =
+            listOf(
+                fakeInboxMessage(code = "b1", tabId = "bills"),
+                fakeInboxMessage(code = "p1", tabId = "promos"))
 
         withInbox(messages, tabs) { activity, _ ->
             activity.selectTab(1)
@@ -166,12 +171,13 @@ class InboxTabsStatesTest {
             assertEquals(listOf("All  1", "Bills", "Promos  1"), activity.tabTitles())
 
             activity.selectTab(0)
-            assertFalse("the swiped message must not come back", activity.adapterCodes().contains("b1"))
+            assertFalse(
+                "the swiped message must not come back", activity.adapterCodes().contains("b1"))
             assertEquals(listOf("p1"), activity.adapterCodes())
         }
     }
 
     private fun fragmentOf(activity: InboxActivity) =
         activity.supportFragmentManager.findFragmentByTag(InboxActivity.FRAGMENT_TAG)
-                as com.pushwoosh.inbox.ui.presentation.view.fragment.InboxFragment
+            as com.pushwoosh.inbox.ui.presentation.view.fragment.InboxFragment
 }

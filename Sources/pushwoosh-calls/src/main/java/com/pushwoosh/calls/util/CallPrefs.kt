@@ -21,10 +21,9 @@ class CallPrefs {
         const val PERMISSION_STATUS_DENIED = 2
         // VoIP timeout constant
         const val DEFAULT_INCOMING_CALL_TIMEOUT = 30.0
-
     }
 
-    private val phoneAccount : PreferenceStringValue
+    private val phoneAccount: PreferenceStringValue
     private val phoneAccountHandle: PreferenceStringValue
     private val incomingCallChannel: PreferenceStringValue
     private val ongoingCallChannel: PreferenceStringValue
@@ -34,41 +33,20 @@ class CallPrefs {
 
     init {
         val prefs = AndroidPlatformModule.getPrefsProvider().providePrefs(PREFERENCE)
-        phoneAccount = PreferenceStringValue(
-            prefs,
-            PROPERTY_PHONE_ACCOUNT_NAME,
-            "pushwoosh"
-        )
-        phoneAccountHandle = PreferenceStringValue(
-            prefs,
-            PROPERTY_PHONE_ACCOUNT_HANDLE_NAME,
-            "pushwoosh handle"
-        )
-        incomingCallChannel = PreferenceStringValue(
-            prefs,
-            PROPERTY_CALL_CHANNEL_INCOMING,
-            "Incoming Calls"
-        )
-        ongoingCallChannel = PreferenceStringValue(
-            prefs,
-            PROPERTY_CALL_CHANNEL_ONGOING,
-            "Ongoing Calls"
-        )
-        callSound = PreferenceStringValue(
-            prefs,
-            PROPERTY_CUSTOM_CALL_SOUND,
-            "default"
-        )
-        callPermissionStatus = PreferenceIntValue(
-            prefs,
-            PROPERTY_CALL_PERMISSION_STATUS,
-            PERMISSION_STATUS_NOT_REQUESTED
-        )
-        incomingCallTimeout = PreferenceStringValue(
-            prefs,
-            PROPERTY_INCOMING_CALL_TIMEOUT,
-            DEFAULT_INCOMING_CALL_TIMEOUT.toString()
-        )
+        phoneAccount = PreferenceStringValue(prefs, PROPERTY_PHONE_ACCOUNT_NAME, "pushwoosh")
+        phoneAccountHandle =
+            PreferenceStringValue(prefs, PROPERTY_PHONE_ACCOUNT_HANDLE_NAME, "pushwoosh handle")
+        incomingCallChannel =
+            PreferenceStringValue(prefs, PROPERTY_CALL_CHANNEL_INCOMING, "Incoming Calls")
+        ongoingCallChannel =
+            PreferenceStringValue(prefs, PROPERTY_CALL_CHANNEL_ONGOING, "Ongoing Calls")
+        callSound = PreferenceStringValue(prefs, PROPERTY_CUSTOM_CALL_SOUND, "default")
+        callPermissionStatus =
+            PreferenceIntValue(
+                prefs, PROPERTY_CALL_PERMISSION_STATUS, PERMISSION_STATUS_NOT_REQUESTED)
+        incomingCallTimeout =
+            PreferenceStringValue(
+                prefs, PROPERTY_INCOMING_CALL_TIMEOUT, DEFAULT_INCOMING_CALL_TIMEOUT.toString())
     }
 
     fun getPhoneAccount(): String = phoneAccount.get()
@@ -90,22 +68,22 @@ class CallPrefs {
     fun getCallSoundName(): String = callSound.get()
 
     fun setCallSoundName(value: String) = callSound.set(value)
-    
+
     /**
      * Gets the current VoIP call permission status
-     * @return Int - permission status:
-     *   0 (PERMISSION_STATUS_NOT_REQUESTED) - permission not requested
-     *   1 (PERMISSION_STATUS_GRANTED) - permission granted
-     *   2 (PERMISSION_STATUS_DENIED) - permission denied
+     *
+     * @return Int - permission status: 0 (PERMISSION_STATUS_NOT_REQUESTED) - permission not
+     *   requested 1 (PERMISSION_STATUS_GRANTED) - permission granted 2 (PERMISSION_STATUS_DENIED) -
+     *   permission denied
      */
     fun getCallPermissionStatus(): Int = callPermissionStatus.get()
-    
+
     /**
      * Sets the VoIP call permission status
-     * @param status Int - permission status:
-     *   0 (PERMISSION_STATUS_NOT_REQUESTED) - permission not requested
-     *   1 (PERMISSION_STATUS_GRANTED) - permission granted  
-     *   2 (PERMISSION_STATUS_DENIED) - permission denied
+     *
+     * @param status Int - permission status: 0 (PERMISSION_STATUS_NOT_REQUESTED) - permission not
+     *   requested 1 (PERMISSION_STATUS_GRANTED) - permission granted 2 (PERMISSION_STATUS_DENIED) -
+     *   permission denied
      */
     fun setCallPermissionStatus(status: Int) = callPermissionStatus.set(status)
 

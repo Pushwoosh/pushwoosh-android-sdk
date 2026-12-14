@@ -14,6 +14,7 @@ internal class GetInlineBannersRequest(
 ) : PushRequest<JSONObject>() {
     var sentUserId: String? = null
         private set
+
     var sentAppCode: String? = null
         private set
 
@@ -50,7 +51,10 @@ internal class TrackInlineEventRequest(
 
     override fun getApiPath(): String? = if (apiPathMode) INLINE_API_PATH else null
 
-    /** The application the event was recorded for, so a queued event goes to its own host after an app code change. */
+    /**
+     * The application the event was recorded for, so a queued event goes to its own host after an
+     * app code change.
+     */
     override fun getApplicationCode(): String? =
         event.optString("application").takeIf { it.isNotEmpty() } ?: CoreInlineIdentity.appCode()
 

@@ -4,7 +4,6 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import com.pushwoosh.calls.internal.CallPermissionCallbackManager
 import com.pushwoosh.calls.ui.PhoneNumbersPermissionActivity
-import com.pushwoosh.calls.util.CallPrefs
 import com.pushwoosh.calls.util.PushwooshCallUtils
 import com.pushwoosh.internal.platform.AndroidPlatformModule
 import com.pushwoosh.internal.utils.PWLog
@@ -25,6 +24,7 @@ import com.pushwoosh.internal.utils.RequestPermissionHelper
  * - Check permission status for VoIP functionality
  *
  * **Quick Start:**
+ *
  * ```kotlin
  * // Request VoIP call permissions
  * PushwooshCallSettings.requestCallPermissions { granted, grantedPerms, deniedPerms ->
@@ -62,10 +62,11 @@ object PushwooshCallSettings {
      * Requests VoIP call permissions from the user without a callback.
      *
      * This method requests the READ_PHONE_NUMBERS permission required for VoIP calls on Android 8+.
-     * A system permission dialog is shown if the permission has not been granted yet.
-     * Use [requestCallPermissions] overload with callback to receive the permission result.
+     * A system permission dialog is shown if the permission has not been granted yet. Use
+     * [requestCallPermissions] overload with callback to receive the permission result.
      *
      * **Example:**
+     *
      * ```kotlin
      * override fun onCreate(savedInstanceState: Bundle?) {
      *     super.onCreate(savedInstanceState)
@@ -97,6 +98,7 @@ object PushwooshCallSettings {
      * is invoked on the main thread after the user responds to the permission request.
      *
      * **Example:**
+     *
      * ```kotlin
      * class MainActivity : AppCompatActivity() {
      *     override fun onCreate(savedInstanceState: Bundle?) {
@@ -122,10 +124,9 @@ object PushwooshCallSettings {
      * }
      * ```
      *
-     * @param callback optional callback to receive the permission request result.
-     *                 Called on the main thread after the user responds to the permission dialog.
-     *                 If null, no callback is invoked.
-     *
+     * @param callback optional callback to receive the permission request result. Called on the
+     *   main thread after the user responds to the permission dialog. If null, no callback is
+     *   invoked.
      * @see CallPermissionsCallback
      * @see getCallPermissionStatus
      */
@@ -140,12 +141,12 @@ object PushwooshCallSettings {
         val permission = "android.permission.READ_PHONE_NUMBERS"
 
         // use callback if permissions already granted
-        if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
+        if (ContextCompat.checkSelfPermission(context, permission) ==
+            PackageManager.PERMISSION_GRANTED) {
             callback?.onPermissionResult(
                 granted = true,
                 grantedPermissions = listOf(permission),
-                deniedPermissions = emptyList()
-            )
+                deniedPermissions = emptyList())
             return
         }
 
@@ -153,19 +154,17 @@ object PushwooshCallSettings {
         CallPermissionCallbackManager.setCallback(callback)
 
         RequestPermissionHelper.requestPermissionsForClass(
-            PhoneNumbersPermissionActivity::class.java,
-            context, arrayOf(permission)
-        )
+            PhoneNumbersPermissionActivity::class.java, context, arrayOf(permission))
     }
 
     /**
      * Sets the phone account name for VoIP calls in the Android Telecom Framework.
      *
-     * The phone account name identifies your app's calling service in the system's
-     * call management UI. This is displayed to users in the native phone app and
-     * system call screens.
+     * The phone account name identifies your app's calling service in the system's call management
+     * UI. This is displayed to users in the native phone app and system call screens.
      *
      * **Example:**
+     *
      * ```kotlin
      * class Application : Application() {
      *     override fun onCreate() {
@@ -178,9 +177,8 @@ object PushwooshCallSettings {
      * }
      * ```
      *
-     * @param phoneAccount the name to display for this phone account.
-     *                     Default is "pushwoosh" if not set.
-     *
+     * @param phoneAccount the name to display for this phone account. Default is "pushwoosh" if not
+     *   set.
      * @see setPhoneAccountHandle
      */
     @JvmStatic
@@ -191,18 +189,18 @@ object PushwooshCallSettings {
     /**
      * Sets the phone account handle name for VoIP calls in the Android Telecom Framework.
      *
-     * The phone account handle is a unique identifier for your app's calling service
-     * within the Android Telecom system. It must be unique per application.
+     * The phone account handle is a unique identifier for your app's calling service within the
+     * Android Telecom system. It must be unique per application.
      *
      * **Example:**
+     *
      * ```kotlin
      * // Configure handle for telecom system
      * PushwooshCallSettings.setPhoneAccountHandle("com.myapp.voip")
      * ```
      *
-     * @param phoneAccountHandle the unique handle identifier for this phone account.
-     *                          Default is "pushwoosh handle" if not set.
-     *
+     * @param phoneAccountHandle the unique handle identifier for this phone account. Default is
+     *   "pushwoosh handle" if not set.
      * @see setPhoneAccount
      */
     @JvmStatic
@@ -213,11 +211,12 @@ object PushwooshCallSettings {
     /**
      * Sets the notification channel name for incoming VoIP call notifications.
      *
-     * This name is displayed in the Android notification settings where users can
-     * customize the notification behavior for incoming calls. The channel is used
-     * for incoming call notifications with ringtone and full-screen intent.
+     * This name is displayed in the Android notification settings where users can customize the
+     * notification behavior for incoming calls. The channel is used for incoming call notifications
+     * with ringtone and full-screen intent.
      *
      * **Example:**
+     *
      * ```kotlin
      * class SettingsActivity : AppCompatActivity() {
      *     override fun onCreate(savedInstanceState: Bundle?) {
@@ -230,9 +229,8 @@ object PushwooshCallSettings {
      * }
      * ```
      *
-     * @param name the channel name to display in notification settings.
-     *             Default is "Incoming Calls" if not set.
-     *
+     * @param name the channel name to display in notification settings. Default is "Incoming Calls"
+     *   if not set.
      * @see setOngoingCallChannelName
      */
     @JvmStatic
@@ -243,19 +241,19 @@ object PushwooshCallSettings {
     /**
      * Sets the notification channel name for ongoing VoIP call notifications.
      *
-     * This name is displayed in the Android notification settings for the channel
-     * used during active calls. The ongoing call notification is silent and maintains
-     * the foreground service while a call is in progress.
+     * This name is displayed in the Android notification settings for the channel used during
+     * active calls. The ongoing call notification is silent and maintains the foreground service
+     * while a call is in progress.
      *
      * **Example:**
+     *
      * ```kotlin
      * // Customize ongoing call notification
      * PushwooshCallSettings.setOngoingCallChannelName("Active Video Calls")
      * ```
      *
-     * @param name the channel name to display in notification settings.
-     *             Default is "Ongoing Calls" if not set.
-     *
+     * @param name the channel name to display in notification settings. Default is "Ongoing Calls"
+     *   if not set.
      * @see setIncomingCallChannelName
      */
     @JvmStatic
@@ -266,11 +264,12 @@ object PushwooshCallSettings {
     /**
      * Sets the custom ringtone sound for incoming VoIP calls.
      *
-     * Specifies the audio file to play when a VoIP call arrives. The sound file
-     * must be located in the app's `res/raw` folder. Use the filename without extension.
-     * The default system ringtone is used if set to "default".
+     * Specifies the audio file to play when a VoIP call arrives. The sound file must be located in
+     * the app's `res/raw` folder. Use the filename without extension. The default system ringtone
+     * is used if set to "default".
      *
      * **Example:**
+     *
      * ```kotlin
      * class Application : Application() {
      *     override fun onCreate() {
@@ -285,12 +284,11 @@ object PushwooshCallSettings {
      * }
      * ```
      *
-     * **Note:** The ringtone only plays for incoming call notifications.
-     * It stops when the user answers or rejects the call.
+     * **Note:** The ringtone only plays for incoming call notifications. It stops when the user
+     * answers or rejects the call.
      *
-     * @param sound the name of the sound file in res/raw (without extension),
-     *              or "default" to use the system ringtone.
-     *              Default is "default" if not set.
+     * @param sound the name of the sound file in res/raw (without extension), or "default" to use
+     *   the system ringtone. Default is "default" if not set.
      */
     @JvmStatic
     fun setCallSound(sound: String) {
@@ -313,9 +311,8 @@ object PushwooshCallSettings {
     /**
      * Gets the current VoIP call permission status.
      *
-     * This method returns the current state of the READ_PHONE_NUMBERS permission
-     * required for VoIP calls. The status is synchronized with the system before
-     * being returned to ensure accuracy.
+     * This method returns the current state of the READ_PHONE_NUMBERS permission required for VoIP
+     * calls. The status is synchronized with the system before being returned to ensure accuracy.
      *
      * **Status Values:**
      * - `0` - Permission not requested yet
@@ -323,6 +320,7 @@ object PushwooshCallSettings {
      * - `2` - Permission denied by user
      *
      * **Example:**
+     *
      * ```kotlin
      * class MainActivity : AppCompatActivity() {
      *     override fun onResume() {
@@ -361,9 +359,9 @@ object PushwooshCallSettings {
      * ```
      *
      * @return the current permission status:
-     *         - `0` if permission has not been requested yet
-     *         - `1` if permission was granted by the user
-     *         - `2` if permission was denied by the user
+     *     - `0` if permission has not been requested yet
+     *     - `1` if permission was granted by the user
+     *     - `2` if permission was denied by the user
      *
      * @see requestCallPermissions
      */
@@ -372,10 +370,11 @@ object PushwooshCallSettings {
         PushwooshCallUtils.syncCallPermissionWithSystem()
         return PushwooshCallPlugin.instance.callPrefs.getCallPermissionStatus()
     }
-    
+
     /**
-     * Internal method to set VoIP call permission status
-     * Used internally by the SDK to track permission state
+     * Internal method to set VoIP call permission status Used internally by the SDK to track
+     * permission state
+     *
      * @param status Int - permission status (0=not requested, 1=granted, 2=denied)
      */
     @JvmStatic

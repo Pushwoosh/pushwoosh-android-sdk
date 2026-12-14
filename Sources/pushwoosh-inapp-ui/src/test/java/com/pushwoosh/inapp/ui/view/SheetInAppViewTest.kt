@@ -59,15 +59,17 @@ class SheetInAppViewTest {
         showCloseButton: Boolean = true,
         buttons: List<InAppButton> = emptyList(),
         dimsBackground: Boolean = false
-    ) = SheetContent(backgroundColor, title, message, imageUrl, showCloseButton, buttons, dimsBackground)
+    ) =
+        SheetContent(
+            backgroundColor, title, message, imageUrl, showCloseButton, buttons, dimsBackground)
 
-    private fun button(action: InAppAction = InAppAction.Close) = InAppButton(
-        text = InAppText("OK", Color.WHITE),
-        backgroundColor = Color.BLUE,
-        borderColor = Color.BLUE,
-        cornerRadiusDp = 8f,
-        action = action
-    )
+    private fun button(action: InAppAction = InAppAction.Close) =
+        InAppButton(
+            text = InAppText("OK", Color.WHITE),
+            backgroundColor = Color.BLUE,
+            borderColor = Color.BLUE,
+            cornerRadiusDp = 8f,
+            action = action)
 
     private fun sheet(content: SheetContent = content()) = SheetInAppView(activity, content)
 
@@ -93,27 +95,29 @@ class SheetInAppViewTest {
     private fun dp(value: Float) = InAppViewUtils.dp(activity, value)
 
     private fun sp(value: Float) =
-        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, activity.resources.displayMetrics)
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP, value, activity.resources.displayMetrics)
 
-    private fun topMarginOf(child: View) = (child.layoutParams as LinearLayout.LayoutParams).topMargin
+    private fun topMarginOf(child: View) =
+        (child.layoutParams as LinearLayout.LayoutParams).topMargin
 
     private fun countCloses(view: SheetInAppView): IntArray {
         val closes = intArrayOf(0)
-        view.listener = object : InAppTemplateView.Listener {
-            override fun onAction(action: InAppAction) {}
+        view.listener =
+            object : InAppTemplateView.Listener {
+                override fun onAction(action: InAppAction) {}
 
-            override fun onClose() {
-                closes[0]++
+                override fun onClose() {
+                    closes[0]++
+                }
             }
-        }
         return closes
     }
 
     private fun layout(view: SheetInAppView, width: Int, height: Int) {
         view.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
-        )
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
         view.layout(0, 0, width, height)
     }
 
@@ -132,8 +136,7 @@ class SheetInAppViewTest {
             "only the top corners are rounded — the card sits flush on the bottom edge",
             floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f),
             (card(view).background as GradientDrawable).cornerRadii,
-            0.5f
-        )
+            0.5f)
         assertTrue("iOS draws a shadow under the sheet", card(view).elevation > 0f)
     }
 
@@ -142,7 +145,9 @@ class SheetInAppViewTest {
     // floating sheet, the app UI underneath.
     @Test
     fun cardSwallowsBodyTaps() {
-        assertTrue("card over the dim must swallow taps", card(sheet(content(dimsBackground = true))).isClickable)
+        assertTrue(
+            "card over the dim must swallow taps",
+            card(sheet(content(dimsBackground = true))).isClickable)
         assertTrue("floating card must not leak taps into the app", card(sheet()).isClickable)
     }
 
@@ -163,10 +168,15 @@ class SheetInAppViewTest {
     @Test
     fun grabberContrastsWithTheCardSurface() {
         val onLight = grabber(sheet(content(backgroundColor = Color.WHITE))).background
-        assertEquals(Color.parseColor("#4D000000"), Shadow.extract<ShadowGradientDrawable>(onLight).lastSetColor)
+        assertEquals(
+            Color.parseColor("#4D000000"),
+            Shadow.extract<ShadowGradientDrawable>(onLight).lastSetColor)
 
-        val onDark = grabber(sheet(content(backgroundColor = Color.parseColor("#263238")))).background
-        assertEquals(Color.parseColor("#4DFFFFFF"), Shadow.extract<ShadowGradientDrawable>(onDark).lastSetColor)
+        val onDark =
+            grabber(sheet(content(backgroundColor = Color.parseColor("#263238")))).background
+        assertEquals(
+            Color.parseColor("#4DFFFFFF"),
+            Shadow.extract<ShadowGradientDrawable>(onDark).lastSetColor)
     }
 
     @Test
@@ -189,19 +199,18 @@ class SheetInAppViewTest {
         assertNotNull(findCloseButton(sheet(content(showCloseButton = true))))
         assertNull(
             "buttons already close the sheet, ✕ obeys showCloseButton=false",
-            findCloseButton(sheet(content(showCloseButton = false, buttons = listOf(button()))))
-        )
+            findCloseButton(sheet(content(showCloseButton = false, buttons = listOf(button())))))
         assertNull(
             "swipe-down is a guaranteed dismiss path — no forced ✕ even without buttons",
-            findCloseButton(sheet(content(showCloseButton = false, buttons = emptyList())))
-        )
+            findCloseButton(sheet(content(showCloseButton = false, buttons = emptyList()))))
     }
 
     @Test
     fun closeButtonRidesTheCardAndCloses() {
         val view = sheet(content(showCloseButton = true))
         val close = findCloseButton(view)!!
-        assertSame("the ✕ is anchored to the card, not to the screen root", card(view), close.parent)
+        assertSame(
+            "the ✕ is anchored to the card, not to the screen root", card(view), close.parent)
 
         val lp = close.layoutParams as FrameLayout.LayoutParams
         assertEquals(Gravity.TOP or Gravity.END, lp.gravity)
@@ -217,7 +226,8 @@ class SheetInAppViewTest {
     fun downwardFlingClosesTheSheet() {
         assertTrue(shouldCloseSheetOnFling(0f, 1200f))
         assertFalse("a sheet does not leave upwards", shouldCloseSheetOnFling(0f, -1200f))
-        assertFalse("a horizontally dominant fling is not a dismiss", shouldCloseSheetOnFling(2000f, 300f))
+        assertFalse(
+            "a horizontally dominant fling is not a dismiss", shouldCloseSheetOnFling(2000f, 300f))
     }
 
     // The proportion is asserted on the cover's own measure pass, not via displayMetrics:
@@ -233,16 +243,17 @@ class SheetInAppViewTest {
 
         image.measure(
             View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        )
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         assertEquals(600, image.measuredWidth)
         assertEquals(312, image.measuredHeight)
 
         image.measure(
             View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        )
-        assertEquals("the proportion is recomputed, not cached from the first pass", 520, image.measuredHeight)
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        assertEquals(
+            "the proportion is recomputed, not cached from the first pass",
+            520,
+            image.measuredHeight)
     }
 
     // A landscape phone is wider than it is tall, so `width × 0.52` alone is taller than the card
@@ -255,10 +266,12 @@ class SheetInAppViewTest {
 
         image.measure(
             View.MeasureSpec.makeMeasureSpec(2372, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(1055, View.MeasureSpec.AT_MOST)
-        )
+            View.MeasureSpec.makeMeasureSpec(1055, View.MeasureSpec.AT_MOST))
 
-        assertEquals("the proportion alone would ask for ${(2372 * 0.52f).toInt()}", 422, image.measuredHeight)
+        assertEquals(
+            "the proportion alone would ask for ${(2372 * 0.52f).toInt()}",
+            422,
+            image.measuredHeight)
         assertEquals(2372, image.measuredWidth)
     }
 
@@ -267,25 +280,28 @@ class SheetInAppViewTest {
     // difference — the last CTA gets measured against what is left (a sliver, or nothing) while its
     // siblings keep their natural height. At the default density 1.0 everything fits and this test
     // cannot fail, which is how the squash shipped. Visibility is forced because the module's view
-    // tests pass a blank url to keep Glide out, and a blank url is exactly what InAppImageLoader hides.
-    /** Copy that overflows a 2400×1080 landscape viewport at 420dpi. Explicit line breaks:
-     *  Robolectric's text shadow does not soft-wrap, so a long single-line paragraph would
-     *  measure one line tall and never overflow. */
-    private fun overflowingContent() = content(
-        title = InAppText("Ready for a weekend getaway?", Color.BLACK),
-        message = InAppText(
-            "Book any stay of two nights or more before Sunday and we will add:\n" +
-                "— a free breakfast for two, every morning of your stay\n" +
-                "— late checkout on the day you leave\n" +
-                "— a spa voucher for any participating hotel\n" +
-                "— double loyalty points, landing in your wallet at checkout\n" +
-                "The offer is valid while availability lasts — tap below to see the full list " +
-                "of destinations and lock in your dates before the weekend crowd does.",
-            Color.BLACK
-        ),
-        imageUrl = "",
-        buttons = listOf(button(), button(), button())
-    )
+    // tests pass a blank url to keep Glide out, and a blank url is exactly what InAppImageLoader
+    // hides.
+    /**
+     * Copy that overflows a 2400×1080 landscape viewport at 420dpi. Explicit line breaks:
+     * Robolectric's text shadow does not soft-wrap, so a long single-line paragraph would measure
+     * one line tall and never overflow.
+     */
+    private fun overflowingContent() =
+        content(
+            title = InAppText("Ready for a weekend getaway?", Color.BLACK),
+            message =
+                InAppText(
+                    "Book any stay of two nights or more before Sunday and we will add:\n" +
+                        "— a free breakfast for two, every morning of your stay\n" +
+                        "— late checkout on the day you leave\n" +
+                        "— a spa voucher for any participating hotel\n" +
+                        "— double loyalty points, landing in your wallet at checkout\n" +
+                        "The offer is valid while availability lasts — tap below to see the full list " +
+                        "of destinations and lock in your dates before the weekend crowd does.",
+                    Color.BLACK),
+            imageUrl = "",
+            buttons = listOf(button(), button(), button()))
 
     @Test
     @Config(sdk = [34], qualifiers = "land-420dpi")
@@ -301,8 +317,7 @@ class SheetInAppViewTest {
         assertEquals("the last CTA must keep its natural height", first.height, last.height)
         assertTrue(
             "the fixture must overflow the viewport, or this test proves nothing (col=${col.height})",
-            col.height > 1080
-        )
+            col.height > 1080)
     }
 
     // A gesture that begins over scrolled-down content is the user paging back toward the top,
@@ -335,7 +350,9 @@ class SheetInAppViewTest {
         assertEquals(dp(14f), lp.marginEnd)
         assertEquals(dp(12f), lp.topMargin)
         assertEquals(ImageView.ScaleType.CENTER_CROP, image.scaleType)
-        assertTrue("iOS clips the picture itself; a rounded background would paint behind it", image.clipToOutline)
+        assertTrue(
+            "iOS clips the picture itself; a rounded background would paint behind it",
+            image.clipToOutline)
     }
 
     @Test
@@ -370,7 +387,10 @@ class SheetInAppViewTest {
         assertEquals(dp(6f), topMarginOf(column(both).getChildAt(2)))
 
         val messageOnly = sheet(content(title = null))
-        assertEquals("nothing above the message means no gap", dp(8f), topMarginOf(column(messageOnly).getChildAt(1)))
+        assertEquals(
+            "nothing above the message means no gap",
+            dp(8f),
+            topMarginOf(column(messageOnly).getChildAt(1)))
     }
 
     @Test
@@ -379,7 +399,8 @@ class SheetInAppViewTest {
         val first = column(view).getChildAt(3)
         val second = column(view).getChildAt(4)
 
-        assertEquals("14 of stack gap + 10 of the button block's own inset", dp(24f), topMarginOf(first))
+        assertEquals(
+            "14 of stack gap + 10 of the button block's own inset", dp(24f), topMarginOf(first))
         assertEquals(dp(10f), topMarginOf(second))
         assertEquals(dp(20f), (first.layoutParams as LinearLayout.LayoutParams).marginStart)
         assertEquals(dp(20f), (first.layoutParams as LinearLayout.LayoutParams).marginEnd)
@@ -397,13 +418,14 @@ class SheetInAppViewTest {
     fun buttonDispatchesItsOwnAction() {
         val actions = mutableListOf<InAppAction>()
         val view = sheet(content(buttons = listOf(button(InAppAction.Url("https://a.example")))))
-        view.listener = object : InAppTemplateView.Listener {
-            override fun onAction(action: InAppAction) {
-                actions.add(action)
-            }
+        view.listener =
+            object : InAppTemplateView.Listener {
+                override fun onAction(action: InAppAction) {
+                    actions.add(action)
+                }
 
-            override fun onClose() {}
-        }
+                override fun onClose() {}
+            }
 
         column(view).getChildAt(3).performClick()
 
@@ -427,14 +449,16 @@ class SheetInAppViewTest {
             view,
             WindowInsetsCompat.Builder()
                 .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(11, 22, 33, 44))
-                .build()
-        )
+                .build())
 
         val col = column(view)
         assertEquals(11, col.paddingLeft)
         assertEquals(33, col.paddingRight)
         assertEquals(dp(16f) + 44, col.paddingBottom)
-        assertEquals("the card is pinned to the bottom — the status-bar inset is not its business", 0, col.paddingTop)
+        assertEquals(
+            "the card is pinned to the bottom — the status-bar inset is not its business",
+            0,
+            col.paddingTop)
     }
 
     // The card is edge-to-edge, so unlike the banner's and the modal's the sheet's ✕ has no side
@@ -450,23 +474,25 @@ class SheetInAppViewTest {
             view,
             WindowInsetsCompat.Builder()
                 .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(11, 22, 33, 44))
-                .build()
-        )
+                .build())
 
         val close = findCloseButton(view)!!
         val lp = close.layoutParams as FrameLayout.LayoutParams
         assertEquals(dp(9f) + 33, lp.marginEnd)
-        assertEquals("the ✕ rides the card, which never reaches the status bar", dp(9f), lp.topMargin)
+        assertEquals(
+            "the ✕ rides the card, which never reaches the status bar", dp(9f), lp.topMargin)
 
-        // The laid-out position, not just the field: `marginEnd` only re-arms the relative margin for
+        // The laid-out position, not just the field: `marginEnd` only re-arms the relative margin
+        // for
         // resolution, and nothing re-resolves it on a plain layout pass — asserting the field alone
-        // passes while the button stays where it resolved at attach time (that regression was caught
+        // passes while the button stays where it resolved at attach time (that regression was
+        // caught
         // on device, with the ✕ unreachable under a landscape cutout inset).
         layout(view, 1080, 1920)
         assertEquals(
             "the ✕ must actually sit inset from the card's END edge",
-            card(view).right - dp(9f) - 33, close.right
-        )
+            card(view).right - dp(9f) - 33,
+            close.right)
     }
 
     // The ✕ inset picks its physical side from layoutDirection, but the direction resolves only at
@@ -478,15 +504,15 @@ class SheetInAppViewTest {
     fun closeButtonInsetFollowsAnRtlResolution() {
         // Without FLAG_SUPPORTS_RTL every resolution clamps to LTR, whatever layoutDirection says
         // — the library's test manifest carries no supportsRtl, real RTL hosts do.
-        activity.applicationInfo.flags = activity.applicationInfo.flags or ApplicationInfo.FLAG_SUPPORTS_RTL
+        activity.applicationInfo.flags =
+            activity.applicationInfo.flags or ApplicationInfo.FLAG_SUPPORTS_RTL
         val view = sheet(content(showCloseButton = true))
         activity.setContentView(view)
         ViewCompat.dispatchApplyWindowInsets(
             view,
             WindowInsetsCompat.Builder()
                 .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(33, 0, 11, 0))
-                .build()
-        )
+                .build())
 
         view.layoutDirection = View.LAYOUT_DIRECTION_RTL
         layout(view, 1080, 1920)
@@ -509,21 +535,21 @@ class SheetInAppViewTest {
             view,
             WindowInsetsCompat.Builder()
                 .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(0, 130, 0, 0))
-                .build()
-        )
+                .build())
         val close = findCloseButton(view)!!
 
         layout(view, 1080, 1920)
-        assertTrue("sanity: in a tall window the card floats far below the bar", card(view).top > 130)
+        assertTrue(
+            "sanity: in a tall window the card floats far below the bar", card(view).top > 130)
 
         // A window shorter than the content: the card is bottom-pinned and would grow under the
         // inset — it must stop at it instead.
         layout(view, 1080, 400)
         assertTrue(
             "the card must stop at the status bar, not grow under it (top=${card(view).top})",
-            card(view).top >= 130
-        )
-        assertEquals("a card that cannot reach the bar needs no ✕ nudge", 0f, close.translationY, 0.5f)
+            card(view).top >= 130)
+        assertEquals(
+            "a card that cannot reach the bar needs no ✕ nudge", 0f, close.translationY, 0.5f)
     }
 
     // The slide offset is the card's own height, which is 0 until the first layout pass — so the
@@ -541,14 +567,17 @@ class SheetInAppViewTest {
         scheduler.pause()
 
         view.animateIn()
-        assertEquals("the card must be hidden the moment animateIn runs", 0f, card(view).alpha, 0.001f)
-        assertEquals("nothing can slide before the height is known", 0f, card(view).translationY, 0.001f)
+        assertEquals(
+            "the card must be hidden the moment animateIn runs", 0f, card(view).alpha, 0.001f)
+        assertEquals(
+            "nothing can slide before the height is known", 0f, card(view).translationY, 0.001f)
 
         layout(view, 1080, 1920)
         assertEquals(
             "the card enters from its own height plus iOS's 40",
-            (card(view).height + dp(40f)).toFloat(), card(view).translationY, 0.5f
-        )
+            (card(view).height + dp(40f)).toFloat(),
+            card(view).translationY,
+            0.5f)
         scheduler.unPause()
     }
 
@@ -563,8 +592,9 @@ class SheetInAppViewTest {
 
         assertEquals(
             "an already-measured card slides without waiting for another layout pass",
-            (card(view).height + dp(40f)).toFloat(), card(view).translationY, 0.5f
-        )
+            (card(view).height + dp(40f)).toFloat(),
+            card(view).translationY,
+            0.5f)
         scheduler.unPause()
     }
 
@@ -584,8 +614,9 @@ class SheetInAppViewTest {
 
         assertEquals(
             "the entrance fired on a layout that came after the dismiss",
-            0f, card(view).translationY, 0.001f
-        )
+            0f,
+            card(view).translationY,
+            0.001f)
         scheduler.unPause()
     }
 
@@ -607,31 +638,33 @@ class SheetInAppViewTest {
     // a missing branch there would silently finish the Activity and drop the message.
     @Test
     fun factoryBuildsTheSheetForTheActivityPath() {
-        val built = InAppViewFactory.create(
-            activity,
-            InAppLayout.Sheet(content(dimsBackground = true)),
-            object : InAppTemplateView.Listener {
-                override fun onAction(action: InAppAction) {}
+        val built =
+            InAppViewFactory.create(
+                activity,
+                InAppLayout.Sheet(content(dimsBackground = true)),
+                object : InAppTemplateView.Listener {
+                    override fun onAction(action: InAppAction) {}
 
-                override fun onClose() {}
-            }
-        )
+                    override fun onClose() {}
+                })
 
         assertTrue("the blocking sheet is built by the Activity path", built is SheetInAppView)
     }
 
-    /** A real fling through the card's own touch handling: DOWN, two MOVEs past the touch slop, UP.
-     *  GestureDetector derives the velocity from the event times, so they have to be spaced out. */
+    /**
+     * A real fling through the card's own touch handling: DOWN, two MOVEs past the touch slop, UP.
+     * GestureDetector derives the velocity from the event times, so they have to be spaced out.
+     */
     private fun swipe(target: View, fromY: Float, toY: Float, x: Float = 500f) {
         listOf(
-            MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, x, fromY, 0),
-            MotionEvent.obtain(0L, 50L, MotionEvent.ACTION_MOVE, x, (fromY + toY) / 2f, 0),
-            MotionEvent.obtain(0L, 100L, MotionEvent.ACTION_MOVE, x, toY, 0),
-            MotionEvent.obtain(0L, 100L, MotionEvent.ACTION_UP, x, toY, 0)
-        ).forEach {
-            target.dispatchTouchEvent(it)
-            it.recycle()
-        }
+                MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, x, fromY, 0),
+                MotionEvent.obtain(0L, 50L, MotionEvent.ACTION_MOVE, x, (fromY + toY) / 2f, 0),
+                MotionEvent.obtain(0L, 100L, MotionEvent.ACTION_MOVE, x, toY, 0),
+                MotionEvent.obtain(0L, 100L, MotionEvent.ACTION_UP, x, toY, 0))
+            .forEach {
+                target.dispatchTouchEvent(it)
+                it.recycle()
+            }
     }
 
     // shouldCloseSheetOnFling is checked as a pure function above; this is the wiring around it —
@@ -654,9 +687,11 @@ class SheetInAppViewTest {
     // to be read at dispatch level, before the children eat the events.
     @Test
     fun downwardSwipeStartingOnACtaButtonStillDismissesTheSheet() {
-        val view = sheet(
-            content(showCloseButton = false, buttons = listOf(button(InAppAction.Url("https://a.example"))))
-        )
+        val view =
+            sheet(
+                content(
+                    showCloseButton = false,
+                    buttons = listOf(button(InAppAction.Url("https://a.example")))))
         val closes = countCloses(view)
         layout(view, 1080, 1920)
 
@@ -664,7 +699,11 @@ class SheetInAppViewTest {
         val btn = col.getChildAt(col.childCount - 1)
         val r = Rect(0, 0, btn.width, btn.height)
         card(view).offsetDescendantRectToMyCoords(btn, r)
-        swipe(card(view), fromY = r.exactCenterY(), toY = r.exactCenterY() + 600f, x = r.exactCenterX())
+        swipe(
+            card(view),
+            fromY = r.exactCenterY(),
+            toY = r.exactCenterY() + 600f,
+            x = r.exactCenterX())
 
         assertEquals("a fling that starts on a button must still reach requestClose", 1, closes[0])
     }
@@ -684,12 +723,13 @@ class SheetInAppViewTest {
     // lose, and the buttons would then hug the picture.
     @Test
     fun coverAloneStillSeparatesTheFirstButton() {
-        val view = sheet(content(title = null, message = null, imageUrl = "", buttons = listOf(button())))
+        val view =
+            sheet(content(title = null, message = null, imageUrl = "", buttons = listOf(button())))
 
         assertEquals(
             "14 of stack gap + 10 of the button block's own inset",
-            dp(24f), topMarginOf(column(view).getChildAt(2))
-        )
+            dp(24f),
+            topMarginOf(column(view).getChildAt(2)))
     }
 
     // The layout listener that waits for the card's height is one-shot. Left registered, every
@@ -710,7 +750,8 @@ class SheetInAppViewTest {
 
         layout(view, 1080, 1500)
 
-        assertEquals("a later layout pass must not re-arm the entrance", 0f, card(view).translationY, 0.001f)
+        assertEquals(
+            "a later layout pass must not re-arm the entrance", 0f, card(view).translationY, 0.001f)
         assertEquals("nor hide the settled card again", 1f, card(view).alpha, 0.001f)
         scheduler.unPause()
     }
@@ -727,7 +768,6 @@ class SheetInAppViewTest {
         assertEquals(
             "the sheet dims like the modal (#99000000) — both templates carry it under dimBackground",
             Color.parseColor("#99000000"),
-            (dim.background as ColorDrawable).color
-        )
+            (dim.background as ColorDrawable).color)
     }
 }

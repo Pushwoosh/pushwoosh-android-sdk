@@ -38,18 +38,29 @@ class InAppOverlayChannelTest {
         resetStatic(InAppModule, "frequencyStoreInstance")
 
         platformModule = Mockito.mockStatic(AndroidPlatformModule::class.java)
-        platformModule.`when`<Context> { AndroidPlatformModule.getApplicationContext() }.thenReturn(context)
-        platformModule.`when`<Boolean> { AndroidPlatformModule.isApplicationInForeground() }.thenReturn(true)
+        platformModule
+            .`when`<Context> { AndroidPlatformModule.getApplicationContext() }
+            .thenReturn(context)
+        platformModule
+            .`when`<Boolean> { AndroidPlatformModule.isApplicationInForeground() }
+            .thenReturn(true)
 
-        delegate = object : InAppMessageDelegate {
-            override fun didClose(messageId: String?) {
-                closed.add(messageId)
+        delegate =
+            object : InAppMessageDelegate {
+                override fun didClose(messageId: String?) {
+                    closed.add(messageId)
+                }
             }
-        }
         InAppModule.delegate = delegate
 
         manager = InAppModule.queueManager(context)
-        manager.channel = InAppOverlayChannel(manager, show = { m, _ -> shown.add(m.id); showResult })
+        manager.channel =
+            InAppOverlayChannel(
+                manager,
+                show = { m, _ ->
+                    shown.add(m.id)
+                    showResult
+                })
     }
 
     @After
@@ -67,7 +78,13 @@ class InAppOverlayChannelTest {
     }
 
     private fun msg(id: String?) =
-        InAppMessage(id, InAppLayout.Modal(ModalContent(Color.WHITE, null, null, null, true, emptyList(), true)), null, null, null, "{}")
+        InAppMessage(
+            id,
+            InAppLayout.Modal(ModalContent(Color.WHITE, null, null, null, true, emptyList(), true)),
+            null,
+            null,
+            null,
+            "{}")
 
     /// A successful attach confirms the show, so the slot is held: a second message waits until
     /// the first is dismissed, and a confirmed dismissal reports didClose exactly once.
@@ -108,14 +125,17 @@ class InAppOverlayChannelTest {
     @Test
     fun attachThrowReleasesSlotSilently() {
         var first = true
-        manager.channel = InAppOverlayChannel(manager, show = { m, _ ->
-            if (first) {
-                first = false
-                throw RuntimeException("delegate blew up")
-            }
-            shown.add(m.id)
-            true
-        })
+        manager.channel =
+            InAppOverlayChannel(
+                manager,
+                show = { m, _ ->
+                    if (first) {
+                        first = false
+                        throw RuntimeException("delegate blew up")
+                    }
+                    shown.add(m.id)
+                    true
+                })
         manager.enqueueForeground(msg("a"))
         manager.enqueueForeground(msg("b"))
         assertEquals(listOf("b"), shown)
@@ -125,18 +145,22 @@ class InAppOverlayChannelTest {
     /// S3 regression: an Error (a TODO()/assert in show(), not an Exception) must release the slot
     /// too. BackgroundExecutor.main swallows the Error without a crash, so a catch narrowed to
     /// Exception would leave `showing` set forever and wedge every later in-app. The catch is
-    /// widened to Throwable: the slot is released silently (no didClose) and the next message shows.
+    /// widened to Throwable: the slot is released silently (no didClose) and the next message
+    // shows.
     @Test
     fun attachErrorReleasesSlotSilently() {
         var first = true
-        manager.channel = InAppOverlayChannel(manager, show = { m, _ ->
-            if (first) {
-                first = false
-                throw NotImplementedError("show() not implemented")
-            }
-            shown.add(m.id)
-            true
-        })
+        manager.channel =
+            InAppOverlayChannel(
+                manager,
+                show = { m, _ ->
+                    if (first) {
+                        first = false
+                        throw NotImplementedError("show() not implemented")
+                    }
+                    shown.add(m.id)
+                    true
+                })
         manager.enqueueForeground(msg("a"))
         manager.enqueueForeground(msg("b"))
         assertEquals(listOf("b"), shown)

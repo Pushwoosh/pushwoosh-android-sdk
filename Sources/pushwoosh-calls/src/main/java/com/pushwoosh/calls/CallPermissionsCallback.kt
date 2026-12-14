@@ -3,11 +3,11 @@ package com.pushwoosh.calls
 /**
  * Callback interface for receiving VoIP call permission request results.
  *
- * This callback is invoked on the main thread after the user responds to the
- * READ_PHONE_NUMBERS permission request dialog initiated by
- * [PushwooshCallSettings.requestCallPermissions].
+ * This callback is invoked on the main thread after the user responds to the READ_PHONE_NUMBERS
+ * permission request dialog initiated by [PushwooshCallSettings.requestCallPermissions].
  *
  * **Usage Pattern:**
+ *
  * ```kotlin
  * class MainActivity : AppCompatActivity() {
  *     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,6 +36,7 @@ package com.pushwoosh.calls
  * ```
  *
  * **Lambda Syntax (Kotlin):**
+ *
  * ```kotlin
  * PushwooshCallSettings.requestCallPermissions { granted, grantedPerms, deniedPerms ->
  *     when {
@@ -46,6 +47,7 @@ package com.pushwoosh.calls
  * ```
  *
  * **Java Usage:**
+ *
  * ```java
  * PushwooshCallSettings.requestCallPermissions(new CallPermissionsCallback() {
  *     @Override
@@ -70,11 +72,12 @@ interface CallPermissionsCallback {
     /**
      * Called when the permission request is completed.
      *
-     * This method is invoked on the main thread immediately after the user
-     * responds to the system permission dialog. It provides detailed information
-     * about which permissions were granted and which were denied.
+     * This method is invoked on the main thread immediately after the user responds to the system
+     * permission dialog. It provides detailed information about which permissions were granted and
+     * which were denied.
      *
      * **Example:**
+     *
      * ```kotlin
      * override fun onPermissionResult(
      *     granted: Boolean,
@@ -99,13 +102,12 @@ interface CallPermissionsCallback {
      * }
      * ```
      *
-     * @param granted `true` if all requested permissions were granted by the user,
-     *                `false` if any permission was denied.
-     * @param grantedPermissions list of permission strings that were granted.
-     *                          Typically contains "android.permission.READ_PHONE_NUMBERS"
-     *                          when VoIP permissions are granted.
-     * @param deniedPermissions list of permission strings that were denied by the user.
-     *                         Empty list if all permissions were granted.
+     * @param granted `true` if all requested permissions were granted by the user, `false` if any
+     *   permission was denied.
+     * @param grantedPermissions list of permission strings that were granted. Typically contains
+     *   "android.permission.READ_PHONE_NUMBERS" when VoIP permissions are granted.
+     * @param deniedPermissions list of permission strings that were denied by the user. Empty list
+     *   if all permissions were granted.
      */
     fun onPermissionResult(
         granted: Boolean,

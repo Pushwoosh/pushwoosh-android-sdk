@@ -23,6 +23,8 @@ import com.pushwoosh.inapp.ui.model.CarouselContent
 import com.pushwoosh.inapp.ui.model.CarouselItem
 import com.pushwoosh.inapp.ui.model.InAppAction
 import com.pushwoosh.inapp.ui.model.InAppText
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -37,8 +39,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowGradientDrawable
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.LEGACY)
@@ -92,7 +92,8 @@ class CarouselInAppViewTest {
 
         assertEquals(dp(24f).toFloat(), background.cornerRadius, 0.5f)
         assertEquals(Color.BLACK, Shadow.extract<ShadowGradientDrawable>(background).lastSetColor)
-        assertTrue("the card trims the full-bleed image instead of sitting behind it", card.clipToOutline)
+        assertTrue(
+            "the card trims the full-bleed image instead of sitting behind it", card.clipToOutline)
     }
 
     @Test
@@ -108,14 +109,16 @@ class CarouselInAppViewTest {
         assertEquals(FrameLayout.LayoutParams.WRAP_CONTENT, lp.height)
         assertTrue(
             "the card swallows taps that missed the slide, or it would close itself through the dim",
-            card(view).isClickable
-        )
+            card(view).isClickable)
     }
 
     @Test
     fun cardSizeFollowsIosAspectWhenHeightIsFree() {
         assertEquals(1000 to 1320, carouselCardSize(1000, 5000))
-        assertEquals("0 means the height is unbounded (UNSPECIFIED)", 1000 to 1320, carouselCardSize(1000, 0))
+        assertEquals(
+            "0 means the height is unbounded (UNSPECIFIED)",
+            1000 to 1320,
+            carouselCardSize(1000, 0))
     }
 
     // Our deliberate divergence: iOS's fixed heightAnchor lets the card overflow the screen, we
@@ -133,8 +136,7 @@ class CarouselInAppViewTest {
 
         view.measure(
             MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(1920, MeasureSpec.EXACTLY)
-        )
+            MeasureSpec.makeMeasureSpec(1920, MeasureSpec.EXACTLY))
 
         val card = card(view)
         assertEquals(1080 - 2 * dp(22f), card.measuredWidth)
@@ -150,17 +152,18 @@ class CarouselInAppViewTest {
 
         view.measure(
             MeasureSpec.makeMeasureSpec(1920, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY)
-        )
+            MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY))
 
         val card = card(view)
         val availableHeight = 1080 - 2 * dp(22f)
-        assertEquals("the card must fit the short side, not overflow it", availableHeight, card.measuredHeight)
+        assertEquals(
+            "the card must fit the short side, not overflow it",
+            availableHeight,
+            card.measuredHeight)
         assertEquals((availableHeight / 1.32f).roundToInt(), card.measuredWidth)
         assertTrue(
             "the width narrows below what was available — the aspect is kept, not squashed",
-            card.measuredWidth < 1920 - 2 * dp(22f)
-        )
+            card.measuredWidth < 1920 - 2 * dp(22f))
     }
 
     // Only the spec *mode* may switch the clamp off: ViewGroup.getChildMeasureSpec still passes the
@@ -172,8 +175,7 @@ class CarouselInAppViewTest {
 
         card.measure(
             MeasureSpec.makeMeasureSpec(1000, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(500, MeasureSpec.UNSPECIFIED)
-        )
+            MeasureSpec.makeMeasureSpec(500, MeasureSpec.UNSPECIFIED))
 
         assertEquals(1320, card.measuredHeight)
         assertEquals(1000, card.measuredWidth)
@@ -196,8 +198,7 @@ class CarouselInAppViewTest {
         assertEquals(
             "parity with hidesForSinglePage",
             View.GONE,
-            card(carousel(item())).getChildAt(1).visibility
-        )
+            card(carousel(item())).getChildAt(1).visibility)
     }
 
     // SDK 34 rather than the default 21: on 21 WindowInsetsCompat reaches the listener with the
@@ -212,10 +213,10 @@ class CarouselInAppViewTest {
             view,
             WindowInsetsCompat.Builder()
                 .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(11, 22, 33, 44))
-                .build()
-        )
+                .build())
 
-        // The bigger inset of each axis, on both sides of that axis: a centered FrameLayout child is
+        // The bigger inset of each axis, on both sides of that axis: a centered FrameLayout child
+        // is
         // offset by the whole leftMargin − rightMargin, so asymmetric margins would move the card
         // instead of insetting it.
         val lp = card(view).layoutParams as FrameLayout.LayoutParams
@@ -225,7 +226,8 @@ class CarouselInAppViewTest {
         assertEquals(dp(22f) + 44, lp.bottomMargin)
 
         val closeLp = findCloseButton(view)!!.layoutParams as FrameLayout.LayoutParams
-        assertEquals("the ✕ rides the card and has no inset logic of its own", dp(5f), closeLp.marginEnd)
+        assertEquals(
+            "the ✕ rides the card and has no inset logic of its own", dp(5f), closeLp.marginEnd)
         assertEquals(dp(5f), closeLp.topMargin)
     }
 
@@ -245,24 +247,20 @@ class CarouselInAppViewTest {
             view,
             WindowInsetsCompat.Builder()
                 .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(0, 0, navBar, 0))
-                .build()
-        )
+                .build())
         view.measure(
             MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY)
-        )
+            MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
         view.layout(0, 0, width, height)
 
         // ±1px: FrameLayout halves the leftover space with integer division.
         val card = card(view)
         assertTrue(
             "the card must stay centered horizontally, got ${card.left}..${card.right} of $width",
-            abs((width - card.right) - card.left) <= 1
-        )
+            abs((width - card.right) - card.left) <= 1)
         assertTrue(
             "and vertically, got ${card.top}..${card.bottom} of $height",
-            abs((height - card.bottom) - card.top) <= 1
-        )
+            abs((height - card.bottom) - card.top) <= 1)
         assertTrue("its trailing edge must clear the nav bar", card.right <= width - navBar)
         assertTrue("and it must not leave the screen", card.left >= 0)
     }
@@ -292,16 +290,15 @@ class CarouselInAppViewTest {
         assertEquals(Gravity.BOTTOM, lp.gravity)
         assertTrue(
             "the text paints over the image and the scrim, so it comes last",
-            slide(h).indexOfChild(slideText(h)) > slide(h).indexOfChild(slideScrim(h))
-        )
+            slide(h).indexOfChild(slideText(h)) > slide(h).indexOfChild(slideScrim(h)))
     }
 
     @Test
     fun slideTitleIsTwentySpBold() {
         val title = slideTitle(holder(carousel(item())))
-        val expected = TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_SP, 20f, activity.resources.displayMetrics
-        )
+        val expected =
+            TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP, 20f, activity.resources.displayMetrics)
 
         // The weight is not asserted: Robolectric's Typeface shadow doesn't carry the style set by
         // setTypeface(null, BOLD), so isBold reads false for a bold TextView. Bold shows up in the
@@ -310,9 +307,9 @@ class CarouselInAppViewTest {
         assertEquals("the 2-line clamps are not lost", 2, title.maxLines)
 
         val message = slideMessage(holder(carousel(item())))
-        val expectedMessage = TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_SP, 14f, activity.resources.displayMetrics
-        )
+        val expectedMessage =
+            TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP, 14f, activity.resources.displayMetrics)
         assertEquals("iOS: 14 regular", expectedMessage, message.textSize, 0.5f)
         assertEquals(2, message.maxLines)
     }
@@ -322,9 +319,11 @@ class CarouselInAppViewTest {
     // and the config's text colours are mandatory on both platforms.
     @Test
     fun slideTextTakesItsStringAndColourFromTheModel() {
-        val view = carousel(
-            item(title = InAppText("Headline", Color.RED), message = InAppText("Body", Color.GREEN))
-        )
+        val view =
+            carousel(
+                item(
+                    title = InAppText("Headline", Color.RED),
+                    message = InAppText("Body", Color.GREEN)))
         val h = holder(view)
 
         bind(view, h, 0)
@@ -332,8 +331,8 @@ class CarouselInAppViewTest {
         assertEquals("Headline", slideTitle(h).text.toString())
         assertEquals(
             "the slide's colour, not the white the cell was assembled with",
-            Color.RED, slideTitle(h).currentTextColor
-        )
+            Color.RED,
+            slideTitle(h).currentTextColor)
         assertEquals("Body", slideMessage(h).text.toString())
         assertEquals(Color.GREEN, slideMessage(h).currentTextColor)
     }
@@ -379,7 +378,10 @@ class CarouselInAppViewTest {
 
         assertEquals(View.VISIBLE, slideTitle(h).visibility)
         assertEquals(View.VISIBLE, slideMessage(h).visibility)
-        assertEquals("the scrim comes back with the text it protects", View.VISIBLE, slideScrim(h).visibility)
+        assertEquals(
+            "the scrim comes back with the text it protects",
+            View.VISIBLE,
+            slideScrim(h).visibility)
     }
 
     // On iOS this gap is UIStackView.spacing, which applies between items: a message with no title
@@ -394,9 +396,9 @@ class CarouselInAppViewTest {
 
         bind(view, h, 1)
         assertEquals(
-            "nothing sits above the message — no gap either", 0,
-            (slideMessage(h).layoutParams as LinearLayout.LayoutParams).topMargin
-        )
+            "nothing sits above the message — no gap either",
+            0,
+            (slideMessage(h).layoutParams as LinearLayout.LayoutParams).topMargin)
     }
 
     // The cell's shape is fixed, so it is built once in onCreateViewHolder: bind only sets values,
@@ -417,14 +419,16 @@ class CarouselInAppViewTest {
     @Test
     fun recycledSlideWithoutActionDropsStaleClickListener() {
         val actions = mutableListOf<InAppAction>()
-        val view = carousel(
-            item(action = InAppAction.Url("https://a.example")),
-            item(action = null)
-        )
-        view.listener = object : InAppTemplateView.Listener {
-            override fun onAction(action: InAppAction) { actions += action }
-            override fun onClose() {}
-        }
+        val view =
+            carousel(item(action = InAppAction.Url("https://a.example")), item(action = null))
+        view.listener =
+            object : InAppTemplateView.Listener {
+                override fun onAction(action: InAppAction) {
+                    actions += action
+                }
+
+                override fun onClose() {}
+            }
 
         @Suppress("UNCHECKED_CAST")
         val adapter = findPager(view)!!.adapter as RecyclerView.Adapter<RecyclerView.ViewHolder>
@@ -436,12 +440,16 @@ class CarouselInAppViewTest {
 
         adapter.bindViewHolder(holder, 1)
         holder.itemView.performClick()
-        assertEquals("action-less slide on a recycled holder must not fire the neighbour's action", 1, actions.size)
+        assertEquals(
+            "action-less slide on a recycled holder must not fire the neighbour's action",
+            1,
+            actions.size)
         assertFalse("action-less slide must not stay clickable", holder.itemView.isClickable)
     }
 
     // iOS animateIn(card:backdrop:): the card scales up from 0.88 while the backdrop fades on its
-    // own. The scheduler is paused, or Robolectric runs the animation to completion inside animateIn().
+    // own. The scheduler is paused, or Robolectric runs the animation to completion inside
+    // animateIn().
     @Test
     fun entranceFadesTheBackdropAndScalesTheCard() {
         val view = carousel(item())
@@ -462,13 +470,15 @@ class CarouselInAppViewTest {
     // hardcoded false would scale the card for users who asked the system for no motion.
     @Test
     fun entranceUnderReduceMotionFadesTheCardWithoutScalingIt() {
-        Settings.Global.putFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        Settings.Global.putFloat(
+            activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         // Guards the fixture: with reduce motion off this would be a copy of the test above.
         assertTrue(ReduceMotionUtil.isReduceMotionEnabled(activity))
         val view = carousel(item())
         // The flag is captured in the constructor, so the scale can go back to normal now — left at
         // 0 every animator jumps straight to its end value and no entrance state is observable.
-        Settings.Global.putFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        Settings.Global.putFloat(
+            activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         activity.setContentView(view)
         val scheduler = Robolectric.getForegroundThreadScheduler()
 
@@ -516,29 +526,38 @@ class CarouselInAppViewTest {
     private fun adapter(view: CarouselInAppView) =
         findPager(view)!!.adapter as RecyclerView.Adapter<RecyclerView.ViewHolder>
 
-    private fun holder(view: CarouselInAppView) = adapter(view).createViewHolder(FrameLayout(activity), 0)
+    private fun holder(view: CarouselInAppView) =
+        adapter(view).createViewHolder(FrameLayout(activity), 0)
 
     private fun bind(view: CarouselInAppView, holder: RecyclerView.ViewHolder, position: Int) =
         adapter(view).bindViewHolder(holder, position)
 
     private fun slide(holder: RecyclerView.ViewHolder) = holder.itemView as FrameLayout
 
-    private fun slideImage(holder: RecyclerView.ViewHolder) = slide(holder).getChildAt(0) as ImageView
+    private fun slideImage(holder: RecyclerView.ViewHolder) =
+        slide(holder).getChildAt(0) as ImageView
 
     private fun slideScrim(holder: RecyclerView.ViewHolder): View = slide(holder).getChildAt(1)
 
-    private fun slideText(holder: RecyclerView.ViewHolder) = slide(holder).getChildAt(2) as LinearLayout
+    private fun slideText(holder: RecyclerView.ViewHolder) =
+        slide(holder).getChildAt(2) as LinearLayout
 
-    private fun slideTitle(holder: RecyclerView.ViewHolder) = slideText(holder).getChildAt(0) as TextView
+    private fun slideTitle(holder: RecyclerView.ViewHolder) =
+        slideText(holder).getChildAt(0) as TextView
 
-    private fun slideMessage(holder: RecyclerView.ViewHolder) = slideText(holder).getChildAt(1) as TextView
+    private fun slideMessage(holder: RecyclerView.ViewHolder) =
+        slideText(holder).getChildAt(1) as TextView
 
     private fun countCloses(view: CarouselInAppView): IntArray {
         val closes = intArrayOf(0)
-        view.listener = object : InAppTemplateView.Listener {
-            override fun onAction(action: InAppAction) {}
-            override fun onClose() { closes[0]++ }
-        }
+        view.listener =
+            object : InAppTemplateView.Listener {
+                override fun onAction(action: InAppAction) {}
+
+                override fun onClose() {
+                    closes[0]++
+                }
+            }
         return closes
     }
 
@@ -546,7 +565,9 @@ class CarouselInAppViewTest {
         if (root is ViewPager2) return root
         if (root is ViewGroup) {
             for (i in 0 until root.childCount) {
-                findPager(root.getChildAt(i))?.let { return it }
+                findPager(root.getChildAt(i))?.let {
+                    return it
+                }
             }
         }
         return null

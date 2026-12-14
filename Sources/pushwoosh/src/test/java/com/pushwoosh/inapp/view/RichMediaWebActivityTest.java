@@ -277,6 +277,63 @@ public class RichMediaWebActivityTest {
         verify(resourceWebView).animateClose(any());
     }
 
+    // Verifies that the JS header carries the hash of the shown resource.
+    @Test
+    public void successLoadingHtmlData_resourceWithMessageHash_injectsItIntoJsHeader() {
+        Resource hashed = new Resource("r-code", false).withMessageHash("hash-B");
+        RichMediaWebActivity activity = buildActivityWith(hashed);
+        activity.updateWebView(resourceWebView);
+
+        activity.successLoadingHtmlData(new HtmlData("code", "https://host/path", "<html><head></head></html>"));
+
+        ArgumentCaptor<String> htmlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(resourceWebView).loadDataWithBaseURL(any(), htmlCaptor.capture(), any(), any(), any());
+        Assert.assertTrue(htmlCaptor.getValue().contains("_message_hash: \"hash-B\""));
+    }
+
+    // Verifies that the same rich media delivered with another message hash replaces the shown resource.
+    @Test
+    public void onNewIntent_sameResourceOtherMessageHash_switchesToNewHash() {
+        Resource base = new Resource("r-code", false);
+        RichMediaWebActivity activity = buildActivityWith(base.withMessageHash("hash-A"));
+        Intent next = RichMediaWebActivity.createRichMediaIntent(
+                RuntimeEnvironment.getApplication(), base.withMessageHash("hash-B"));
+
+        activity.onNewIntent(next);
+
+        Resource shown = (Resource) WhiteboxHelper.getInternalState(activity, "resource");
+        Assert.assertEquals("hash-B", shown.getMessageHash());
+    }
+
+    // Verifies that a reopened rich media with another hash reloads the page and sends the show event with the new
+    // hash.
+    @Test
+    public void onNewIntent_sameResourceOtherMessageHash_reloadsPageAndSendsShowWithNewHash() {
+        Resource base = new Resource("r-code", false);
+        HtmlData html = new HtmlData("code", "https://host/path", "<html><head></head></html>");
+        RichMediaWebActivity activity = buildActivityWith(base.withMessageHash("hash-A"));
+        activity.updateWebView(resourceWebView);
+        activity.successLoadingHtmlData(html);
+        activity.onPageLoaded();
+        EventListener<InAppViewEvent> listener = EventListenerWrapper.spy();
+        EventBus.subscribe(InAppViewEvent.class, listener);
+        ResourceWebView reopenedWebView = org.mockito.Mockito.mock(ResourceWebView.class);
+
+        activity.onNewIntent(RichMediaWebActivity.createRichMediaIntent(
+                RuntimeEnvironment.getApplication(), base.withMessageHash("hash-B")));
+        activity.updateWebView(reopenedWebView);
+        activity.successLoadingHtmlData(html);
+        activity.onPageLoaded();
+        ShadowLooper.idleMainLooper();
+
+        ArgumentCaptor<String> htmlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(reopenedWebView).loadDataWithBaseURL(any(), htmlCaptor.capture(), any(), any(), any());
+        Assert.assertTrue(htmlCaptor.getValue().contains("_message_hash: \"hash-B\""));
+        ArgumentCaptor<InAppViewEvent> eventCaptor = ArgumentCaptor.forClass(InAppViewEvent.class);
+        verify(listener).onReceive(eventCaptor.capture());
+        Assert.assertEquals("hash-B", eventCaptor.getValue().getResource().getMessageHash());
+    }
+
     // Verifies that resourceChanged updates sound/mode/isSoundPlayed and replaces the in-app fragment.
     @Test
     public void resourceChanged_updatesStateAndReplacesFragment() {

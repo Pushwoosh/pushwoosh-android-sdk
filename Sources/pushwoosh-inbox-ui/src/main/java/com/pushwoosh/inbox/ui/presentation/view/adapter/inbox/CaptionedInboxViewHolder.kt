@@ -39,15 +39,16 @@ import com.pushwoosh.inbox.ui.presentation.view.style.ColorSchemeProvider
 import com.pushwoosh.inbox.ui.utils.parseToString
 
 /**
- * Captioned rich card: a hero image on top, title + date and body below,
- * with the message's round icon beside the caption and up to [MAX_BUTTONS]
- * inline CTA buttons. Mirrors the iOS PushwooshInboxKit captioned cell.
- * Selected for `displayType=captioned` or by the opt-in image/title
- * heuristic — see [InboxCardKind.resolve].
+ * Captioned rich card: a hero image on top, title + date and body below, with the message's round
+ * icon beside the caption and up to [MAX_BUTTONS] inline CTA buttons. Mirrors the iOS
+ * PushwooshInboxKit captioned cell. Selected for `displayType=captioned` or by the opt-in
+ * image/title heuristic — see [InboxCardKind.resolve].
  */
-class CaptionedInboxViewHolder(adapter: InboxAdapter,
-                               itemView: View,
-                               colorSchemeProvider: ColorSchemeProvider) : RichCardViewHolder(adapter, itemView, colorSchemeProvider) {
+class CaptionedInboxViewHolder(
+    adapter: InboxAdapter,
+    itemView: View,
+    colorSchemeProvider: ColorSchemeProvider
+) : RichCardViewHolder(adapter, itemView, colorSchemeProvider) {
 
     private val heroImageView: ImageView = itemView.findViewById(R.id.inboxCaptionedHeroImage)
     private val iconView: ImageView = itemView.findViewById(R.id.inboxCaptionedIcon)
@@ -72,10 +73,7 @@ class CaptionedInboxViewHolder(adapter: InboxAdapter,
         val iconUrl = InboxCardKind.resolveIconUrl(model, params)
         if (iconUrl != null && iconUrl != heroUrl) {
             iconView.visibility = View.VISIBLE
-            Glide.with(itemView.context)
-                    .load(iconUrl)
-                    .transform(CircleCrop())
-                    .into(iconView)
+            Glide.with(itemView.context).load(iconUrl).transform(CircleCrop()).into(iconView)
         } else {
             iconView.visibility = View.GONE
         }

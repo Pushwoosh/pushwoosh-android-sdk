@@ -26,76 +26,62 @@
 
 package com.pushwoosh.inbox.ui
 
-import android.content.res.ColorStateList
-import android.graphics.drawable.Drawable
 import android.graphics.Typeface
-import androidx.annotation.AnimRes
-import androidx.annotation.ColorRes
-import androidx.annotation.DrawableRes
+import android.graphics.drawable.Drawable
 import android.view.animation.Animation
+import androidx.annotation.AnimRes
+import androidx.annotation.DrawableRes
 import com.pushwoosh.inbox.ui.model.customizing.formatter.DefaultDateFormatter
 import com.pushwoosh.inbox.ui.model.customizing.formatter.InboxDateFormatter
 
 object PushwooshInboxStyle {
-    /**
-     * Use this property for clearing list animation {@link #listAnimationResource}
-     */
+    /** Use this property for clearing list animation {@link #listAnimationResource} */
     const val EMPTY_ANIMATION = -1
 
     /**
-     * Inbox message date format.
-     * By default used {@link com.pushwoosh.inbox.ui.model.customizing.formatter.InboxDateFormatter#DEFAULT_DATE_FORMAT} format
+     * Inbox message date format. By default used {@link
+     * com.pushwoosh.inbox.ui.model.customizing.formatter.InboxDateFormatter#DEFAULT_DATE_FORMAT}
+     * format
      */
     var dateFormatter: InboxDateFormatter = DefaultDateFormatter()
 
     /**
-     * When true, messages without an explicit `displayType` pick a rich card by the
-     * iOS-parity heuristic: image + title renders a captioned card, image alone renders
-     * a banner card. Off by default so existing inboxes keep their legacy row rendering;
-     * messages with an explicit `displayType` render as rich cards regardless of this flag.
+     * When true, messages without an explicit `displayType` pick a rich card by the iOS-parity
+     * heuristic: image + title renders a captioned card, image alone renders a banner card. Off by
+     * default so existing inboxes keep their legacy row rendering; messages with an explicit
+     * `displayType` render as rich cards regardless of this flag.
      */
     var richCardsHeuristicEnabled: Boolean = false
 
     /**
-     * When true, messages are marked read once they are on screen: after the list loads and when a scroll settles.
+     * When true, messages are marked read once they are on screen: after the list loads and when a
+     * scroll settles.
      */
     var automaticReadOnDisplay: Boolean = true
 
-    /**
-     * Item appearing animation. Set {@link #EMPTY_ANIMATION} for clear animation
-     */
-    @AnimRes
-    var listAnimationResource: Int = android.R.anim.slide_in_left
+    /** Item appearing animation. Set {@link #EMPTY_ANIMATION} for clear animation */
+    @AnimRes var listAnimationResource: Int = android.R.anim.slide_in_left
     var listAnimation: Animation? = null
 
     /**
-     * The icon shown near the message if there's no icon in push payload. If not specified, the app icon is used
+     * The icon shown near the message if there's no icon in push payload. If not specified, the app
+     * icon is used
      */
-    @DrawableRes
-    var defaultImageIcon: Int = -1
+    @DrawableRes var defaultImageIcon: Int = -1
     var defaultImageIconDrawable: Drawable? = null
 
-    /**
-     * The image which is displayed if an error occurs and the list of inbox messages is empty
-     */
-    var listErrorImage : Int = R.drawable.inbox_ic_error
-    var listErrorImageDrawable : Drawable? = null
+    /** The image which is displayed if an error occurs and the list of inbox messages is empty */
+    var listErrorImage: Int = R.drawable.inbox_ic_error
+    var listErrorImageDrawable: Drawable? = null
 
-    /**
-     * The error text which is displayed when an error occurs
-     */
+    /** The error text which is displayed when an error occurs */
     var listErrorMessage: CharSequence? = "It seems something went wrong. Please try again later!"
 
-    /**
-     * The image which is displayed if the list of inbox messages is empty
-     */
-    var listEmptyImage : Int = R.drawable.inbox_ic_empty
+    /** The image which is displayed if the list of inbox messages is empty */
+    var listEmptyImage: Int = R.drawable.inbox_ic_empty
 
-
-    var listEmptyImageDrawable : Drawable? = null
-    /**
-     * The text which is displayed if the list of inbox messages is empty
-     */
+    var listEmptyImageDrawable: Drawable? = null
+    /** The text which is displayed if the list of inbox messages is empty */
     var listEmptyText: CharSequence? = "Currently there are no messages in the Inbox."
 
     /**
@@ -114,9 +100,7 @@ object PushwooshInboxStyle {
      * leaves that attribute undefined falls through to android.R.attr.windowBackground.
      */
     var backgroundColor: Int? = null
-    /**
-     * The color of cell highlight. By default used AppCompat R.attr.colorControlHighlight
-     */
+    /** The color of cell highlight. By default used AppCompat R.attr.colorControlHighlight */
     var highlightColor: Int? = null
 
     /**
@@ -162,9 +146,7 @@ object PushwooshInboxStyle {
      */
     var readDateColor: Int? = null
 
-    /**
-     * The divider color. By default used Android android.R.attr.listDivider
-     */
+    /** The divider color. By default used Android android.R.attr.listDivider */
     var dividerColor: Int? = null
 
     /**
@@ -181,16 +163,11 @@ object PushwooshInboxStyle {
      */
     var barAccentColor: Int? = null
 
-    /**
-     * The toolbar title. Nothing else. Defaults to white.
-     */
+    /** The toolbar title. Nothing else. Defaults to white. */
     var barTextColor: Int? = null
 
-
-    /**
-     * The bar text title.
-     */
-    var barTitle : String? = null
+    /** The bar text title. */
+    var barTitle: String? = null
 
     /**
      * Controls whether the InboxFragment displays its own toolbar.
@@ -200,25 +177,16 @@ object PushwooshInboxStyle {
      */
     var showToolbar: Boolean? = null
 
+    /** The title text size. */
+    var titleTextSize: Float? = null
 
-    /**
-     * The title text size.
-     */
-    var titleTextSize : Float? = null
+    /** The description text size. */
+    var descriptionTextSize: Float? = null
 
-    /**
-     * The description text size.
-     */
-    var descriptionTextSize : Float? = null
+    /** The date text size. */
+    var dateTextSize: Float? = null
 
-    /**
-     * The date text size.
-     */
-    var dateTextSize : Float? = null
-
-    /**
-     * Set a custom title font.
-     */
+    /** Set a custom title font. */
     private var titleFont: Typeface? = null
 
     fun setTitleFont(typeface: Typeface) {
@@ -227,9 +195,7 @@ object PushwooshInboxStyle {
 
     internal fun getTitleFont(): Typeface? = titleFont
 
-    /**
-     * Set a custom date font.
-     */
+    /** Set a custom date font. */
     private var dateFont: Typeface? = null
 
     fun setDateFont(typeface: Typeface) {
@@ -238,9 +204,7 @@ object PushwooshInboxStyle {
 
     internal fun getDateFont(): Typeface? = dateFont
 
-    /**
-     * Set a custom description font.
-     */
+    /** Set a custom description font. */
     private var descriptionFont: Typeface? = null
 
     fun setDescriptionFont(typeface: Typeface) {

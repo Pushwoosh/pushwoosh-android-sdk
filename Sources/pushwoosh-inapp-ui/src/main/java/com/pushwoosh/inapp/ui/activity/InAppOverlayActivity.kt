@@ -16,16 +16,14 @@ import com.pushwoosh.internal.SdkScreen
 import com.pushwoosh.richmedia.RichMediaColorSchemeResolver
 
 /**
- * Shared translucent Activity hosting a blocking native in-app template. The message is
- * handed in as raw JSON and re-parsed here, so the hand-off survives process death and
- * configuration changes. Dismissal (close / action / back) advances the queue via
- * [InAppModule].
+ * Shared translucent Activity hosting a blocking native in-app template. The message is handed in
+ * as raw JSON and re-parsed here, so the hand-off survives process death and configuration changes.
+ * Dismissal (close / action / back) advances the queue via [InAppModule].
  *
- * A recreate (config change outside the manifest's configChanges list, or process death)
- * must not replay queue/analytics side effects: the dying instance would fire
- * onDismissed/onClosed and the new one didPresent/onShown, double-advancing the queue —
- * hence the [isChangingConfigurations] guard in [onDestroy] and the savedInstanceState
- * guard in [onCreate].
+ * A recreate (config change outside the manifest's configChanges list, or process death) must not
+ * replay queue/analytics side effects: the dying instance would fire onDismissed/onClosed and the
+ * new one didPresent/onShown, double-advancing the queue — hence the [isChangingConfigurations]
+ * guard in [onDestroy] and the savedInstanceState guard in [onCreate].
  */
 class InAppOverlayActivity : Activity(), SdkScreen {
 
@@ -33,25 +31,27 @@ class InAppOverlayActivity : Activity(), SdkScreen {
     private var rawJson: String? = null
     private var templateView: InAppTemplateView? = null
 
-    /** Latches the one-time dismissal so [onDestroy] reports it to the queue/analytics at most once. */
+    /**
+     * Latches the one-time dismissal so [onDestroy] reports it to the queue/analytics at most once.
+     */
     private var notifiedDismiss = false
 
     /**
      * Builds and shows the template, then fires the one-time "presented" side effects.
      *
-     * Re-parses the raw JSON handed in via the intent and asks [InAppViewFactory] to build
-     * the template view, finishing early (which releases the queue slot via [onDestroy]) if
-     * either step fails. The queue confirmation (`onPresentConfirmed`), delegate
-     * `didPresent` and analytics `onShown` run only on first creation
-     * (`savedInstanceState == null`), so a config-change recreate does not replay them.
+     * Re-parses the raw JSON handed in via the intent and asks [InAppViewFactory] to build the
+     * template view, finishing early (which releases the queue slot via [onDestroy]) if either step
+     * fails. The queue confirmation (`onPresentConfirmed`), delegate `didPresent` and analytics
+     * `onShown` run only on first creation (`savedInstanceState == null`), so a config-change
+     * recreate does not replay them.
      */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val message = InAppConfigParser.parse(
-            intent.getStringExtra(EXTRA_RAW_JSON),
-            RichMediaColorSchemeResolver.isCurrentSchemeDark(this)
-        )
+        val message =
+            InAppConfigParser.parse(
+                intent.getStringExtra(EXTRA_RAW_JSON),
+                RichMediaColorSchemeResolver.isCurrentSchemeDark(this))
         if (message == null) {
             finish()
             return
@@ -59,18 +59,22 @@ class InAppOverlayActivity : Activity(), SdkScreen {
         messageId = message.id
         rawJson = message.rawJson
 
-        val view = InAppViewFactory.create(this, message.layout, object : InAppTemplateView.Listener {
-            override fun onAction(action: InAppAction) {
-                if (action is InAppAction.Url) {
-                    InAppModule.delegate?.clickedAction(action.url, messageId)
-                    NativeInAppAnalytics.onClicked(rawJson)
-                    InAppActionDispatcher.open(this@InAppOverlayActivity, action)
-                }
-                close()
-            }
+        val view =
+            InAppViewFactory.create(
+                this,
+                message.layout,
+                object : InAppTemplateView.Listener {
+                    override fun onAction(action: InAppAction) {
+                        if (action is InAppAction.Url) {
+                            InAppModule.delegate?.clickedAction(action.url, messageId)
+                            NativeInAppAnalytics.onClicked(rawJson)
+                            InAppActionDispatcher.open(this@InAppOverlayActivity, action)
+                        }
+                        close()
+                    }
 
-            override fun onClose() = close()
-        })
+                    override fun onClose() = close()
+                })
         if (view == null) {
             finish()
             return
@@ -106,9 +110,8 @@ class InAppOverlayActivity : Activity(), SdkScreen {
     }
 
     /**
-     * Animates the template out and finishes; the dismissal side effects (queue advance,
-     * analytics) run in [onDestroy], not here. Reached from a close tap, an action tap, or
-     * back press.
+     * Animates the template out and finishes; the dismissal side effects (queue advance, analytics)
+     * run in [onDestroy], not here. Reached from a close tap, an action tap, or back press.
      */
     private fun close() {
         val view = templateView
@@ -119,11 +122,12 @@ class InAppOverlayActivity : Activity(), SdkScreen {
         view.animateOut { finish() }
     }
 
-    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-    override fun onBackPressed() = close()
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION") override fun onBackPressed() = close()
 
-    /** Programmatic dismissal from [com.pushwoosh.inapp.ui.PushwooshInAppUi.dismiss]; runs the
-     *  normal animated close path. */
+    /**
+     * Programmatic dismissal from [com.pushwoosh.inapp.ui.PushwooshInAppUi.dismiss]; runs the
+     * normal animated close path.
+     */
     internal fun dismissFromApi() = close()
 
     /** Finishes with no system transition — the template view runs its own exit animation. */
@@ -133,12 +137,12 @@ class InAppOverlayActivity : Activity(), SdkScreen {
     }
 
     /**
-     * Fires the one-time "dismissed" side effects: advances the queue via [InAppModule] and
-     * reports analytics `onClosed`.
+     * Fires the one-time "dismissed" side effects: advances the queue via [InAppModule] and reports
+     * analytics `onClosed`.
      *
-     * Skipped while [isChangingConfigurations], because a config-change recreate is not a
-     * real close and the Activity will come back — firing here would double-advance the
-     * queue. The [notifiedDismiss] latch guarantees the dismissal is reported at most once.
+     * Skipped while [isChangingConfigurations], because a config-change recreate is not a real
+     * close and the Activity will come back — firing here would double-advance the queue. The
+     * [notifiedDismiss] latch guarantees the dismissal is reported at most once.
      */
     override fun onDestroy() {
         super.onDestroy()
@@ -162,14 +166,13 @@ class InAppOverlayActivity : Activity(), SdkScreen {
          * cleared on a real destroy (not on a config-change recreate). `@Volatile` so the getter
          * can read it from any thread.
          */
-        @Volatile
-        internal var current: InAppOverlayActivity? = null
+        @Volatile internal var current: InAppOverlayActivity? = null
 
         /**
          * Builds the launch intent, carrying the message as raw JSON (re-parsed in [onCreate]).
          *
-         * [Intent.FLAG_ACTIVITY_NEW_TASK] is required because the presentation channel
-         * launches from the application context, not an Activity context.
+         * [Intent.FLAG_ACTIVITY_NEW_TASK] is required because the presentation channel launches
+         * from the application context, not an Activity context.
          */
         fun intent(context: Context, rawJson: String): Intent =
             Intent(context, InAppOverlayActivity::class.java)

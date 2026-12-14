@@ -28,11 +28,16 @@ package com.pushwoosh.inapp.network.model;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import com.pushwoosh.inapp.exception.ResourceParseException;
+import com.pushwoosh.inapp.view.config.ModalRichmediaConfig;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -41,6 +46,10 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -182,5 +191,72 @@ public class ResourceTest {
     @Test
     public void parseRichMedia_invalidInput_throws() {
         assertThrows(ResourceParseException.class, () -> Resource.parseRichMedia("not a json"));
+    }
+
+    // Verifies that withMessageHash returns a copy carrying the hash and every other field.
+    @Test
+    public void withMessageHash_copiesAllFieldsAndSetsHash() {
+        Map<String, Object> tags = new HashMap<>();
+        tags.put("k", "v");
+        Resource original = new Resource("r-code", "https://h/a.zip", "zipmd5", 42L, InAppLayout.TOP, tags, true, 7);
+        ModalRichmediaConfig config = new ModalRichmediaConfig();
+        original.setResourceModalConfig(config);
+
+        Resource copy = original.withMessageHash("hash-B");
+
+        assertEquals("hash-B", copy.getMessageHash());
+        assertEquals("r-code", copy.getCode());
+        assertEquals("https://h/a.zip", copy.getUrl());
+        assertEquals("zipmd5", copy.getHash());
+        assertEquals(42L, copy.getUpdated());
+        assertEquals(InAppLayout.TOP, copy.getLayout());
+        assertTrue(copy.isRequired());
+        assertEquals(7, copy.getPriority());
+        assertEquals("v", copy.getTags().get("k"));
+        assertSame(config, copy.getResourceModalConfig());
+    }
+
+    // Verifies that withMessageHash does not modify the receiver.
+    @Test
+    public void withMessageHash_returnsCopyAndLeavesOriginalUntouched() {
+        Resource original = new Resource("code1", false);
+        Resource copy = original.withMessageHash("hash-A");
+        assertNotSame(original, copy);
+        assertNull(original.getMessageHash());
+    }
+
+    // Verifies that an empty hash is normalized to no hash.
+    @Test
+    public void withMessageHash_emptyString_yieldsNull() {
+        assertNull(new Resource("code1", false).withMessageHash("").getMessageHash());
+    }
+
+    // Verifies that resources differing only in message hash are not equal.
+    @Test
+    public void equals_differentMessageHash_notEqual() {
+        Resource base = new Resource("r-code", "https://h/a.zip", null, 1L, InAppLayout.TOP, null, false, 0);
+        assertNotEquals(base.withMessageHash("hash-A"), base.withMessageHash("hash-B"));
+        assertNotEquals(base, base.withMessageHash("hash-A"));
+        assertEquals(base.withMessageHash("hash-A"), base.withMessageHash("hash-A"));
+        assertEquals(
+                base.withMessageHash("hash-A").hashCode(),
+                base.withMessageHash("hash-A").hashCode());
+    }
+
+    // Verifies that the hash survives Java serialization (intent extras, saved state).
+    @Test
+    public void serialization_roundTrip_keepsMessageHash() throws Exception {
+        Resource restored = roundTrip(new Resource("r-code", false).withMessageHash("hash-B"));
+        assertEquals("hash-B", restored.getMessageHash());
+    }
+
+    private static Resource roundTrip(Resource resource) throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(resource);
+        }
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            return (Resource) in.readObject();
+        }
     }
 }

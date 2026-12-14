@@ -5,7 +5,8 @@ import android.telecom.Connection
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
-// Records the routes requested from Telecom; Robolectric has no Telecom behind Connection.setAudioRoute.
+// Records the routes requested from Telecom; Robolectric has no Telecom behind
+// Connection.setAudioRoute.
 @Implements(Connection::class)
 class ShadowRouteRecordingConnection {
     val requestedRoutes = mutableListOf<Int>()

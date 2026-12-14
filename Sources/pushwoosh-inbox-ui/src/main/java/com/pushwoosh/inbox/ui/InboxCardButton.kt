@@ -31,30 +31,47 @@ import androidx.annotation.ColorInt
 import com.pushwoosh.inbox.data.InboxButton
 import com.pushwoosh.inbox.data.InboxButtonAction
 import com.pushwoosh.inbox.data.InboxMessage
-import com.pushwoosh.inbox.ui.presentation.view.adapter.inbox.InboxCardKind
 import com.pushwoosh.inbox.internal.data.InboxButtonParser
+import com.pushwoosh.inbox.ui.presentation.view.adapter.inbox.InboxCardKind
 import org.json.JSONObject
 
 /**
- * An inline CTA button rendered inside a rich inbox card, mirroring the iOS
- * PushwooshInboxButton contract. Buttons arrive from the server inside
- * `actionParams["buttons"]` (at the root, inside `u` as a dict, or inside `u`
- * as a JSON-encoded string) and are decoded by [decode]. Buttons configured in the
- * Control Panel carry a non-null [id] and optional server colors (ARGB ints).
+ * An inline CTA button rendered inside a rich inbox card, mirroring the iOS PushwooshInboxButton
+ * contract. Buttons arrive from the server inside `actionParams["buttons"]` (at the root, inside
+ * `u` as a dict, or inside `u` as a JSON-encoded string) and are decoded by [decode]. Buttons
+ * configured in the Control Panel carry a non-null [id] and optional server colors (ARGB ints). A
+ * button without [backgroundColor] and with [borderColor] is drawn as an outline; with both it is
+ * filled and bordered. Buttons without an [id] never have a border. For a server button,
+ * [Action.OpenUrl.url] is the final link: the button's Android link when the server sent a valid
+ * one, otherwise its common link.
+ *
+ * [data] is the app data the server sent for the button, whatever its action: the SDK opens the
+ * link or copies the text itself and the app reads the data from the tapped button in
+ * [OnInboxButtonClickListener]. It is the main way to get the data of a server button;
+ * [Action.Custom.payload] still carries the data of a custom button (an empty object when the
+ * server sent none). [data] is null when the server sent no data and for buttons without an [id].
  */
-class InboxCardButton @JvmOverloads constructor(
+class InboxCardButton
+@JvmOverloads
+constructor(
     val title: String,
     val action: Action,
     val id: String? = null,
     @ColorInt val textColor: Int? = null,
-    @ColorInt val backgroundColor: Int? = null
+    @ColorInt val backgroundColor: Int? = null,
+    @ColorInt val borderColor: Int? = null,
+    val data: JSONObject? = null
 ) {
 
     sealed class Action {
         class OpenUrl(val url: String) : Action()
+
         class Copy(val text: String) : Action()
+
         object Dismiss : Action()
+
         object MarkRead : Action()
+
         class Custom(val payload: JSONObject) : Action()
     }
 
@@ -73,27 +90,38 @@ class InboxCardButton @JvmOverloads constructor(
         }
 
         private fun fromServer(button: InboxButton): InboxCardButton {
-            val action = when (button.action) {
-                InboxButtonAction.OPEN -> Action.OpenUrl(button.url.orEmpty())
-                InboxButtonAction.COPY -> Action.Copy(button.copyText.orEmpty())
-                else -> Action.Custom(button.data ?: JSONObject())
-            }
-            return InboxCardButton(button.title, action, button.id, button.textColor, button.backgroundColor)
+            val data = button.data
+            val action =
+                when (button.action) {
+                    InboxButtonAction.OPEN -> Action.OpenUrl(button.url.orEmpty())
+                    InboxButtonAction.COPY -> Action.Copy(button.copyText.orEmpty())
+                    else -> Action.Custom(data ?: JSONObject())
+                }
+            return InboxCardButton(
+                button.title,
+                action,
+                button.id,
+                button.textColor,
+                button.backgroundColor,
+                button.borderColor,
+                data)
         }
 
         internal fun decode(params: JSONObject?): List<InboxCardButton> {
             if (params == null) {
                 return emptyList()
             }
-            params.optJSONArray("buttons")?.let { return parse(it) }
-            return InboxCardKind.readU(params)?.optJSONArray("buttons")?.let { parse(it) } ?: emptyList()
+            params.optJSONArray("buttons")?.let {
+                return parse(it)
+            }
+            return InboxCardKind.readU(params)?.optJSONArray("buttons")?.let { parse(it) }
+                ?: emptyList()
         }
 
         /**
-         * `false` for schemes that must never be handed to the system from
-         * untrusted card content: local/script payloads (`file`, `javascript`,
-         * `data`) and `intent` (arbitrary component targeting). Deep links and
-         * web/mail/tel/sms pass through — same policy as the iOS cell.
+         * `false` for schemes that must never be handed to the system from untrusted card content:
+         * local/script payloads (`file`, `javascript`, `data`) and `intent` (arbitrary component
+         * targeting). Deep links and web/mail/tel/sms pass through — same policy as the iOS cell.
          */
         @JvmStatic
         fun isSafeUrl(url: String): Boolean {

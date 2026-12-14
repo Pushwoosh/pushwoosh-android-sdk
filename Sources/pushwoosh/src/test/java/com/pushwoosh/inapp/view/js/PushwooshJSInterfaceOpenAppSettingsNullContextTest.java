@@ -74,7 +74,7 @@ public class PushwooshJSInterfaceOpenAppSettingsNullContextTest {
         // The actually-nullable value: WeakReference<Context>.get() returns null.
         platformModuleStatic.when(AndroidPlatformModule::getApplicationContext).thenReturn(null);
 
-        jsInterface = new PushwooshJSInterface(jsCallbackMock, webViewMock, null, null, null);
+        jsInterface = new PushwooshJSInterface(jsCallbackMock, webViewMock, null, null);
     }
 
     @After

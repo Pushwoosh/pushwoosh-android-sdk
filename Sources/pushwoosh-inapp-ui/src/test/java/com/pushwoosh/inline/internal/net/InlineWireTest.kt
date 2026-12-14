@@ -33,7 +33,8 @@ class InlineWireTest {
         NetworkModule.setRequestManager(null)
     }
 
-    // Verifies that getInlineBanners is flat, asks both formats with nativeVersion 1 and goes under api/v2/device-api.
+    // Verifies that getInlineBanners is flat, asks both formats with nativeVersion 1 and goes under
+    // api/v2/device-api.
     @Test
     fun testBannersRequestBody() {
         val request = GetInlineBannersRequest(listOf("a", "b"), null)
@@ -47,20 +48,24 @@ class InlineWireTest {
         assertEquals(1, body.getInt("nativeVersion"))
     }
 
-    // Verifies that an override URL disables the api path so the request goes to the override root as is.
+    // Verifies that an override URL disables the api path so the request goes to the override root
+    // as is.
     @Test
     fun testOverrideUrlDisablesApiPath() {
         assertNull(GetInlineBannersRequest(listOf("a"), "http://10.0.2.2:9595/").apiPath)
         assertNull(TrackInlineEventRequest(JSONObject(), apiPathMode = false).apiPath)
-        assertEquals("api/v2/device-api/", TrackInlineEventRequest(JSONObject(), apiPathMode = true).apiPath)
+        assertEquals(
+            "api/v2/device-api/", TrackInlineEventRequest(JSONObject(), apiPathMode = true).apiPath)
     }
 
     // Verifies that a track event keeps its own userId/application over the base fields.
     @Test
     fun testTrackEventFieldsOverrideBaseFields() {
-        val event = JSONObject().put("userId", "previous").put("application", "OLDAPP").put("type", "show")
+        val event =
+            JSONObject().put("userId", "previous").put("application", "OLDAPP").put("type", "show")
         val request = TrackInlineEventRequest(event, apiPathMode = true)
-        val base = JSONObject().put("userId", "current").put("application", "NEWAPP").put("hwid", "h")
+        val base =
+            JSONObject().put("userId", "current").put("application", "NEWAPP").put("hwid", "h")
 
         request.paramsOver(base)
 
@@ -70,7 +75,8 @@ class InlineWireTest {
         assertEquals("h", base.getString("hwid"))
     }
 
-    // Verifies that a queued event resolves its host by the application it was recorded for, not the current one.
+    // Verifies that a queued event resolves its host by the application it was recorded for, not
+    // the current one.
     @Test
     fun testTrackEventHostFollowsItsOwnApplication() {
         Mockito.mockStatic(RepositoryModule::class.java).use { repo ->
@@ -78,10 +84,19 @@ class InlineWireTest {
             val appCode = Mockito.mock(PreferenceStringValue::class.java)
             Mockito.`when`(appCode.get()).thenReturn("NEWAPP")
             Mockito.`when`(prefs.applicationId()).thenReturn(appCode)
-            repo.`when`<RegistrationPrefs>(RepositoryModule::getRegistrationPreferences).thenReturn(prefs)
+            repo
+                .`when`<RegistrationPrefs>(RepositoryModule::getRegistrationPreferences)
+                .thenReturn(prefs)
 
-            assertEquals("OLDAPP", TrackInlineEventRequest(JSONObject().put("application", "OLDAPP"), apiPathMode = true).applicationCode)
-            assertEquals("NEWAPP", TrackInlineEventRequest(JSONObject().put("type", "show"), apiPathMode = true).applicationCode)
+            assertEquals(
+                "OLDAPP",
+                TrackInlineEventRequest(
+                        JSONObject().put("application", "OLDAPP"), apiPathMode = true)
+                    .applicationCode)
+            assertEquals(
+                "NEWAPP",
+                TrackInlineEventRequest(JSONObject().put("type", "show"), apiPathMode = true)
+                    .applicationCode)
         }
     }
 
@@ -96,12 +111,15 @@ class InlineWireTest {
         assertEquals("APP-1", request.sentAppCode)
     }
 
-    // Verifies that the manifest override is trimmed, gets a trailing slash, and blank means absent.
+    // Verifies that the manifest override is trimmed, gets a trailing slash, and blank means
+    // absent.
     @Test
     fun testInlineUrlFromManifest() {
-        fun bundle(value: String?) = Bundle().apply { if (value != null) putString("com.pushwoosh.inline_url", value) }
+        fun bundle(value: String?) =
+            Bundle().apply { if (value != null) putString("com.pushwoosh.inline_url", value) }
 
-        assertEquals("http://10.0.2.2:9595/", InlineEndpoint.overrideUrl(bundle(" http://10.0.2.2:9595 ")))
+        assertEquals(
+            "http://10.0.2.2:9595/", InlineEndpoint.overrideUrl(bundle(" http://10.0.2.2:9595 ")))
         assertEquals("http://h/p/", InlineEndpoint.overrideUrl(bundle("http://h/p/")))
         assertNull(InlineEndpoint.overrideUrl(bundle("  ")))
         assertNull(InlineEndpoint.overrideUrl(bundle(null)))
@@ -115,7 +133,8 @@ class InlineWireTest {
             PushwooshInlineException.ENDPOINT_UNAVAILABLE,
             mapFailure(RequestBlockedException("blocked")).code,
         )
-        assertEquals(PushwooshInlineException.OTHER, mapFailure(ConnectionException("offline", 0, 0)).code)
+        assertEquals(
+            PushwooshInlineException.OTHER, mapFailure(ConnectionException("offline", 0, 0)).code)
     }
 
     // Verifies that an answer without a slots object is code 4.
@@ -141,7 +160,8 @@ class InlineWireTest {
             (result as InlineFetchResult.Failure).error.code,
         )
 
-        NetworkModule.setRequestManager(AnsweringRequestManager(JSONObject("""{"slots":{"a":null}}""")))
+        NetworkModule.setRequestManager(
+            AnsweringRequestManager(JSONObject("""{"slots":{"a":null}}""")))
         CoreInlineTransport { null }.fetch(listOf("a")) { result = it }
         assertTrue((result as InlineFetchResult.Success).slots.has("a"))
     }
@@ -160,8 +180,9 @@ class InlineWireTest {
             callback: Callback<Response, NetworkException>,
         ) = Unit
 
-        override fun <Response> sendRequestSync(request: PushRequest<Response>): Result<Response, NetworkException> =
-            error("unused")
+        override fun <Response> sendRequestSync(
+            request: PushRequest<Response>
+        ): Result<Response, NetworkException> = error("unused")
 
         override fun updateBaseUrl(baseUrl: String?) = false
 
@@ -176,7 +197,8 @@ class InlineWireTest {
         ) = callback.process(Result.fromData(request.parseResponse(answer)))
     }
 
-    private class FailingRequestManager(private val error: NetworkException) : StubRequestManager() {
+    private class FailingRequestManager(private val error: NetworkException) :
+        StubRequestManager() {
         override fun <Response> sendRequest(
             request: PushRequest<Response>,
             baseUrl: String?,

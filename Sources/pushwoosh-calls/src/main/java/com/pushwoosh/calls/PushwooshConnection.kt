@@ -13,9 +13,9 @@ import com.pushwoosh.internal.utils.PWLog
 /**
  * Represents a VoIP call connection managed by Android Telecom Framework.
  *
- * This class handles the lifecycle of a single VoIP call and delegates business logic
- * to [CallEventListener]. Methods are called by Android Telecom Framework when user
- * interacts with the call (answer, reject, disconnect) or by [PushwooshCallReceiver].
+ * This class handles the lifecycle of a single VoIP call and delegates business logic to
+ * [CallEventListener]. Methods are called by Android Telecom Framework when user interacts with the
+ * call (answer, reject, disconnect) or by [PushwooshCallReceiver].
  *
  * Lifecycle states: RINGING → ACTIVE → DISCONNECTED
  */
@@ -38,22 +38,24 @@ class PushwooshConnection(private val callEventListener: CallEventListener) : Co
     internal fun requestSpeaker(on: Boolean) {
         val state = callAudioState
         val currentRoute = state?.route
-        val route = if (on) {
-            if (currentRoute != null && currentRoute != CallAudioState.ROUTE_SPEAKER) {
-                routeBeforeSpeaker = currentRoute
+        val route =
+            if (on) {
+                if (currentRoute != null && currentRoute != CallAudioState.ROUTE_SPEAKER) {
+                    routeBeforeSpeaker = currentRoute
+                }
+                CallAudioState.ROUTE_SPEAKER
+            } else {
+                val supportedRoutes = state?.supportedRouteMask ?: 0
+                listOfNotNull(
+                        currentRoute,
+                        routeBeforeSpeaker,
+                        CallAudioState.ROUTE_EARPIECE,
+                        CallAudioState.ROUTE_WIRED_HEADSET,
+                        CallAudioState.ROUTE_BLUETOOTH)
+                    .firstOrNull {
+                        it != CallAudioState.ROUTE_SPEAKER && supportedRoutes and it != 0
+                    } ?: CallAudioState.ROUTE_EARPIECE
             }
-            CallAudioState.ROUTE_SPEAKER
-        } else {
-            val supportedRoutes = state?.supportedRouteMask ?: 0
-            listOfNotNull(
-                currentRoute,
-                routeBeforeSpeaker,
-                CallAudioState.ROUTE_EARPIECE,
-                CallAudioState.ROUTE_WIRED_HEADSET,
-                CallAudioState.ROUTE_BLUETOOTH
-            ).firstOrNull { it != CallAudioState.ROUTE_SPEAKER && supportedRoutes and it != 0 }
-                ?: CallAudioState.ROUTE_EARPIECE
-        }
         PWLog.info(TAG, "Audio route requested: ${CallAudioState.audioRouteToString(route)}")
         setAudioRoute(route)
     }
@@ -66,8 +68,7 @@ class PushwooshConnection(private val callEventListener: CallEventListener) : Co
         PWLog.info(
             TAG,
             "Call audio state: muted=${state.isMuted}, route=${CallAudioState.audioRouteToString(state.route)}, " +
-                "supported=${CallAudioState.audioRouteToString(state.supportedRouteMask)}"
-        )
+                "supported=${CallAudioState.audioRouteToString(state.supportedRouteMask)}")
 
         val listener = callEventListener as? CallAudioStateListener ?: return
         try {

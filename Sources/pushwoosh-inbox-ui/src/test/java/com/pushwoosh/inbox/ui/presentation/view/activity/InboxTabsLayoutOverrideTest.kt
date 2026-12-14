@@ -24,7 +24,6 @@
  * WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-
 package com.pushwoosh.inbox.ui.presentation.view.activity
 
 import android.view.View
@@ -55,13 +54,14 @@ import org.robolectric.annotation.LooperMode
 @LooperMode(LooperMode.Mode.LEGACY)
 class InboxTabsLayoutOverrideTest {
 
-    private val tabs = InboxTabs("All", listOf(InboxTab("bills", "Bills"), InboxTab("promos", "Promos")))
+    private val tabs =
+        InboxTabs("All", listOf(InboxTab("bills", "Bills"), InboxTab("promos", "Promos")))
 
-    private val messages = listOf(
-        fakeInboxMessage(code = "b1", message = "September statement", tabId = "bills"),
-        fakeInboxMessage(code = "p1", message = "Autumn sale", tabId = "promos"),
-        fakeInboxMessage(code = "n1", message = "Welcome", tabId = null)
-    )
+    private val messages =
+        listOf(
+            fakeInboxMessage(code = "b1", message = "September statement", tabId = "bills"),
+            fakeInboxMessage(code = "p1", message = "Autumn sale", tabId = "promos"),
+            fakeInboxMessage(code = "n1", message = "Welcome", tabId = null))
 
     @After
     fun tearDown() {
@@ -72,7 +72,9 @@ class InboxTabsLayoutOverrideTest {
     @Test
     fun layoutWithoutThePanel_showsTheWholeFeed() {
         withInbox(messages, tabs) { activity, _ ->
-            assertNull("the fixture must be the layout in play", activity.findViewById<View>(R.id.inboxTabLayout))
+            assertNull(
+                "the fixture must be the layout in play",
+                activity.findViewById<View>(R.id.inboxTabLayout))
             assertEquals(View.VISIBLE, activity.recycler().visibility)
             assertEquals(listOf("b1", "n1", "p1"), activity.adapterCodes().sorted())
         }

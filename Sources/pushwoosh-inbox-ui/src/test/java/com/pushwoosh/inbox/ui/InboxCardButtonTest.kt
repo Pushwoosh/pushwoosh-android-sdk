@@ -36,10 +36,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Mirrors the iOS PushwooshInboxButton decode contract: buttons arrive in
- * `actionParams["buttons"]` (root, `u` dict, or `u` as a JSON-encoded string);
- * a button needs a non-empty title; the action resolves as explicit
- * `dismiss`/`markRead` token first, then a scheme-carrying `url`, else custom.
+ * Mirrors the iOS PushwooshInboxButton decode contract: buttons arrive in `actionParams["buttons"]`
+ * (root, `u` dict, or `u` as a JSON-encoded string); a button needs a non-empty title; the action
+ * resolves as explicit `dismiss`/`markRead` token first, then a scheme-carrying `url`, else custom.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -66,13 +65,16 @@ class InboxCardButtonTest {
 
     @Test
     fun decode_buttonsInUJsonString() {
-        val m = msg("""{"u":"{\"buttons\":[{\"title\":\"Open\",\"url\":\"https://x.example/a\"}]}"}""")
+        val m =
+            msg("""{"u":"{\"buttons\":[{\"title\":\"Open\",\"url\":\"https://x.example/a\"}]}"}""")
         assertEquals(1, InboxCardButton.decode(m).size)
     }
 
     @Test
     fun decode_missingOrEmptyTitle_isSkipped() {
-        val m = msg("""{"buttons":[{"url":"https://x.example/a"},{"title":"","url":"https://x.example/b"},{"title":"OK"}]}""")
+        val m =
+            msg(
+                """{"buttons":[{"url":"https://x.example/a"},{"title":"","url":"https://x.example/b"},{"title":"OK"}]}""")
         val buttons = InboxCardButton.decode(m)
         assertEquals(1, buttons.size)
         assertEquals("OK", buttons[0].title)
@@ -89,7 +91,9 @@ class InboxCardButtonTest {
 
     @Test
     fun action_explicitTokensWinOverUrl() {
-        val m = msg("""{"buttons":[
+        val m =
+            msg(
+                """{"buttons":[
             {"title":"Close","action":"dismiss","url":"https://x.example/ignored"},
             {"title":"Read","action":"markRead"}
         ]}""")
@@ -100,7 +104,9 @@ class InboxCardButtonTest {
 
     @Test
     fun action_tokenIsCaseInsensitive() {
-        val m = msg("""{"buttons":[{"title":"Read","action":"MARKREAD"},{"title":"Close","action":"Dismiss"}]}""")
+        val m =
+            msg(
+                """{"buttons":[{"title":"Read","action":"MARKREAD"},{"title":"Close","action":"Dismiss"}]}""")
         val buttons = InboxCardButton.decode(m)
         assertTrue(buttons[0].action is InboxCardButton.Action.MarkRead)
         assertTrue(buttons[1].action is InboxCardButton.Action.Dismiss)
@@ -135,14 +141,25 @@ class InboxCardButtonTest {
 
     @Test
     fun isSafeUrl_blocksLocalAndScriptSchemes() {
-        for (bad in listOf("file:///etc/passwd", "javascript:alert(1)", "data:text/html,x", "intent://scan/#Intent;end")) {
+        for (bad in
+            listOf(
+                "file:///etc/passwd",
+                "javascript:alert(1)",
+                "data:text/html,x",
+                "intent://scan/#Intent;end")) {
             assertFalse(bad, InboxCardButton.isSafeUrl(bad))
         }
     }
 
     @Test
     fun isSafeUrl_allowsDeepLinksAndWeb() {
-        for (ok in listOf("https://x.example/a", "http://x.example", "myapp://path", "mailto:a@b.c", "tel:+123")) {
+        for (ok in
+            listOf(
+                "https://x.example/a",
+                "http://x.example",
+                "myapp://path",
+                "mailto:a@b.c",
+                "tel:+123")) {
             assertTrue(ok, InboxCardButton.isSafeUrl(ok))
         }
     }
@@ -151,29 +168,35 @@ class InboxCardButtonTest {
 
     @Test
     fun decode_serverButtons_carryIdColorsAndActions() {
-        val buttons = InboxCardButton.decode(fakeInboxMessage(buttons = serverButtons(THREE_SERVER_BUTTONS)))
+        val buttons =
+            InboxCardButton.decode(fakeInboxMessage(buttons = serverButtons(THREE_SERVER_BUTTONS)))
 
         assertEquals(listOf("0", "1", "2"), buttons.map { it.id })
         val copy = buttons[0].action as InboxCardButton.Action.Copy
         assertEquals("WEEKEND20", copy.text)
         assertEquals(0xFFFFFFFF.toInt(), buttons[0].textColor)
         assertEquals(0xFF1A73E8.toInt(), buttons[0].backgroundColor)
-        assertEquals("https://example.com/catalog", (buttons[1].action as InboxCardButton.Action.OpenUrl).url)
-        assertEquals("1d", (buttons[2].action as InboxCardButton.Action.Custom).payload.getString("remind"))
+        assertEquals(
+            "https://example.com/catalog",
+            (buttons[1].action as InboxCardButton.Action.OpenUrl).url)
+        assertEquals(
+            "1d", (buttons[2].action as InboxCardButton.Action.Custom).payload.getString("remind"))
     }
 
     @Test
     fun decode_allServerButtonsInvalid_drawsNothing() {
-        val m = fakeInboxMessage(
-            actionParams = """{"u":{"buttons":[{"id":"0","title":"A","action":"copy"}]}}""",
-            buttons = emptyList()
-        )
+        val m =
+            fakeInboxMessage(
+                actionParams = """{"u":{"buttons":[{"id":"0","title":"A","action":"copy"}]}}""",
+                buttons = emptyList())
         assertTrue(InboxCardButton.decode(m).isEmpty())
     }
 
     @Test
     fun decode_oldButtons_unchanged() {
-        val buttons = InboxCardButton.decode(msg("""{"buttons":[{"title":"Open","url":"https://x.example/a"}]}"""))
+        val buttons =
+            InboxCardButton.decode(
+                msg("""{"buttons":[{"title":"Open","url":"https://x.example/a"}]}"""))
 
         assertEquals(1, buttons.size)
         assertEquals("Open", buttons[0].title)

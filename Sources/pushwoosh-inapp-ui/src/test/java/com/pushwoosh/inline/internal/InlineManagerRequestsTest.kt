@@ -2,6 +2,8 @@ package com.pushwoosh.inline.internal
 
 import com.pushwoosh.inline.PushwooshInlineException
 import com.pushwoosh.inline.internal.store.InlineStore
+import java.io.File
+import java.util.concurrent.Executor
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,15 +17,12 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.LooperMode
-import java.io.File
-import java.util.concurrent.Executor
 
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.LEGACY)
 class InlineManagerRequestsTest {
 
-    @get:Rule
-    val folder = TemporaryFolder()
+    @get:Rule val folder = TemporaryFolder()
 
     private lateinit var clock: FakeClock
     private lateinit var scheduler: FakeScheduler
@@ -40,14 +39,20 @@ class InlineManagerRequestsTest {
         identity = FakeIdentity()
         transport = FakeTransport()
         listener = RecordingListener()
-        store = InlineStore(File(folder.root, "pushwoosh/inline-banners.json"), clock, scheduler, Executor { it.run() })
+        store =
+            InlineStore(
+                File(folder.root, "pushwoosh/inline-banners.json"),
+                clock,
+                scheduler,
+                Executor { it.run() })
         manager = InlineManager(store, transport, FakeEventSink(), identity, clock, scheduler)
         manager.listener = listener
     }
 
-    private fun slots(vararg entries: Pair<String, Any?>): JSONObject = JSONObject().apply {
-        for ((slotId, banner) in entries) put(slotId, banner ?: JSONObject.NULL)
-    }
+    private fun slots(vararg entries: Pair<String, Any?>): JSONObject =
+        JSONObject().apply {
+            for ((slotId, banner) in entries) put(slotId, banner ?: JSONObject.NULL)
+        }
 
     private fun request(vararg ids: String): MutableList<Int?> {
         val codes = mutableListOf<Int?>()
@@ -55,9 +60,13 @@ class InlineManagerRequestsTest {
         return codes
     }
 
-    /** Puts [banners] into their slots through an event answer of the current user, as the server would. */
+    /**
+     * Puts [banners] into their slots through an event answer of the current user, as the server
+     * would.
+     */
     private fun putBanners(vararg banners: Pair<String, JSONObject>) {
-        manager.onEventAnswer(JSONObject().put("slots", slots(*banners)), identity.userId, identity.appCode)
+        manager.onEventAnswer(
+            JSONObject().put("slots", slots(*banners)), identity.userId, identity.appCode)
     }
 
     // Verifies that with no known slots nothing is requested on session start.
@@ -101,7 +110,8 @@ class InlineManagerRequestsTest {
         assertEquals(listOf(listOf("a"), listOf("a")), transport.calls)
     }
 
-    // Verifies that new slot views within 0.5 s share one request and a cached slot is not requested on appear.
+    // Verifies that new slot views within 0.5 s share one request and a cached slot is not
+    // requested on appear.
     @Test
     fun testNewSlotViewsShareOneRequest() {
         manager.onForeground()
@@ -120,13 +130,16 @@ class InlineManagerRequestsTest {
         assertEquals(listOf("a", "b", "cached"), store.knownSlots())
     }
 
-    // Verifies the manual request error codes and order: empty → 1, 11 slots → 1 (slots not remembered), unconfirmed → 5 (slots remembered, no token spent), 6th call → 3 without network.
+    // Verifies the manual request error codes and order: empty → 1, 11 slots → 1 (slots not
+    // remembered), unconfirmed → 5 (slots remembered, no token spent), 6th call → 3 without
+    // network.
     @Test
     fun testManualRequestErrorsAndOrder() {
         manager.onForeground()
 
         assertEquals(listOf(PushwooshInlineException.INVALID_ARGUMENT), request("", ""))
-        assertEquals(listOf(PushwooshInlineException.INVALID_ARGUMENT), request(*Array(11) { "x$it" }))
+        assertEquals(
+            listOf(PushwooshInlineException.INVALID_ARGUMENT), request(*Array(11) { "x$it" }))
         assertTrue(store.knownSlots().isEmpty())
 
         identity.userId = "u2"
@@ -176,7 +189,8 @@ class InlineManagerRequestsTest {
         assertTrue(listener.updates.isEmpty())
     }
 
-    // Verifies that the answer fills requested slots, empties the rest, ignores unrequested keys and notifies the listener only for changed slots.
+    // Verifies that the answer fills requested slots, empties the rest, ignores unrequested keys
+    // and notifies the listener only for changed slots.
     @Test
     fun testResponseFillsSlotsAndEmptiesTheRest() {
         manager.onForeground()
@@ -185,7 +199,9 @@ class InlineManagerRequestsTest {
         listener.updates.clear()
 
         request("a", "b", "c", "d")
-        transport.answer(1, slots("a" to nativeBanner("b1"), "c" to controlBanner("c1"), "z" to nativeBanner("bz")))
+        transport.answer(
+            1,
+            slots("a" to nativeBanner("b1"), "c" to controlBanner("c1"), "z" to nativeBanner("bz")))
 
         assertEquals("b1", store.banner("a")?.bannerId)
         assertNull(store.banner("b"))
@@ -195,7 +211,8 @@ class InlineManagerRequestsTest {
         assertEquals(listOf("b" to null, "c" to null), listener.updates)
     }
 
-    // Verifies that a non-object banner value empties only its slot while the other requested slot applies.
+    // Verifies that a non-object banner value empties only its slot while the other requested slot
+    // applies.
     @Test
     fun testNonObjectBannerEmptiesOnlyItsSlot() {
         manager.onForeground()
@@ -208,7 +225,8 @@ class InlineManagerRequestsTest {
         assertEquals("b1", store.banner("b")?.bannerId)
     }
 
-    // Verifies that a failed request keeps banners and the slot is requested again on the next appear / network back.
+    // Verifies that a failed request keeps banners and the slot is requested again on the next
+    // appear / network back.
     @Test
     fun testFailedRequestIsRepeatedWhenSlotShowsAgainOrNetworkBack() {
         manager.onForeground()
@@ -236,7 +254,8 @@ class InlineManagerRequestsTest {
         assertEquals(listOf("a", "b"), transport.calls[3])
     }
 
-    // Verifies that an answer of the previous user arriving after a confirmed change is dropped and the new user's request still applies.
+    // Verifies that an answer of the previous user arriving after a confirmed change is dropped and
+    // the new user's request still applies.
     @Test
     fun testDroppedAnswerOfPreviousUserKeepsNewUserRequestInFlight() {
         manager.onForeground()
@@ -251,7 +270,8 @@ class InlineManagerRequestsTest {
         assertEquals(listOf("a" to "new"), listener.updates)
     }
 
-    // Verifies that a confirmed user change clears the previous user's banners (didUpdate null) and requests known slots.
+    // Verifies that a confirmed user change clears the previous user's banners (didUpdate null) and
+    // requests known slots.
     @Test
     fun testUserChangeReplacesPreviousUserBanners() {
         manager.onForeground()
@@ -272,7 +292,8 @@ class InlineManagerRequestsTest {
         assertEquals("b2", store.banner("a")?.bannerId)
     }
 
-    // Verifies that before the hwid exists nothing is requested, and the first known owner is adopted without an unconfirmed user change.
+    // Verifies that before the hwid exists nothing is requested, and the first known owner is
+    // adopted without an unconfirmed user change.
     @Test
     fun testOwnerUnknownUntilHwidArrivesOpensNoUserChangeWindow() {
         identity.userId = null
@@ -297,15 +318,22 @@ class InlineManagerRequestsTest {
         assertEquals(listOf<Int?>(null), late)
     }
 
-    // Verifies that a cache of another user read while the owner was unknown is discarded once the owner is known, without a user change window.
+    // Verifies that a cache of another user read while the owner was unknown is discarded once the
+    // owner is known, without a user change window.
     @Test
     fun testCacheReadWithUnknownOwnerIsDiscardedForFirstKnownOwner() {
         manager.onForeground()
         putBanners("a" to nativeBanner("old"))
         identity.userId = null
         identity.hwid = ""
-        val reloadedStore = InlineStore(File(folder.root, "pushwoosh/inline-banners.json"), clock, scheduler, Executor { it.run() })
-        val reloaded = InlineManager(reloadedStore, transport, FakeEventSink(), identity, clock, scheduler)
+        val reloadedStore =
+            InlineStore(
+                File(folder.root, "pushwoosh/inline-banners.json"),
+                clock,
+                scheduler,
+                Executor { it.run() })
+        val reloaded =
+            InlineManager(reloadedStore, transport, FakeEventSink(), identity, clock, scheduler)
         reloaded.onForeground()
         identity.hwid = "h1"
 
@@ -314,7 +342,8 @@ class InlineManagerRequestsTest {
         assertTrue(reloaded.canPostEvent())
     }
 
-    // Verifies that during an unconfirmed change automatic requests are held and an answer arriving for the previous owner is dropped.
+    // Verifies that during an unconfirmed change automatic requests are held and an answer arriving
+    // for the previous owner is dropped.
     @Test
     fun testUnconfirmedWindowHoldsRequestsAndDropsAnswers() {
         manager.onForeground()
@@ -335,7 +364,8 @@ class InlineManagerRequestsTest {
         assertEquals(1, transport.calls.size)
     }
 
-    // Verifies that a refusal keeps the previous banners and requests held plus unrequested known slots in one request.
+    // Verifies that a refusal keeps the previous banners and requests held plus unrequested known
+    // slots in one request.
     @Test
     fun testRefusalRequestsHeldAndUnrequestedSlotsTogether() {
         manager.onForeground()
@@ -375,7 +405,8 @@ class InlineManagerRequestsTest {
         assertEquals("b2", store.banner("a")?.bannerId)
     }
 
-    // Verifies that a user or app code confirmation that leaves the owner as it was (first hwid registration) requests nothing again and keeps the banners.
+    // Verifies that a user or app code confirmation that leaves the owner as it was (first hwid
+    // registration) requests nothing again and keeps the banners.
     @Test
     fun testConfirmationOfUnchangedOwnerRequestsNothingAgain() {
         manager.onForeground()
@@ -393,13 +424,15 @@ class InlineManagerRequestsTest {
         assertTrue(listener.updates.isEmpty())
     }
 
-    // Verifies that an event answer updates only listed slots, ignores a missing slots object and is dropped for another owner.
+    // Verifies that an event answer updates only listed slots, ignores a missing slots object and
+    // is dropped for another owner.
     @Test
     fun testEventAnswerUpdatesOnlyListedSlots() {
         manager.onForeground()
         putBanners("a" to nativeBanner("a1"), "b" to nativeBanner("b1"))
 
-        manager.onEventAnswer(JSONObject().put("slots", slots("a" to nativeBanner("a2"))), "u1", "APP-1")
+        manager.onEventAnswer(
+            JSONObject().put("slots", slots("a" to nativeBanner("a2"))), "u1", "APP-1")
         assertEquals("a2", store.banner("a")?.bannerId)
         assertEquals("b1", store.banner("b")?.bannerId)
 
@@ -412,11 +445,13 @@ class InlineManagerRequestsTest {
 
         identity.userId = null
         manager.onUserConfirmed()
-        manager.onEventAnswer(JSONObject().put("slots", slots("a" to nativeBanner("a3"))), null, "APP-1")
+        manager.onEventAnswer(
+            JSONObject().put("slots", slots("a" to nativeBanner("a3"))), null, "APP-1")
         assertEquals("a3", store.banner("a")?.bannerId)
     }
 
-    // Verifies that requestSlots success completes after the store applied and the listener was notified.
+    // Verifies that requestSlots success completes after the store applied and the listener was
+    // notified.
     @Test
     fun testRequestCallbackComesAfterListener() {
         manager.onForeground()

@@ -37,95 +37,97 @@ import com.pushwoosh.internal.utils.PWLog;
 
 public class ResourceWrapper {
 
-	private final Resource resource;
-	private final String sound;
-	private final boolean isLockScreen;
-	private final ResourceType resourceType;
-	private long delay;
+    private final Resource resource;
+    private final String sound;
+    private final boolean isLockScreen;
+    private final ResourceType resourceType;
+    private long delay;
 
-	private ResourceWrapper(@Nullable Resource resource, @Nullable String sound, boolean isLockScreen, @NonNull ResourceType resourceType, long delay) {
-		this.resource = resource;
-		this.sound = sound;
-		this.isLockScreen = isLockScreen;
-		this.resourceType = resourceType;
-		this.delay = delay;
-	}
+    private ResourceWrapper(
+            @Nullable Resource resource,
+            @Nullable String sound,
+            boolean isLockScreen,
+            @NonNull ResourceType resourceType,
+            long delay) {
+        this.resource = resource;
+        this.sound = sound;
+        this.isLockScreen = isLockScreen;
+        this.resourceType = resourceType;
+        this.delay = delay;
+    }
 
-	public void setDelay(long delay) {
-		this.delay = delay;
-	}
+    public void setDelay(long delay) {
+        this.delay = delay;
+    }
 
-	public long getDelay() {
-		return delay;
-	}
+    public long getDelay() {
+        return delay;
+    }
 
-	@Nullable
-	public Resource getResource() {
-		return resource;
-	}
+    @Nullable public Resource getResource() {
+        return resource;
+    }
 
-	@Nullable
-	public String getSound() {
-		return sound;
-	}
+    @Nullable public String getSound() {
+        return sound;
+    }
 
-	public boolean isLockScreen() {
-		return isLockScreen;
-	}
+    public boolean isLockScreen() {
+        return isLockScreen;
+    }
 
-	@NonNull
-	public ResourceType getResourceType() {
-		return resourceType;
-	}
+    @NonNull public ResourceType getResourceType() {
+        return resourceType;
+    }
 
-	public static class Builder {
-		private Resource resource;
-		private String sound = "";
-		private boolean isLockScreen = false;
-		private ResourceType resourceType = ResourceType.IN_APP;
-		private long delay = 0L;
+    public static class Builder {
+        private Resource resource;
+        private String sound = "";
+        private boolean isLockScreen = false;
+        private ResourceType resourceType = ResourceType.IN_APP;
+        private long delay = 0L;
 
-		public Builder setResource(Resource resource) {
-			this.resource = resource;
-			if (resource != null) {
-				this.resourceType = resource.isInApp() ? ResourceType.IN_APP : ResourceType.RICH_MEDIA;
-			}
-			return this;
-		}
+        public Builder setResource(Resource resource) {
+            this.resource = resource;
+            if (resource != null) {
+                this.resourceType = resource.isInApp() ? ResourceType.IN_APP : ResourceType.RICH_MEDIA;
+            }
+            return this;
+        }
 
-		public Builder setRichMedia(String richMedia) {
-			if (TextUtils.isEmpty(richMedia)) {
-				return this;
-			}
+        public Builder setRichMedia(@Nullable String richMedia, @Nullable String messageHash) {
+            if (TextUtils.isEmpty(richMedia)) {
+                return this;
+            }
 
-			Resource resource;
-			try {
-				resource = Resource.parseRichMedia(richMedia);
-				return setResource(resource);
-			} catch (ResourceParseException e) {
-				PWLog.error("Can't parse richMedia: " + richMedia, e);
-			}
+            Resource resource;
+            try {
+                resource = Resource.parseRichMedia(richMedia).withMessageHash(messageHash);
+                return setResource(resource);
+            } catch (ResourceParseException e) {
+                PWLog.error("Can't parse richMedia: " + richMedia, e);
+            }
 
-			return this;
-		}
+            return this;
+        }
 
-		public Builder setSound(String sound) {
-			this.sound = sound;
-			return this;
-		}
+        public Builder setSound(String sound) {
+            this.sound = sound;
+            return this;
+        }
 
-		public Builder setLockScreen(boolean lockScreen) {
-			isLockScreen = lockScreen;
-			return this;
-		}
+        public Builder setLockScreen(boolean lockScreen) {
+            isLockScreen = lockScreen;
+            return this;
+        }
 
-		public Builder setDelay(long delay) {
-			this.delay = delay;
-			return this;
-		}
+        public Builder setDelay(long delay) {
+            this.delay = delay;
+            return this;
+        }
 
-		public ResourceWrapper build() {
-			return new ResourceWrapper(resource, sound, isLockScreen, resourceType, delay);
-		}
-	}
+        public ResourceWrapper build() {
+            return new ResourceWrapper(resource, sound, isLockScreen, resourceType, delay);
+        }
+    }
 }

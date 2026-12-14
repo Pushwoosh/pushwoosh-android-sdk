@@ -101,10 +101,8 @@ public class WebClient extends WebViewClient implements JsCallback {
     public void attachToWebView(WebView webView) {
         String customData =
                 RepositoryModule.getNotificationPreferences().customData().get();
-        String messageHash =
-                RepositoryModule.getNotificationPreferences().messageHash().get();
 
-        pushwooshJSInterface = new PushwooshJSInterface(this, webView, mainContainer, customData, messageHash);
+        pushwooshJSInterface = new PushwooshJSInterface(this, webView, mainContainer, customData);
 
         RepositoryModule.getNotificationPreferences().customData().set(null);
 

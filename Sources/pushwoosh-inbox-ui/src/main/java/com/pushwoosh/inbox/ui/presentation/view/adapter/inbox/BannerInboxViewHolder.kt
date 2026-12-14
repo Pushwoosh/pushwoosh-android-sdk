@@ -33,15 +33,16 @@ import com.pushwoosh.inbox.ui.R
 import com.pushwoosh.inbox.ui.presentation.view.style.ColorSchemeProvider
 
 /**
- * Banner rich card: a full-bleed hero image with an unread dot and a pin
- * chip, no text. Mirrors the iOS PushwooshInboxKit banner cell. Selected for
- * messages whose actionParams carry `displayType=banner`, or by the opt-in
- * image/title heuristic when the message has an image and no title — see
- * [InboxCardKind.resolve].
+ * Banner rich card: a full-bleed hero image with an unread dot and a pin chip, no text. Mirrors the
+ * iOS PushwooshInboxKit banner cell. Selected for messages whose actionParams carry
+ * `displayType=banner`, or by the opt-in image/title heuristic when the message has an image and no
+ * title — see [InboxCardKind.resolve].
  */
-class BannerInboxViewHolder(adapter: InboxAdapter,
-                            itemView: View,
-                            colorSchemeProvider: ColorSchemeProvider) : RichCardViewHolder(adapter, itemView, colorSchemeProvider) {
+class BannerInboxViewHolder(
+    adapter: InboxAdapter,
+    itemView: View,
+    colorSchemeProvider: ColorSchemeProvider
+) : RichCardViewHolder(adapter, itemView, colorSchemeProvider) {
 
     private val heroImageView: ImageView = itemView.findViewById(R.id.inboxBannerHeroImage)
     private val unreadDotView: View = itemView.findViewById(R.id.inboxBannerUnreadDot)
@@ -52,7 +53,10 @@ class BannerInboxViewHolder(adapter: InboxAdapter,
             return
         }
         val params = InboxCardKind.parseActionParams(model)
-        loadHero(heroImageView, InboxCardKind.resolveHeroUrl(model, params), R.dimen.pw_banner_corner_radius)
+        loadHero(
+            heroImageView,
+            InboxCardKind.resolveHeroUrl(model, params),
+            R.dimen.pw_banner_corner_radius)
         bindUnreadDot(unreadDotView, model)
         bindPinChip(pinChipView, InboxCardKind.isPinned(params))
     }

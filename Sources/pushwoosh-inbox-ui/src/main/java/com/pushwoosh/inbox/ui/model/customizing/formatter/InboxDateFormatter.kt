@@ -34,16 +34,14 @@ interface Formatter<in Input, out Output> {
     fun transform(input: Input): Output
 }
 
-/**
- * Set up default format of date into inbox cell
- */
+/** Set up default format of date into inbox cell */
 interface InboxDateFormatter : Formatter<Date, String>
 
-/**
- * Default format of the inbox date
- */
+/** Default format of the inbox date */
 const val DEFAULT_DATE_FORMAT = "MMM dd"
 
-class DefaultDateFormatter(private val dateFormat: DateFormat = SimpleDateFormat(DEFAULT_DATE_FORMAT, Locale.getDefault())) : InboxDateFormatter {
+class DefaultDateFormatter(
+    private val dateFormat: DateFormat = SimpleDateFormat(DEFAULT_DATE_FORMAT, Locale.getDefault())
+) : InboxDateFormatter {
     override fun transform(input: Date): String = dateFormat.format(input)
 }

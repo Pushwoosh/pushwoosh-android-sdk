@@ -33,8 +33,12 @@ class InAppUiPluginTest {
         resetStatic(InAppModule, "queueManagerInstance")
         resetStatic(InAppModule, "frequencyStoreInstance")
         platformModule = Mockito.mockStatic(AndroidPlatformModule::class.java)
-        platformModule.`when`<Context> { AndroidPlatformModule.getApplicationContext() }.thenReturn(context)
-        platformModule.`when`<Boolean> { AndroidPlatformModule.isApplicationInForeground() }.thenReturn(true)
+        platformModule
+            .`when`<Context> { AndroidPlatformModule.getApplicationContext() }
+            .thenReturn(context)
+        platformModule
+            .`when`<Boolean> { AndroidPlatformModule.isApplicationInForeground() }
+            .thenReturn(true)
     }
 
     @After
@@ -51,7 +55,13 @@ class InAppUiPluginTest {
     }
 
     private fun msg(id: String?) =
-        InAppMessage(id, InAppLayout.Modal(ModalContent(Color.WHITE, null, null, null, true, emptyList(), true)), null, null, null, "{}")
+        InAppMessage(
+            id,
+            InAppLayout.Modal(ModalContent(Color.WHITE, null, null, null, true, emptyList(), true)),
+            null,
+            null,
+            null,
+            "{}")
 
     /// The plugin's ActivityBroughtOnTopEvent subscription is the retry signal for a present
     /// deferred while topActivity was null: posting the event re-pumps the queue and the held
@@ -63,12 +73,14 @@ class InAppUiPluginTest {
         val manager = InAppModule.queueManager(context)
         val presented = mutableListOf<String?>()
         var hostAvailable = false
-        manager.channel = object : InAppPresentationChannel {
-            override fun present(message: InAppMessage) {
-                presented.add(message.id)
-                if (hostAvailable) manager.onPresentConfirmed() else manager.onPresentDeferred(message)
+        manager.channel =
+            object : InAppPresentationChannel {
+                override fun present(message: InAppMessage) {
+                    presented.add(message.id)
+                    if (hostAvailable) manager.onPresentConfirmed()
+                    else manager.onPresentDeferred(message)
+                }
             }
-        }
         manager.enqueueForeground(msg("a"))
         assertEquals(listOf("a"), presented)
 

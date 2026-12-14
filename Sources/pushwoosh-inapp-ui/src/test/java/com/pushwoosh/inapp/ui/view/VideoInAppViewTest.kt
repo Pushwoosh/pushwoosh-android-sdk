@@ -53,8 +53,10 @@ class VideoInAppViewTest {
         ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(VIDEO_URL), MediaInfo(5_000, 0))
     }
 
-    /** The engine builds its player only once a surface arrives, and Robolectric never hands a
-     *  TextureView one — so it is delivered by hand, the way InAppVideoPlayerViewTest does it. */
+    /**
+     * The engine builds its player only once a surface arrives, and Robolectric never hands a
+     * TextureView one — so it is delivered by hand, the way InAppVideoPlayerViewTest does it.
+     */
     private fun startPlayback(view: VideoInAppView) {
         val texture = (view.getChildAt(0) as InAppVideoPlayerView).getChildAt(0) as TextureView
         texture.surfaceTextureListener!!.onSurfaceTextureAvailable(SurfaceTexture(0), 1080, 1920)
@@ -67,25 +69,25 @@ class VideoInAppViewTest {
         muted: Boolean = true,
         title: InAppText? = InAppText("The reveal", Color.WHITE),
         message: InAppText? = InAppText("Watch it move", Color.WHITE)
-    ) = VideoContent(
-        videoUrl = VIDEO_URL,
-        posterUrl = null,
-        fallbackImageUrl = null,
-        title = title,
-        message = message,
-        buttons = buttons,
-        loops = true,
-        muted = muted,
-        showCloseButton = showCloseButton
-    )
+    ) =
+        VideoContent(
+            videoUrl = VIDEO_URL,
+            posterUrl = null,
+            fallbackImageUrl = null,
+            title = title,
+            message = message,
+            buttons = buttons,
+            loops = true,
+            muted = muted,
+            showCloseButton = showCloseButton)
 
-    private fun button() = InAppButton(
-        text = InAppText("Shop", Color.WHITE),
-        backgroundColor = Color.BLUE,
-        borderColor = Color.BLUE,
-        cornerRadiusDp = 14f,
-        action = InAppAction.Close
-    )
+    private fun button() =
+        InAppButton(
+            text = InAppText("Shop", Color.WHITE),
+            backgroundColor = Color.BLUE,
+            borderColor = Color.BLUE,
+            cornerRadiusDp = 14f,
+            action = InAppAction.Close)
 
     // Child order once the scrim is attached: player(0), scrim(1), column(2), mute(3), ✕(4).
     private fun scrim(view: VideoInAppView): View = view.getChildAt(1)
@@ -94,7 +96,8 @@ class VideoInAppViewTest {
 
     private fun muteChip(view: VideoInAppView): ImageView = view.getChildAt(3) as ImageView
 
-    private fun topMarginOf(child: View) = (child.layoutParams as LinearLayout.LayoutParams).topMargin
+    private fun topMarginOf(child: View) =
+        (child.layoutParams as LinearLayout.LayoutParams).topMargin
 
     private fun dp(value: Float) = InAppViewUtils.dp(activity, value)
 
@@ -102,8 +105,7 @@ class VideoInAppViewTest {
         view.forceLayout()
         view.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
-        )
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
         view.layout(0, 0, width, height)
     }
 
@@ -129,21 +131,24 @@ class VideoInAppViewTest {
 
     @Test
     fun closeButtonHiddenWhenButtonsPresent() {
-        val view = VideoInAppView(activity, content(showCloseButton = false, buttons = listOf(button())))
-        assertNull("CTAs already close the in-app, ✕ obeys showCloseButton=false", findCloseButton(view))
+        val view =
+            VideoInAppView(activity, content(showCloseButton = false, buttons = listOf(button())))
+        assertNull(
+            "CTAs already close the in-app, ✕ obeys showCloseButton=false", findCloseButton(view))
     }
 
     @Test
     fun closeButtonClosesInApp() {
         var closed = false
         val view = VideoInAppView(activity, content(showCloseButton = true))
-        view.listener = object : InAppTemplateView.Listener {
-            override fun onAction(action: InAppAction) {}
+        view.listener =
+            object : InAppTemplateView.Listener {
+                override fun onAction(action: InAppAction) {}
 
-            override fun onClose() {
-                closed = true
+                override fun onClose() {
+                    closed = true
+                }
             }
-        }
 
         findCloseButton(view)!!.performClick()
 
@@ -154,19 +159,21 @@ class VideoInAppViewTest {
     fun muteChipTogglesTheSoundWithoutClosingTheInApp() {
         var closed = false
         val view = VideoInAppView(activity, content(buttons = listOf(button())))
-        view.listener = object : InAppTemplateView.Listener {
-            override fun onAction(action: InAppAction) {}
+        view.listener =
+            object : InAppTemplateView.Listener {
+                override fun onAction(action: InAppAction) {}
 
-            override fun onClose() {
-                closed = true
+                override fun onClose() {
+                    closed = true
+                }
             }
-        }
         val chip = muteChip(view)
         val mutedLabel = chip.contentDescription
 
         chip.performClick()
 
-        assertNotEquals("the label follows the real player state", mutedLabel, chip.contentDescription)
+        assertNotEquals(
+            "the label follows the real player state", mutedLabel, chip.contentDescription)
         assertFalse("tapping mute must never dismiss the in-app", closed)
 
         chip.performClick()
@@ -187,8 +194,7 @@ class VideoInAppViewTest {
             view,
             WindowInsetsCompat.Builder()
                 .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(11, 22, 33, 44))
-                .build()
-        )
+                .build())
         layOut(view)
 
         val close = findCloseButton(view)!!
@@ -209,24 +215,26 @@ class VideoInAppViewTest {
         assertEquals(
             "iOS: scrim.top = stack.top − 48 (PWVideoInAppView.swift:77)",
             column.height - column.paddingTop + InAppViewUtils.dp(activity, 48f),
-            scrim(view).layoutParams.height
-        )
+            scrim(view).layoutParams.height)
         assertEquals("the column stays pinned to the bottom edge", 1920, column.bottom)
     }
 
-    // The one outcome the spec forbids: a video that cannot play and has no fallback would otherwise
+    // The one outcome the spec forbids: a video that cannot play and has no fallback would
+    // otherwise
     // leave a black screen, and with showClose=false plus CTAs there is no ✕ to escape through.
     @Test
     fun aDeadVideoWithoutAFallbackClosesTheInApp() {
         var closed = false
-        val view = VideoInAppView(activity, content(showCloseButton = false, buttons = listOf(button())))
-        view.listener = object : InAppTemplateView.Listener {
-            override fun onAction(action: InAppAction) {}
+        val view =
+            VideoInAppView(activity, content(showCloseButton = false, buttons = listOf(button())))
+        view.listener =
+            object : InAppTemplateView.Listener {
+                override fun onAction(action: InAppAction) {}
 
-            override fun onClose() {
-                closed = true
+                override fun onClose() {
+                    closed = true
+                }
             }
-        }
 
         (view.getChildAt(0) as InAppVideoPlayerView).handlePlaybackFailure()
 
@@ -245,14 +253,16 @@ class VideoInAppViewTest {
             view,
             WindowInsetsCompat.Builder()
                 .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(11, 22, 33, 44))
-                .build()
-        )
+                .build())
         layOut(view)
 
         val column = column(view)
         assertEquals(InAppViewUtils.dp(activity, 24f) + 11, column.paddingLeft)
         assertEquals(InAppViewUtils.dp(activity, 24f) + 33, column.paddingRight)
-        assertEquals("iOS pins the stack 28 above the safe area", InAppViewUtils.dp(activity, 28f) + 44, column.paddingBottom)
+        assertEquals(
+            "iOS pins the stack 28 above the safe area",
+            InAppViewUtils.dp(activity, 28f) + 44,
+            column.paddingBottom)
     }
 
     // The engine must die at the start of the exit, not when the fade ends 220ms later — the audio
@@ -266,10 +276,13 @@ class VideoInAppViewTest {
 
         view.animateOut {}
 
-        assertNotNull("the video must go silent immediately", shadowOf(audioManager).lastAbandonedAudioFocusListener)
+        assertNotNull(
+            "the video must go silent immediately",
+            shadowOf(audioManager).lastAbandonedAudioFocusListener)
     }
 
-    // iOS spaces the stack by 8 throughout and inserts a custom 20 after the last text block, so the
+    // iOS spaces the stack by 8 throughout and inserts a custom 20 after the last text block, so
+    // the
     // wider gap belongs to the seam between copy and CTAs, not to the CTAs themselves
     // (PWVideoInAppView.swift:47,58-59).
     @Test
@@ -279,7 +292,10 @@ class VideoInAppViewTest {
         val column = column(view)
         assertEquals("the title opens the column", 0, topMarginOf(column.getChildAt(0)))
         assertEquals(dp(8f), topMarginOf(column.getChildAt(1)))
-        assertEquals("the seam between copy and CTAs is the wide one", dp(20f), topMarginOf(column.getChildAt(2)))
+        assertEquals(
+            "the seam between copy and CTAs is the wide one",
+            dp(20f),
+            topMarginOf(column.getChildAt(2)))
         assertEquals("consecutive CTAs are back to 8", dp(8f), topMarginOf(column.getChildAt(3)))
     }
 
@@ -288,7 +304,9 @@ class VideoInAppViewTest {
     // nothing fills.
     @Test
     fun withoutCopyTheFirstButtonOpensTheColumn() {
-        val view = VideoInAppView(activity, content(title = null, message = null, buttons = listOf(button())))
+        val view =
+            VideoInAppView(
+                activity, content(title = null, message = null, buttons = listOf(button())))
 
         val column = column(view)
         assertEquals("only the CTA is in the column", 1, column.childCount)
@@ -303,41 +321,43 @@ class VideoInAppViewTest {
     fun theMuteChipInsetFollowsAnRtlResolution() {
         // Without FLAG_SUPPORTS_RTL every resolution clamps to LTR, whatever layoutDirection says
         // — the library's test manifest carries no supportsRtl, real RTL hosts do.
-        activity.applicationInfo.flags = activity.applicationInfo.flags or ApplicationInfo.FLAG_SUPPORTS_RTL
+        activity.applicationInfo.flags =
+            activity.applicationInfo.flags or ApplicationInfo.FLAG_SUPPORTS_RTL
         val view = VideoInAppView(activity, content(showCloseButton = true))
         activity.setContentView(view)
         ViewCompat.dispatchApplyWindowInsets(
             view,
             WindowInsetsCompat.Builder()
                 .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(11, 22, 33, 44))
-                .build()
-        )
+                .build())
 
         view.layoutDirection = View.LAYOUT_DIRECTION_RTL
         layOut(view)
 
         val lp = muteChip(view).layoutParams as FrameLayout.LayoutParams
-        assertEquals("in RTL the START edge is insets.right", InAppViewUtils.dp(activity, 9f) + 33, lp.marginStart)
+        assertEquals(
+            "in RTL the START edge is insets.right",
+            InAppViewUtils.dp(activity, 9f) + 33,
+            lp.marginStart)
         assertEquals(
             "and the chip must actually sit there, mirrored to the right edge",
             1080 - (InAppViewUtils.dp(activity, 9f) + 33),
-            muteChip(view).right
-        )
+            muteChip(view).right)
     }
 
     // Video is a blocking template and travels through InAppOverlayActivity, which builds its view
     // via the factory: a missing branch there silently finishes the Activity and drops the message.
     @Test
     fun factoryBuildsTheVideoForTheActivityPath() {
-        val built = InAppViewFactory.create(
-            activity,
-            InAppLayout.Video(content()),
-            object : InAppTemplateView.Listener {
-                override fun onAction(action: InAppAction) {}
+        val built =
+            InAppViewFactory.create(
+                activity,
+                InAppLayout.Video(content()),
+                object : InAppTemplateView.Listener {
+                    override fun onAction(action: InAppAction) {}
 
-                override fun onClose() {}
-            }
-        )
+                    override fun onClose() {}
+                })
 
         assertTrue(built is VideoInAppView)
     }

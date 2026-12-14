@@ -31,19 +31,16 @@ import com.pushwoosh.inbox.ui.presentation.view.adapter.inbox.InboxCardKind
 import org.json.JSONObject
 
 /**
- * Video payload of a video inbox card, mirroring the iOS
- * PushwooshInboxVideoContent contract.
+ * Video payload of a video inbox card, mirroring the iOS PushwooshInboxVideoContent contract.
  *
- * Like the carousel slides, the descriptor cannot live in the standard message
- * fields, so it arrives in `actionParams["video"]` (at the root, inside `u` as
- * a dict, or inside `u` as a JSON-encoded string):
- *
+ * Like the carousel slides, the descriptor cannot live in the standard message fields, so it
+ * arrives in `actionParams["video"]` (at the root, inside `u` as a dict, or inside `u` as a
+ * JSON-encoded string):
  * ```
  * { "video": { "url": "https://…/clip.mp4", "poster": "https://…/p.jpg" } }
  * ```
  *
- * The card shows the poster with a play badge; tapping it opens a full-screen
- * player.
+ * The card shows the poster with a play badge; tapping it opens a full-screen player.
  *
  * @property videoUrl remote video played full-screen on tap
  * @property posterUrl optional preview image shown in the card
@@ -60,7 +57,9 @@ class InboxVideoContent(val videoUrl: String, val posterUrl: String?) {
             if (params == null) {
                 return null
             }
-            params.optJSONObject("video")?.let { return content(it) }
+            params.optJSONObject("video")?.let {
+                return content(it)
+            }
             return InboxCardKind.readU(params)?.optJSONObject("video")?.let { content(it) }
         }
 

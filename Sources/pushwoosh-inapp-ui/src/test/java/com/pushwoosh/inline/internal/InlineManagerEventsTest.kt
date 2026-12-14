@@ -1,6 +1,9 @@
 package com.pushwoosh.inline.internal
 
 import com.pushwoosh.inline.internal.store.InlineStore
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.Executor
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,16 +17,12 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.LooperMode
-import java.io.File
-import java.util.UUID
-import java.util.concurrent.Executor
 
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.LEGACY)
 class InlineManagerEventsTest {
 
-    @get:Rule
-    val folder = TemporaryFolder()
+    @get:Rule val folder = TemporaryFolder()
 
     private lateinit var clock: FakeClock
     private lateinit var scheduler: FakeScheduler
@@ -42,21 +41,30 @@ class InlineManagerEventsTest {
         transport = FakeTransport()
         events = FakeEventSink()
         listener = RecordingListener()
-        store = InlineStore(File(folder.root, "pushwoosh/inline-banners.json"), clock, scheduler, Executor { it.run() })
+        store =
+            InlineStore(
+                File(folder.root, "pushwoosh/inline-banners.json"),
+                clock,
+                scheduler,
+                Executor { it.run() })
         manager = InlineManager(store, transport, events, identity, clock, scheduler)
         manager.listener = listener
         manager.onForeground()
     }
 
     /** Puts [banners] into their slots through an event answer of [userId], as the server would. */
-    private fun putBanners(vararg banners: Pair<String, JSONObject>, userId: String? = identity.userId) {
+    private fun putBanners(
+        vararg banners: Pair<String, JSONObject>,
+        userId: String? = identity.userId
+    ) {
         val slots = JSONObject().apply { for ((slotId, banner) in banners) put(slotId, banner) }
         manager.onEventAnswer(JSONObject().put("slots", slots), userId, identity.appCode)
     }
 
     private fun types(): List<String> = events.events.map { it.getString("type") }
 
-    // Verifies that show is reported once per banner version, again for a higher version, and again for another user.
+    // Verifies that show is reported once per banner version, again for a higher version, and again
+    // for another user.
     @Test
     fun testShowIsReportedOncePerBannerVersionAndUser() {
         putBanners("a" to nativeBanner("b1", version = 1))
@@ -79,7 +87,8 @@ class InlineManagerEventsTest {
         assertEquals(listOf("a" to "b1", "a" to "b1", "a" to "b1"), listener.shown)
     }
 
-    // Verifies that a manual trackShown sends the event with the timestamp of that moment and fires onSlotShown.
+    // Verifies that a manual trackShown sends the event with the timestamp of that moment and fires
+    // onSlotShown.
     @Test
     fun testManualShowSendsEventOfThatMoment() {
         putBanners("a" to nativeBanner("b1", version = 3))
@@ -104,7 +113,8 @@ class InlineManagerEventsTest {
         assertEquals(listOf("a" to "b1"), listener.shown)
     }
 
-    // Verifies that a click carries the tapped element and a banner-level click carries none; clicks are not deduplicated.
+    // Verifies that a click carries the tapped element and a banner-level click carries none;
+    // clicks are not deduplicated.
     @Test
     fun testClickCarriesTappedElement() {
         putBanners("a" to nativeBanner("b1"))
@@ -115,8 +125,10 @@ class InlineManagerEventsTest {
         assertEquals(listOf("click", "click"), types())
         assertEquals("cta_buy", events.events[0].getString("elementId"))
         assertFalse(events.events.last().has("elementId"))
-        assertNotEquals(events.events[0].getString("eventId"), events.events[1].getString("eventId"))
-        assertEquals(listOf(Triple("a", "b1", "cta_buy"), Triple("a", "b1", null)), listener.clicked)
+        assertNotEquals(
+            events.events[0].getString("eventId"), events.events[1].getString("eventId"))
+        assertEquals(
+            listOf(Triple("a", "b1", "cta_buy"), Triple("a", "b1", null)), listener.clicked)
     }
 
     // Verifies that a tap on a banner the slot no longer holds is not reported.
@@ -137,7 +149,8 @@ class InlineManagerEventsTest {
         assertEquals("b2", store.banner("a")?.bannerId)
     }
 
-    // Verifies that events in the unconfirmed window carry the previous user id and canPostEvent is false.
+    // Verifies that events in the unconfirmed window carry the previous user id and canPostEvent is
+    // false.
     @Test
     fun testBannerEventsInUserChangeWindowGoToPreviousUser() {
         putBanners("a" to nativeBanner("b1"))
@@ -159,7 +172,8 @@ class InlineManagerEventsTest {
         assertTrue(manager.canPostEvent())
     }
 
-    // Verifies that dismiss collapses the slot, fires updated(null) before dismissed, sends dismiss and requests the next banner once delivered.
+    // Verifies that dismiss collapses the slot, fires updated(null) before dismissed, sends dismiss
+    // and requests the next banner once delivered.
     @Test
     fun testDismissIsSentAndSlotGetsNextBanner() {
         putBanners("a" to nativeBanner("b1"))
@@ -185,7 +199,8 @@ class InlineManagerEventsTest {
         assertEquals("b2", store.banner("a")?.bannerId)
     }
 
-    // Verifies that an undelivered dismiss leaves the slot empty until the queue announces its delivery.
+    // Verifies that an undelivered dismiss leaves the slot empty until the queue announces its
+    // delivery.
     @Test
     fun testDismissDeliveredByRetryGetsNextBanner() {
         putBanners("a" to nativeBanner("b1"), "b" to nativeBanner("c1"))
@@ -206,7 +221,8 @@ class InlineManagerEventsTest {
         assertEquals(1, transport.calls.size)
     }
 
-    // Verifies that a dismiss delivered while a user change is unconfirmed requests its slot once the change is refused.
+    // Verifies that a dismiss delivered while a user change is unconfirmed requests its slot once
+    // the change is refused.
     @Test
     fun testDismissDeliveredInUserChangeWindowIsRequestedAfterRefusal() {
         putBanners("a" to nativeBanner("b1"))
@@ -222,7 +238,8 @@ class InlineManagerEventsTest {
         assertEquals(listOf(listOf("a")), transport.calls)
     }
 
-    // Verifies that a control banner read as data is null and reports control once; listener never gets onSlotShown for it.
+    // Verifies that a control banner read as data is null and reports control once; listener never
+    // gets onSlotShown for it.
     @Test
     fun testControlBannerReadAsDataIsEmptyAndReportedOnce() {
         putBanners("c" to controlBanner("c1"), "a" to nativeBanner("b1"))
@@ -240,7 +257,8 @@ class InlineManagerEventsTest {
         assertNull(manager.banner("missing"))
     }
 
-    // Verifies that test banner events carry "test": true and a test show does not mark the live banner as shown.
+    // Verifies that test banner events carry "test": true and a test show does not mark the live
+    // banner as shown.
     @Test
     fun testTestShowDoesNotHideLiveShow() {
         putBanners("a" to nativeBanner("b1"))
@@ -259,7 +277,8 @@ class InlineManagerEventsTest {
         assertFalse(events.events.last().getBoolean("test"))
     }
 
-    // Verifies that re-checking expiry on foreground, attach, click and live checks keeps a single expiry timer pending, which collapses the slot once.
+    // Verifies that re-checking expiry on foreground, attach, click and live checks keeps a single
+    // expiry timer pending, which collapses the slot once.
     @Test
     fun testExpiryRechecksKeepOneTimerPending() {
         putBanners("a" to nativeBanner("b1") { put("expireDate", clock.nowMillis / 1000 + 60) })
@@ -279,7 +298,8 @@ class InlineManagerEventsTest {
         assertEquals(0, scheduler.pendingCount)
     }
 
-    // Verifies that a slot detached and attached again (new view, same session) is neither requested nor reported again.
+    // Verifies that a slot detached and attached again (new view, same session) is neither
+    // requested nor reported again.
     @Test
     fun testReattachedSlotDoesNotRequestOrReportAgain() {
         manager.slotDidAppear("a")

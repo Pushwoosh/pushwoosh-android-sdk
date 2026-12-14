@@ -8,9 +8,6 @@ import com.pushwoosh.inapp.network.model.Resource
 import com.pushwoosh.inapp.view.InAppViewEvent
 import com.pushwoosh.internal.event.EventBus
 import com.pushwoosh.internal.event.Subscription
-import com.pushwoosh.internal.preference.PreferenceStringValue
-import com.pushwoosh.repository.NotificationPrefs
-import com.pushwoosh.repository.RepositoryModule
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -36,7 +33,8 @@ class NativeInAppAnalyticsTest {
 
     private fun subscribeAll() {
         subscriptions += EventBus.subscribe(InAppViewEvent::class.java) { viewEvents.add(it) }
-        subscriptions += EventBus.subscribe(RichMediaPresentEvent::class.java) { presentEvents.add(it) }
+        subscriptions +=
+            EventBus.subscribe(RichMediaPresentEvent::class.java) { presentEvents.add(it) }
         subscriptions += EventBus.subscribe(RichMediaCloseEvent::class.java) { closeEvents.add(it) }
     }
 
@@ -48,18 +46,6 @@ class NativeInAppAnalyticsTest {
         Mockito.mockStatic(PushwooshPlatform::class.java).use { statics ->
             statics.`when`<PushwooshPlatform>(PushwooshPlatform::getInstance).thenReturn(platform)
             block(inApp)
-        }
-    }
-
-    /** Registers [json] while the global message-hash slot reads [hash]. */
-    private fun registerWithHash(json: String, res: Resource, hash: String?) {
-        Mockito.mockStatic(RepositoryModule::class.java).use { repo ->
-            val prefs = Mockito.mock(NotificationPrefs::class.java)
-            val hashValue = Mockito.mock(PreferenceStringValue::class.java)
-            Mockito.`when`(hashValue.get()).thenReturn(hash)
-            Mockito.`when`(prefs.messageHash()).thenReturn(hashValue)
-            repo.`when`<NotificationPrefs>(RepositoryModule::getNotificationPreferences).thenReturn(prefs)
-            NativeInAppAnalytics.register(json, res)
         }
     }
 
@@ -84,48 +70,45 @@ class NativeInAppAnalyticsTest {
         assertTrue(closeEvents.isEmpty())
     }
 
-    // The hash captured at register() must ride inside the show event: by show time the global slot may
-    // already hold the next message's hash, or have been nulled by the core show-subscriber.
+    // Verifies that the show event carries the resource with its message hash.
     @Test
-    fun onShownCarriesHashCapturedAtRegister() {
-        registerWithHash(rawJson, resource, "hash-1")
+    fun onShownSendsEventWithResourceHash() {
+        NativeInAppAnalytics.register(rawJson, resource.withMessageHash("hash-1"))
         subscribeAll()
 
         NativeInAppAnalytics.onShown(rawJson)
 
         assertEquals(1, viewEvents.size)
-        assertEquals("hash-1", viewEvents[0].messageHash)
-        assertTrue(viewEvents[0].hasOwnMessageHash())
+        assertEquals("hash-1", viewEvents[0].resource.messageHash)
     }
 
-    // A native in-app registered while no hash existed still owns its (null) hash: otherwise the core
-    // show-subscriber falls back to the global slot and steals a neighbour's hash.
+    // Verifies that a resource without a hash produces a show event without a hash.
     @Test
-    fun onShownWithoutCapturedHashOwnsNullHash() {
-        registerWithHash(rawJson, resource, null)
+    fun onShownForResourceWithoutHashSendsNoHash() {
+        NativeInAppAnalytics.register(rawJson, resource.withMessageHash(null))
         subscribeAll()
 
         NativeInAppAnalytics.onShown(rawJson)
 
         assertEquals(1, viewEvents.size)
-        assertNull(viewEvents[0].messageHash)
-        assertTrue(viewEvents[0].hasOwnMessageHash())
+        assertNull(viewEvents[0].resource.messageHash)
     }
 
-    // Acceptance criterion 1: two native in-apps in a row — each show carries its own captured hash,
+    // Acceptance criterion 1: two native in-apps in a row — each show carries its own captured
+    // hash,
     // not the one the global slot happened to hold at show time.
     @Test
     fun twoRegistrationsShowWithTheirOwnHashes() {
         val jsonB = """{"displayType":"modal"}"""
         val resourceB = Resource("code-b", false)
-        registerWithHash(rawJson, resource, "hash-a")
-        registerWithHash(jsonB, resourceB, "hash-b")
+        NativeInAppAnalytics.register(rawJson, resource.withMessageHash("hash-a"))
+        NativeInAppAnalytics.register(jsonB, resourceB.withMessageHash("hash-b"))
         subscribeAll()
 
         NativeInAppAnalytics.onShown(rawJson)
         NativeInAppAnalytics.onShown(jsonB)
 
-        assertEquals(listOf("hash-a", "hash-b"), viewEvents.map { it.messageHash })
+        assertEquals(listOf("hash-a", "hash-b"), viewEvents.map { it.resource.messageHash })
     }
 
     @Test
@@ -210,26 +193,8 @@ class NativeInAppAnalyticsTest {
         withPlatform { inApp ->
             NativeInAppAnalytics.onClicked(rawJson)
             NativeInAppAnalytics.onClicked(rawJson)
-            Mockito.verify(inApp, Mockito.times(2)).sendRichMediaAction("", "code-a", null, null, 1, null)
-        }
-    }
-
-    // The hash is captured at register(); the core show-subscriber nulling the global value
-    // afterwards (simulated here by closing the RepositoryModule mock) must not lose it.
-    @Test
-    fun messageHashCapturedAtRegisterOutlivesGlobalReset() {
-        Mockito.mockStatic(RepositoryModule::class.java).use { repo ->
-            val prefs = Mockito.mock(NotificationPrefs::class.java)
-            val hashValue = Mockito.mock(PreferenceStringValue::class.java)
-            Mockito.`when`(hashValue.get()).thenReturn("hash-1")
-            Mockito.`when`(prefs.messageHash()).thenReturn(hashValue)
-            repo.`when`<NotificationPrefs>(RepositoryModule::getNotificationPreferences).thenReturn(prefs)
-            NativeInAppAnalytics.register(rawJson, resource)
-        }
-
-        withPlatform { inApp ->
-            NativeInAppAnalytics.onClicked(rawJson)
-            Mockito.verify(inApp).sendRichMediaAction("", "code-a", "hash-1", null, 1, null)
+            Mockito.verify(inApp, Mockito.times(2))
+                .sendRichMediaAction("", "code-a", null, null, 1, null)
         }
     }
 
@@ -254,7 +219,8 @@ class NativeInAppAnalyticsTest {
         withPlatform { inApp ->
             NativeInAppAnalytics.onClosed(rawJson)
             NativeInAppAnalytics.onClosed(rawJson)
-            Mockito.verify(inApp, Mockito.times(1)).sendRichMediaAction("", "code-a", null, null, 4, null)
+            Mockito.verify(inApp, Mockito.times(1))
+                .sendRichMediaAction("", "code-a", null, null, 4, null)
         }
     }
 
@@ -271,16 +237,10 @@ class NativeInAppAnalyticsTest {
         assertTrue(closeEvents.isEmpty())
     }
 
+    // Verifies that click then close both carry the hash of the registered resource.
     @Test
     fun clickThenCloseSendsClickThenCloseWithSameHash() {
-        Mockito.mockStatic(RepositoryModule::class.java).use { repo ->
-            val prefs = Mockito.mock(NotificationPrefs::class.java)
-            val hashValue = Mockito.mock(PreferenceStringValue::class.java)
-            Mockito.`when`(hashValue.get()).thenReturn("hash-1")
-            Mockito.`when`(prefs.messageHash()).thenReturn(hashValue)
-            repo.`when`<NotificationPrefs>(RepositoryModule::getNotificationPreferences).thenReturn(prefs)
-            NativeInAppAnalytics.register(rawJson, resource)
-        }
+        NativeInAppAnalytics.register(rawJson, resource.withMessageHash("hash-1"))
         subscribeAll()
 
         withPlatform { inApp ->

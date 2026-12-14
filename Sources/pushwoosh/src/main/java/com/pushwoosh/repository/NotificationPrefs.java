@@ -179,6 +179,9 @@ public class NotificationPrefs {
         tagsMigrationDone = new PreferenceBooleanValue(preferences, PROPERTY_TAG_MIGRATION_DONE, false);
         customData = new PreferenceStringValue(preferences, PROPERTY_CUSTOM_DATA, null);
         messageHash = new PreferenceStringValue(preferences, PROPERTY_MESSAGE_HASH, null);
+        if (messageHash.get() != null) {
+            messageHash.reset(null);
+        }
         isServerCommunicationAllowed = new PreferenceBooleanValue(
                 preferences, PROPERTY_IS_SERVER_COMMUNICATION_ALLOWED, config.isServerCommunicationAllowed());
         showPushnotificationAlert = new PreferenceBooleanValue(
@@ -343,6 +346,12 @@ public class NotificationPrefs {
         return customData;
     }
 
+    /**
+     * No longer used for attribution: the hash travels on {@code Resource.getMessageHash()}.
+     *
+     * @deprecated Kept for mixed module versions (new core with older pushwoosh-inapp-ui / pushwoosh-inbox); remove in the next major.
+     */
+    @Deprecated
     public PreferenceStringValue messageHash() {
         return messageHash;
     }

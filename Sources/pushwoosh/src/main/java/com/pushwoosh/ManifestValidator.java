@@ -158,7 +158,7 @@ class ManifestValidator {
         Class<?> expectedBase;
         try {
             expectedBase = Class.forName(baseClassName);
-        } catch (ClassNotFoundException e) {
+        } catch (ClassNotFoundException | LinkageError e) {
             PWLog.warn(
                     TAG,
                     "'" + key + "' is declared but the " + moduleName + " module is not on the classpath. "
@@ -208,7 +208,7 @@ class ManifestValidator {
         }
         try {
             return Class.forName(className);
-        } catch (ClassNotFoundException e) {
+        } catch (ClassNotFoundException | LinkageError e) {
             PWLog.warn(
                     TAG,
                     key + " points to '" + className + "', but this class was not found on the classpath. "

@@ -15,8 +15,8 @@ import org.junit.runner.RunWith
 /**
  * Instrumentation test to verify that PendingIntent is not cached between VoIP calls.
  *
- * This test reproduces the bug where a second incoming VoIP call displays the caller name
- * from the first call instead of the new caller name.
+ * This test reproduces the bug where a second incoming VoIP call displays the caller name from the
+ * first call instead of the new caller name.
  *
  * Bug Description:
  * - When two VoIP calls arrive sequentially with different callerNames
@@ -46,19 +46,21 @@ class VoIPCallCachingBugTest {
     @Test
     fun testPendingIntentNotCachedBetweenCalls() {
         // Arrange - Create two different VoIP payloads
-        val payload1 = Bundle().apply {
-            putString("callerName", "First Caller")
-            putBoolean("video", true)
-            putBoolean("supportsHolding", true)
-            putBoolean("supportsDTMF", true)
-        }
+        val payload1 =
+            Bundle().apply {
+                putString("callerName", "First Caller")
+                putBoolean("video", true)
+                putBoolean("supportsHolding", true)
+                putBoolean("supportsDTMF", true)
+            }
 
-        val payload2 = Bundle().apply {
-            putString("callerName", "Second Caller")
-            putBoolean("video", true)
-            putBoolean("supportsHolding", true)
-            putBoolean("supportsDTMF", true)
-        }
+        val payload2 =
+            Bundle().apply {
+                putString("callerName", "Second Caller")
+                putBoolean("video", true)
+                putBoolean("supportsHolding", true)
+                putBoolean("supportsDTMF", true)
+            }
 
         // Act - Create two notifications (simulating two VoIP calls)
         val notification1 = PushwooshCallUtils.buildIncomingCallNotification(payload1)
@@ -80,15 +82,13 @@ class VoIPCallCachingBugTest {
         assertNotEquals(
             "PendingIntents should be different objects (not cached)",
             pendingIntent1,
-            pendingIntent2
-        )
+            pendingIntent2)
 
         // Additional check: different hashCodes indicate different objects
         assertNotEquals(
             "PendingIntent hashCodes should be different",
             pendingIntent1.hashCode(),
-            pendingIntent2.hashCode()
-        )
+            pendingIntent2.hashCode())
     }
 
     /**
@@ -100,12 +100,13 @@ class VoIPCallCachingBugTest {
     fun testCallerNameFromPayloadIsUsedInNotification() {
         // Arrange
         val testCallerName = "Test Caller Name"
-        val payload = Bundle().apply {
-            putString("callerName", testCallerName)
-            putBoolean("video", false)
-            putBoolean("supportsHolding", false)
-            putBoolean("supportsDTMF", false)
-        }
+        val payload =
+            Bundle().apply {
+                putString("callerName", testCallerName)
+                putBoolean("video", false)
+                putBoolean("supportsHolding", false)
+                putBoolean("supportsDTMF", false)
+            }
 
         // Act
         val notification = PushwooshCallUtils.buildIncomingCallNotification(payload)
@@ -117,15 +118,14 @@ class VoIPCallCachingBugTest {
         assertEquals(
             "Notification title should contain callerName from payload",
             testCallerName,
-            contentTitle
-        )
+            contentTitle)
     }
 
     /**
      * Tests that rapid sequential calls (within same millisecond) still get unique PendingIntents.
      *
-     * This is an edge case test - in practice VoIP calls won't arrive this fast,
-     * but we verify the fix handles even this extreme scenario.
+     * This is an edge case test - in practice VoIP calls won't arrive this fast, but we verify the
+     * fix handles even this extreme scenario.
      */
     @Test
     fun testRapidSequentialCallsGetUniquePendingIntents() {
@@ -151,11 +151,7 @@ class VoIPCallCachingBugTest {
 
         // Verify with Set (all unique)
         val uniquePendingIntents = setOf(pi1, pi2, pi3)
-        assertEquals(
-            "All three PendingIntents should be unique",
-            3,
-            uniquePendingIntents.size
-        )
+        assertEquals("All three PendingIntents should be unique", 3, uniquePendingIntents.size)
     }
 
     /**
@@ -177,8 +173,8 @@ class VoIPCallCachingBugTest {
     /**
      * Helper function to extract fullScreenIntent from Notification using reflection.
      *
-     * PendingIntent is stored in private field, so we use reflection to access it.
-     * This is safe for testing purposes.
+     * PendingIntent is stored in private field, so we use reflection to access it. This is safe for
+     * testing purposes.
      */
     private fun extractFullscreenIntent(notification: Notification): PendingIntent? {
         return try {

@@ -43,7 +43,9 @@ internal class InlineActionPerformer(
 
     private fun postEvent(action: InlineAction.PostEvent) {
         if (!manager.canPostEvent()) {
-            PWLog.warn(TAG, "Inline banner postEvent '${action.event}' skipped: the user change is not confirmed yet")
+            PWLog.warn(
+                TAG,
+                "Inline banner postEvent '${action.event}' skipped: the user change is not confirmed yet")
             return
         }
         postEvent(action.event, action.attributes?.let { Tags.fromJson(it) })

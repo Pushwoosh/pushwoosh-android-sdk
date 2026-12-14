@@ -14,7 +14,8 @@ internal class StoriesProgressView(context: Context) : View(context) {
     private var activeIndex = 0
     private var activeProgress = 0f
 
-    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#4DFFFFFF") }
+    private val trackPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#4DFFFFFF") }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val gap = InAppViewUtils.dp(context, 4f).toFloat()
     private val radius = InAppViewUtils.dp(context, 1.5f).toFloat()
@@ -40,11 +41,12 @@ internal class StoriesProgressView(context: Context) : View(context) {
             rect.set(left, 0f, left + segmentWidth, h)
             canvas.drawRoundRect(rect, radius, radius, trackPaint)
 
-            val fraction = when {
-                i < activeIndex -> 1f
-                i == activeIndex -> activeProgress
-                else -> 0f
-            }
+            val fraction =
+                when {
+                    i < activeIndex -> 1f
+                    i == activeIndex -> activeProgress
+                    else -> 0f
+                }
             if (fraction > 0f) {
                 rect.set(left, 0f, left + segmentWidth * fraction, h)
                 canvas.drawRoundRect(rect, radius, radius, fillPaint)

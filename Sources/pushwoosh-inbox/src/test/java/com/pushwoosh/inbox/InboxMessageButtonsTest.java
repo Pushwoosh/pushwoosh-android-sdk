@@ -250,6 +250,130 @@ public class InboxMessageButtonsTest {
     }
 
     @Test
+    public void borderColor_exposedInAnyCase_absentOrInvalidIsNullAndButtonStays() throws Exception {
+        String u = buttonsU(
+                "{\"id\":\"0\",\"title\":\"A\",\"action\":\"open\",\"url\":\"https://a.b\","
+                        + "\"border_color\":\"#1a73e8\"}",
+                "{\"id\":\"1\",\"title\":\"B\",\"action\":\"copy\",\"copy_text\":\"X\","
+                        + "\"bg_color\":\"#FFFFFF\",\"border_color\":\"#D9302580\"}",
+                "{\"id\":\"2\",\"title\":\"C\",\"action\":\"custom\",\"border_color\":\"red\"}");
+
+        List<InboxButton> buttons = loadOneWithU(u).getButtons();
+
+        assertEquals(Arrays.asList("0", "1", "2"), ids(buttons));
+        assertEquals(Integer.valueOf(0xFF1A73E8), buttons.get(0).getBorderColor());
+        assertNull(buttons.get(0).getBackgroundColor());
+        assertEquals(Integer.valueOf(0x80D93025), buttons.get(1).getBorderColor());
+        assertEquals(Integer.valueOf(0xFFFFFFFF), buttons.get(1).getBackgroundColor());
+        assertNull(buttons.get(2).getBorderColor());
+        assertNull(loadOneWithU(U3).getButtons().get(0).getBorderColor());
+    }
+
+    private static String openWithUrls(String id, String urlJson, String urlsJson) {
+        return "{\"id\":\"" + id + "\",\"title\":\"Go\",\"action\":\"open\",\"url\":" + urlJson + ",\"urls\":"
+                + urlsJson + "}";
+    }
+
+    @Test
+    public void openButton_validAndroidUrl_isTheButtonLink() throws Exception {
+        String u = buttonsU(openWithUrls(
+                "0", "\"myapp://common\"", "{\"android\":\"  myapp://android?x=1 \",\"ios\":\"myapp://ios\"}"));
+
+        List<InboxButton> buttons = loadOneWithU(u).getButtons();
+
+        assertEquals(1, buttons.size());
+        assertEquals("myapp://android?x=1", buttons.get(0).getUrl());
+    }
+
+    @Test
+    public void openButton_noUsableAndroidUrl_fallsBackToCommonUrl() throws Exception {
+        String u = buttonsU(
+                openWithUrls("0", "\"myapp://common/0\"", "{\"ios\":\"myapp://ios\",\"web\":\"https://a.b\"}"),
+                openWithUrls("1", "\"myapp://common/1\"", "{\"android\":\"no-scheme\"}"),
+                openWithUrls("2", "\"myapp://common/2\"", "{\"android\":\"JavaScript:alert(1)\"}"));
+        String moreButtons = buttonsU(
+                openWithUrls("0", "\"myapp://common/3\"", "{\"android\":42}"),
+                openWithUrls("1", "\"myapp://common/4\"", "\"myapp://android\""),
+                open("2", "myapp://common/5"));
+
+        List<InboxButton> buttons = loadOneWithU(u).getButtons();
+        List<InboxButton> more = InboxButtonParser.parse("{\"u\":" + moreButtons + "}");
+
+        assertEquals("myapp://common/0", buttons.get(0).getUrl());
+        assertEquals("myapp://common/1", buttons.get(1).getUrl());
+        assertEquals("myapp://common/2", buttons.get(2).getUrl());
+        assertEquals("myapp://common/3", more.get(0).getUrl());
+        assertEquals("myapp://common/4", more.get(1).getUrl());
+        assertEquals("myapp://common/5", more.get(2).getUrl());
+    }
+
+    @Test
+    public void openButton_validAndroidUrlButNoValidCommonUrl_isDropped_othersKeepIds() throws Exception {
+        String u = buttonsU(
+                openWithUrls("0", "\"no-scheme\"", "{\"android\":\"myapp://android\"}"),
+                "{\"id\":\"1\",\"title\":\"Go\",\"action\":\"open\",\"urls\":{\"android\":\"myapp://android\"}}",
+                "{\"id\":\"2\",\"title\":\"Copy\",\"action\":\"copy\",\"copy_text\":\"X\"}");
+        String blockedCommon = buttonsU(openWithUrls("0", "\"javascript:x\"", "{\"android\":\"myapp://android\"}"));
+
+        assertEquals(Arrays.asList("2"), ids(loadOneWithU(u).getButtons()));
+        assertTrue(InboxButtonParser.parse("{\"u\":" + blockedCommon + "}").isEmpty());
+    }
+
+    @Test
+    public void data_exposedOnOpenAndCopy_absentIsNull() throws Exception {
+        String u = buttonsU(
+                "{\"id\":\"0\",\"title\":\"Go\",\"action\":\"open\",\"url\":\"https://a.b\","
+                        + "\"data\":{\"offer\":\"spring\",\"n\":2}}",
+                "{\"id\":\"1\",\"title\":\"Copy\",\"action\":\"copy\",\"copy_text\":\"X\",\"data\":{\"code\":\"X1\"}}",
+                "{\"id\":\"2\",\"title\":\"Go\",\"action\":\"open\",\"url\":\"https://a.b\"}");
+
+        List<InboxButton> buttons = loadOneWithU(u).getButtons();
+
+        assertEquals("spring", buttons.get(0).getData().getString("offer"));
+        assertEquals(2, buttons.get(0).getData().getInt("n"));
+        assertEquals("https://a.b", buttons.get(0).getUrl());
+        assertEquals("X1", buttons.get(1).getData().getString("code"));
+        assertEquals("X", buttons.get(1).getCopyText());
+        assertNull(buttons.get(2).getData());
+        assertNull(loadOneWithU(U3).getButtons().get(0).getData());
+    }
+
+    @Test
+    public void dataNotAnObject_isNullAndButtonStays() throws Exception {
+        String u = buttonsU(
+                "{\"id\":\"0\",\"title\":\"Go\",\"action\":\"open\",\"url\":\"https://a.b\",\"data\":\"{}\"}",
+                "{\"id\":\"1\",\"title\":\"Copy\",\"action\":\"copy\",\"copy_text\":\"X\",\"data\":[1]}",
+                "{\"id\":\"2\",\"title\":\"Do\",\"action\":\"custom\",\"data\":42}");
+
+        List<InboxButton> buttons = loadOneWithU(u).getButtons();
+
+        assertEquals(Arrays.asList("0", "1", "2"), ids(buttons));
+        for (InboxButton button : buttons) {
+            assertNull(button.getId(), button.getData());
+        }
+    }
+
+    @Test
+    public void customUi_seesBorderFinalLinkAndDataTogether() throws Exception {
+        String u = buttonsU(
+                "{\"id\":\"0\",\"title\":\"Store\",\"action\":\"open\",\"url\":\"myapp://common\","
+                        + "\"urls\":{\"android\":\"myapp://android\"},\"border_color\":\"#D93025\","
+                        + "\"data\":{\"offer\":\"store\"}}",
+                "{\"id\":\"1\",\"title\":\"Copy\",\"action\":\"copy\",\"copy_text\":\"X\","
+                        + "\"bg_color\":\"#FFFFFF\",\"border_color\":\"#1A73E8\",\"data\":{\"code\":\"X1\"}}");
+
+        List<InboxButton> buttons = loadOneWithU(u).getButtons();
+
+        InboxButton open = buttons.get(0);
+        assertEquals(Integer.valueOf(0xFFD93025), open.getBorderColor());
+        assertEquals("myapp://android", open.getUrl());
+        assertEquals("store", open.getData().getString("offer"));
+        InboxButton copy = buttons.get(1);
+        assertEquals(Integer.valueOf(0xFF1A73E8), copy.getBorderColor());
+        assertEquals("X1", copy.getData().getString("code"));
+    }
+
+    @Test
     public void customWithoutData_isKeptWithNullData() throws Exception {
         List<InboxButton> buttons = loadOneWithU(buttonsU("{\"id\":\"0\",\"title\":\"A\",\"action\":\"custom\"}"))
                 .getButtons();

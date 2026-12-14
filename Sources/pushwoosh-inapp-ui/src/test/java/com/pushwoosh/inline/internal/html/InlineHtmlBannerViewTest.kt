@@ -32,6 +32,8 @@ import com.pushwoosh.inline.internal.owner
 import com.pushwoosh.inline.internal.store.InlineStore
 import com.pushwoosh.inline.internal.view.InlineContentFactories
 import com.pushwoosh.internal.platform.AndroidPlatformModule
+import java.io.File
+import java.util.concurrent.Executor
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -59,16 +61,13 @@ import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
-import java.io.File
-import java.util.concurrent.Executor
 
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.LEGACY)
 @Config(sdk = [35], qualifiers = "xhdpi")
 class InlineHtmlBannerViewTest {
 
-    @get:Rule
-    val folder = TemporaryFolder()
+    @get:Rule val folder = TemporaryFolder()
 
     private lateinit var clock: FakeClock
     private lateinit var scheduler: FakeScheduler
@@ -86,20 +85,31 @@ class InlineHtmlBannerViewTest {
     @Before
     fun setUp() {
         platformModule = Mockito.mockStatic(AndroidPlatformModule::class.java)
-        platformModule.`when`<Boolean> { AndroidPlatformModule.isApplicationInForeground() }.thenReturn(true)
+        platformModule
+            .`when`<Boolean> { AndroidPlatformModule.isApplicationInForeground() }
+            .thenReturn(true)
         inApp = Mockito.mock(PushwooshInAppImpl::class.java)
         val pushwooshPlatform = Mockito.mock(PushwooshPlatform::class.java)
         Mockito.`when`(pushwooshPlatform.pushwooshInApp()).thenReturn(inApp)
         platform = Mockito.mockStatic(PushwooshPlatform::class.java)
-        platform.`when`<PushwooshPlatform> { PushwooshPlatform.getInstance() }.thenReturn(pushwooshPlatform)
+        platform
+            .`when`<PushwooshPlatform> { PushwooshPlatform.getInstance() }
+            .thenReturn(pushwooshPlatform)
         clock = FakeClock(1_800_000_000_123L)
         scheduler = FakeScheduler(clock)
         identity = FakeIdentity()
         events = FakeEventSink()
-        store = InlineStore(File(folder.root, "pushwoosh/inline-banners.json"), clock, scheduler, Executor { it.run() })
+        store =
+            InlineStore(
+                File(folder.root, "pushwoosh/inline-banners.json"),
+                clock,
+                scheduler,
+                Executor { it.run() })
         transport = FakeTransport()
-        InlineModule.resetForTest(InlineManager(store, transport, events, identity, clock, scheduler))
-        activity = Robolectric.buildActivity(Activity::class.java).setup().windowFocusChanged(true).get()
+        InlineModule.resetForTest(
+            InlineManager(store, transport, events, identity, clock, scheduler))
+        activity =
+            Robolectric.buildActivity(Activity::class.java).setup().windowFocusChanged(true).get()
         setAnimatorsEnabled(false)
         InlineHtmlHeights.clear()
     }
@@ -115,7 +125,10 @@ class InlineHtmlBannerViewTest {
     }
 
     private fun setAnimatorsEnabled(enabled: Boolean) {
-        Settings.Global.putFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, if (enabled) 1f else 0f)
+        Settings.Global.putFloat(
+            activity.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            if (enabled) 1f else 0f)
         ReflectionHelpers.callStaticMethod<Unit>(
             ValueAnimator::class.java,
             "setDurationScale",
@@ -128,17 +141,25 @@ class InlineHtmlBannerViewTest {
     /** Shows the HTML banner `h1` in slot `home` between two fixed siblings. */
     private fun mountSlot(expireDate: Long? = null, close: Boolean = false): PushwooshInlineView {
         store.load(identity.owner())
-        val banner = htmlBanner("h1", html = HTML).apply { if (expireDate != null) put("expireDate", expireDate) }
+        val banner =
+            htmlBanner("h1", html = HTML).apply {
+                if (expireDate != null) put("expireDate", expireDate)
+            }
         if (close) banner.put("close", JSONObject().put("enabled", true))
         store.apply(listOf("home"), JSONObject().put("home", banner), identity.owner())
         val slot = PushwooshInlineView(activity, "home")
         slot.setOnHeightChangeListener { heights += it }
-        slot.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        root = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(View(activity), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(40)))
-            addView(slot)
-        }
+        slot.layoutParams =
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        root =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(
+                    View(activity),
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(40)))
+                addView(slot)
+            }
         activity.setContentView(root)
         layout()
         return slot
@@ -153,11 +174,13 @@ class InlineHtmlBannerViewTest {
         root.layout(0, 0, root.measuredWidth, root.measuredHeight)
     }
 
-    private fun webView(view: View): WebView? = when (view) {
-        is WebView -> view
-        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { webView(view.getChildAt(it)) }
-        else -> null
-    }
+    private fun webView(view: View): WebView? =
+        when (view) {
+            is WebView -> view
+            is ViewGroup ->
+                (0 until view.childCount).firstNotNullOfOrNull { webView(view.getChildAt(it)) }
+            else -> null
+        }
 
     private fun web(slot: PushwooshInlineView): WebView = checkNotNull(webView(slot))
 
@@ -190,15 +213,19 @@ class InlineHtmlBannerViewTest {
     }
 
     private fun reportHeight(web: WebView, height: Double) {
-        (shadowOf(web).getJavascriptInterface("pushwooshInlineHeight") as InlineHeightJs).postMessage(height)
+        (shadowOf(web).getJavascriptInterface("pushwooshInlineHeight") as InlineHeightJs)
+            .postMessage(height)
         layout()
     }
 
-    private fun pushwooshImpl(web: WebView) = shadowOf(web).getJavascriptInterface("pushwooshImpl") as PushwooshJSInterface
+    private fun pushwooshImpl(web: WebView) =
+        shadowOf(web).getJavascriptInterface("pushwooshImpl") as PushwooshJSInterface
 
-    private fun pushManager(web: WebView) = shadowOf(web).getJavascriptInterface("pushManager") as PushManagerJSInterface
+    private fun pushManager(web: WebView) =
+        shadowOf(web).getJavascriptInterface("pushManager") as PushManagerJSInterface
 
-    private fun sentEvents(): List<String> = events.events.map { it.getString("type") + ":" + it.optString("elementId", "-") }
+    private fun sentEvents(): List<String> =
+        events.events.map { it.getString("type") + ":" + it.optString("elementId", "-") }
 
     private fun touch(slot: View, action: Int, x: Int, y: Int) {
         val now = SystemClock.uptimeMillis()
@@ -207,7 +234,8 @@ class InlineHtmlBannerViewTest {
         event.recycle()
     }
 
-    // Verifies that the slot height follows the reported document height, ignores <=0 and caps at the viewport.
+    // Verifies that the slot height follows the reported document height, ignores <=0 and caps at
+    // the viewport.
     @Test
     fun testHtmlBannerHeightFollowsDocumentHeight() {
         val slot = mountSlot()
@@ -236,10 +264,12 @@ class InlineHtmlBannerViewTest {
 
         val metrics = activity.resources.displayMetrics
         reportHeight(web, 100_000.0)
-        assertEquals("capped at the viewport", maxOf(metrics.widthPixels, metrics.heightPixels), slot.height)
+        assertEquals(
+            "capped at the viewport", maxOf(metrics.widthPixels, metrics.heightPixels), slot.height)
     }
 
-    // Verifies that postEvent from the page is refused in the unconfirmed window with the error callback.
+    // Verifies that postEvent from the page is refused in the unconfirmed window with the error
+    // callback.
     @Test
     fun testHtmlPostEventIsHeldForUnconfirmedUser() {
         val web = web(mountSlot())
@@ -278,7 +308,9 @@ class InlineHtmlBannerViewTest {
     // Verifies that a WebView that cannot be created leaves the slot collapsed and reports no show.
     @Test
     fun testWebViewCreationFailureKeepsSlotCollapsed() {
-        InlineContentFactories.override = InlineHtmlFactory { throw AndroidRuntimeException("no webview") }
+        InlineContentFactories.override = InlineHtmlFactory {
+            throw AndroidRuntimeException("no webview")
+        }
 
         val slot = mountSlot()
         scheduler.advance(5_000)
@@ -288,7 +320,8 @@ class InlineHtmlBannerViewTest {
         assertEquals(emptyList<String>(), sentEvents())
     }
 
-    // Verifies that a tap is hit-tested at CSS px = touch px / density, a marked hit is a click with its id, and a drag is no tap.
+    // Verifies that a tap is hit-tested at CSS px = touch px / density, a marked hit is a click
+    // with its id, and a drag is no tap.
     @Test
     fun testHtmlTapOnMarkedElementIsClickWithItsId() {
         val slot = mountSlot()
@@ -303,7 +336,9 @@ class InlineHtmlBannerViewTest {
         touch(slot, MotionEvent.ACTION_DOWN, px(50), px(30))
         touch(slot, MotionEvent.ACTION_UP, px(50), px(30))
         assertEquals(InlineScripts.hitTest(50.0, 30.0), shadowOf(web).lastEvaluatedJavascript)
-        shadowOf(web).lastEvaluatedJavascriptCallback.onReceiveValue("{\"kind\":\"marked\",\"id\":\"buy\"}")
+        shadowOf(web)
+            .lastEvaluatedJavascriptCallback
+            .onReceiveValue("{\"kind\":\"marked\",\"id\":\"buy\"}")
 
         assertEquals(listOf("click:buy"), sentEvents())
     }
@@ -334,13 +369,20 @@ class InlineHtmlBannerViewTest {
         assertLinkClickBeforeNavigation(marked = true, hitFirst = false, afterDismiss = true)
     }
 
-    private fun assertLinkClickBeforeNavigation(marked: Boolean, hitFirst: Boolean, afterDismiss: Boolean = false) {
+    private fun assertLinkClickBeforeNavigation(
+        marked: Boolean,
+        hitFirst: Boolean,
+        afterDismiss: Boolean = false
+    ) {
         val slot = mountSlot()
         if (afterDismiss) {
             InlineModule.managerOrNull()!!.dismiss("home", "h1")
             layout()
             assertEquals(0, slot.height)
-            store.apply(listOf("home"), JSONObject().put("home", htmlBanner("h1", version = 2, html = HTML)), identity.owner())
+            store.apply(
+                listOf("home"),
+                JSONObject().put("home", htmlBanner("h1", version = 2, html = HTML)),
+                identity.owner())
             layout()
         }
         val web = web(slot)
@@ -350,7 +392,9 @@ class InlineHtmlBannerViewTest {
         touch(slot, MotionEvent.ACTION_DOWN, px(50), px(30))
         touch(slot, MotionEvent.ACTION_UP, px(50), px(30))
         val hit = shadowOf(web).lastEvaluatedJavascriptCallback
-        val result = if (marked) "{\"kind\":\"marked\",\"id\":\"buy\"}" else "{\"kind\":\"control\",\"id\":null}"
+        val result =
+            if (marked) "{\"kind\":\"marked\",\"id\":\"buy\"}"
+            else "{\"kind\":\"control\",\"id\":null}"
         if (hitFirst) hit.onReceiveValue(result)
 
         @Suppress("DEPRECATION")
@@ -369,7 +413,8 @@ class InlineHtmlBannerViewTest {
         assertNull("one navigation", shadowOf(activity).nextStartedActivity)
     }
 
-    // Verifies that page links open outside the banner, which stays, and pushwoosh://close dismisses it.
+    // Verifies that page links open outside the banner, which stays, and pushwoosh://close
+    // dismisses it.
     @Test
     fun testHtmlLinksOpenOutsideOrCloseBanner() {
         val slot = mountSlot()
@@ -386,18 +431,17 @@ class InlineHtmlBannerViewTest {
         layout()
         assertEquals(px(100), slot.height)
 
-        @Suppress("DEPRECATION")
-        client.shouldOverrideUrlLoading(web, "javascript:void(0)")
+        @Suppress("DEPRECATION") client.shouldOverrideUrlLoading(web, "javascript:void(0)")
         assertNull(shadowOf(activity).nextStartedActivity)
 
-        @Suppress("DEPRECATION")
-        client.shouldOverrideUrlLoading(web, "pushwoosh://close")
+        @Suppress("DEPRECATION") client.shouldOverrideUrlLoading(web, "pushwoosh://close")
         layout()
         assertEquals(listOf("dismiss:-"), sentEvents())
         assertEquals(0, slot.height)
     }
 
-    // Verifies that a page load other than the banner's own document (form post, reload elsewhere) gets no SDK API, leaves the slot only after a tap, and the banner is loaded again.
+    // Verifies that a page load other than the banner's own document (form post, reload elsewhere)
+    // gets no SDK API, leaves the slot only after a tap, and the banner is loaded again.
     @Test
     fun testForeignPageLoadIsRefusedAndBannerRestored() {
         val slot = mountSlot()
@@ -428,7 +472,8 @@ class InlineHtmlBannerViewTest {
         assertEquals(px(100), slot.height)
     }
 
-    // Verifies that a redrawn HTML banner reports the own-control click its page held back, before its WebView goes away.
+    // Verifies that a redrawn HTML banner reports the own-control click its page held back, before
+    // its WebView goes away.
     @Test
     fun testHeldControlClickIsReportedWhenTheBannerIsRedrawn() {
         val slot = mountSlot()
@@ -438,13 +483,17 @@ class InlineHtmlBannerViewTest {
 
         touch(slot, MotionEvent.ACTION_DOWN, px(50), px(30))
         touch(slot, MotionEvent.ACTION_UP, px(50), px(30))
-        shadowOf(web).lastEvaluatedJavascriptCallback.onReceiveValue("{\"kind\":\"control\",\"id\":null}")
+        shadowOf(web)
+            .lastEvaluatedJavascriptCallback
+            .onReceiveValue("{\"kind\":\"control\",\"id\":null}")
         PushwooshInline.colorScheme = PushwooshInlineColorScheme.DARK
 
         assertEquals(listOf("show:-", "click:-"), sentEvents())
     }
 
-    // Verifies that a view drawn again for the same banner version keeps the reported height until its page reports, while its show still waits for that report; another version starts from the placeholder.
+    // Verifies that a view drawn again for the same banner version keeps the reported height until
+    // its page reports, while its show still waits for that report; another version starts from the
+    // placeholder.
     @Test
     fun testRedrawnBannerKeepsItsHeightUntilThePageReports() {
         val slot = mountSlot()
@@ -462,12 +511,16 @@ class InlineHtmlBannerViewTest {
         scheduler.advance(300)
         assertEquals(listOf("show:-"), sentEvents())
 
-        store.apply(listOf("home"), JSONObject().put("home", htmlBanner("h1", version = 2, html = HTML)), identity.owner())
+        store.apply(
+            listOf("home"),
+            JSONObject().put("home", htmlBanner("h1", version = 2, html = HTML)),
+            identity.owner())
         layout()
         assertEquals(px(1), slot.height)
     }
 
-    // Verifies that a link tapped on an HTML banner that expired while no timer ran is not opened and the slot collapses.
+    // Verifies that a link tapped on an HTML banner that expired while no timer ran is not opened
+    // and the slot collapses.
     @Test
     fun testExpiredHtmlBannerOpensNoLink() {
         val slot = mountSlot(expireDate = clock.nowMillis / 1000 + 60)
@@ -485,7 +538,8 @@ class InlineHtmlBannerViewTest {
         assertEquals(0, slot.height)
     }
 
-    // Verifies that postEvent called by the page of an HTML banner that expired while no timer ran posts nothing and the slot collapses.
+    // Verifies that postEvent called by the page of an HTML banner that expired while no timer ran
+    // posts nothing and the slot collapses.
     @Test
     fun testExpiredHtmlBannerPostsNoEvent() {
         val slot = mountSlot(expireDate = clock.nowMillis / 1000 + 60)
@@ -500,14 +554,17 @@ class InlineHtmlBannerViewTest {
         assertEquals(0, slot.height)
     }
 
-    // Verifies that registerForPushNotifications and openAppSettings called by the page of an HTML banner that expired while no timer ran do nothing and the slot collapses.
+    // Verifies that registerForPushNotifications and openAppSettings called by the page of an HTML
+    // banner that expired while no timer ran do nothing and the slot collapses.
     @Test
     fun testExpiredHtmlBannerRunsNoClosingAction() {
         val pushwoosh = Mockito.mock(Pushwoosh::class.java)
         Mockito.mockStatic(Pushwoosh::class.java).use { statics ->
             statics.`when`<Pushwoosh> { Pushwoosh.getInstance() }.thenReturn(pushwoosh)
             val application = RuntimeEnvironment.getApplication()
-            platformModule.`when`<Context> { AndroidPlatformModule.getApplicationContext() }.thenReturn(application)
+            platformModule
+                .`when`<Context> { AndroidPlatformModule.getApplicationContext() }
+                .thenReturn(application)
             val slot = mountSlot(expireDate = clock.nowMillis / 1000 + 60)
             val web = web(slot)
             reportHeight(web, 100.0)
@@ -526,6 +583,7 @@ class InlineHtmlBannerViewTest {
     }
 
     private companion object {
-        const val HTML = "<html><body><a href=\"https://example.com\" data-pw-id=\"buy\">Buy</a></body></html>"
+        const val HTML =
+            "<html><body><a href=\"https://example.com\" data-pw-id=\"buy\">Buy</a></body></html>"
     }
 }

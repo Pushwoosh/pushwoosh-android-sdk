@@ -1,6 +1,7 @@
 package com.pushwoosh.inapp.view.strategy.model;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.mockito.Mockito.mock;
@@ -25,6 +26,9 @@ import org.robolectric.annotation.LooperMode;
 @LooperMode(LooperMode.Mode.LEGACY)
 @Config(manifest = Config.NONE)
 public class ResourceWrapperTest {
+
+    private static final String RICH_MEDIA_JSON =
+            "{\"ts\":1730321891,\"url\":\"https://richmedia.pushwoosh.com/C/A/XXXXX-XXXXX.zip?ts=1730321891\"}";
 
     @Mock
     private Resource resource;
@@ -81,7 +85,7 @@ public class ResourceWrapperTest {
         for (String input : inputs) {
             String label = input == null ? "null" : "empty";
             ResourceWrapper wrapper =
-                    new ResourceWrapper.Builder().setRichMedia(input).build();
+                    new ResourceWrapper.Builder().setRichMedia(input, null).build();
 
             assertNull("setRichMedia(" + label + ") must not assign a resource", wrapper.getResource());
             assertEquals(
@@ -96,12 +100,13 @@ public class ResourceWrapperTest {
     public void setRichMedia_validPayload_parsesAndAssignsResource() throws ResourceParseException {
         Resource parsed = mock(Resource.class);
         when(parsed.isInApp()).thenReturn(false);
+        when(parsed.withMessageHash(null)).thenReturn(parsed);
 
         try (MockedStatic<Resource> resourceStatic = mockStatic(Resource.class)) {
             resourceStatic.when(() -> Resource.parseRichMedia("payload")).thenReturn(parsed);
 
             ResourceWrapper wrapper =
-                    new ResourceWrapper.Builder().setRichMedia("payload").build();
+                    new ResourceWrapper.Builder().setRichMedia("payload", null).build();
 
             assertSame(parsed, wrapper.getResource());
             assertEquals(ResourceType.RICH_MEDIA, wrapper.getResourceType());
@@ -115,10 +120,30 @@ public class ResourceWrapperTest {
             resourceStatic.when(() -> Resource.parseRichMedia("bad")).thenThrow(new ResourceParseException("boom"));
 
             ResourceWrapper wrapper =
-                    new ResourceWrapper.Builder().setRichMedia("bad").build();
+                    new ResourceWrapper.Builder().setRichMedia("bad", null).build();
 
             assertNull(wrapper.getResource());
             assertEquals(ResourceType.IN_APP, wrapper.getResourceType());
         }
+    }
+
+    // Verifies that setRichMedia stamps the given message hash onto the parsed resource.
+    @Test
+    public void setRichMedia_withMessageHash_resourceCarriesIt() throws ResourceParseException {
+        ResourceWrapper wrapper = new ResourceWrapper.Builder()
+                .setRichMedia(RICH_MEDIA_JSON, "hash-B")
+                .build();
+
+        assertEquals("hash-B", wrapper.getResource().getMessageHash());
+    }
+
+    // Verifies that an empty message hash leaves the resource without a hash.
+    @Test
+    public void setRichMedia_emptyMessageHash_resourceHasNone() throws ResourceParseException {
+        ResourceWrapper wrapper =
+                new ResourceWrapper.Builder().setRichMedia(RICH_MEDIA_JSON, "").build();
+
+        assertNotNull(wrapper.getResource());
+        assertNull(wrapper.getResource().getMessageHash());
     }
 }

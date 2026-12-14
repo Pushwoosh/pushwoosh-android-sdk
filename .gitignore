@@ -2,8 +2,12 @@
 Samples/Android-Advanced/.idea
 Samples/Android-Simple/.idea
 
-# Firebase/HMS configs and service account keys stay out of the public repository
+# Firebase/HMS configs, service account keys and signing keys stay out of the public repository
 google-services.json
 agconnect-services.json
 *firebase-adminsdk*.json
 firebase-production/
+*.jks
+*.keystore
+*.p12
+signing/

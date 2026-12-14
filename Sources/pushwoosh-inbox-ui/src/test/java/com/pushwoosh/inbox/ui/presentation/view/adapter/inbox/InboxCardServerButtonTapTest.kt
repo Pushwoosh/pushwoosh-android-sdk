@@ -31,8 +31,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
-import android.view.View
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import com.pushwoosh.inbox.PushwooshInbox
 import com.pushwoosh.inbox.data.InboxMessage
@@ -41,11 +39,11 @@ import com.pushwoosh.inbox.ui.InboxCardButton
 import com.pushwoosh.inbox.ui.OnInboxButtonClickListener
 import com.pushwoosh.inbox.ui.PushwooshInboxUi
 import com.pushwoosh.inbox.ui.R
+import com.pushwoosh.inbox.ui.THREE_SERVER_BUTTONS
 import com.pushwoosh.inbox.ui.fakeInboxMessage
-import com.pushwoosh.inbox.ui.presentation.view.style.ColorSchemeProvider
 import com.pushwoosh.inbox.ui.presentation.presenter.InboxPresenter
 import com.pushwoosh.inbox.ui.presentation.presenter.InboxView
-import com.pushwoosh.inbox.ui.THREE_SERVER_BUTTONS
+import com.pushwoosh.inbox.ui.presentation.view.style.ColorSchemeProvider
 import com.pushwoosh.inbox.ui.serverButtons
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -66,16 +64,25 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowToast
 
-/** Tap on a server card button: statistics first, then the app listener, then the default action. */
+/**
+ * Tap on a server card button: statistics first, then the app listener, then the default action.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 @LooperMode(LooperMode.Mode.LEGACY)
 class InboxCardServerButtonTapTest {
 
     private companion object {
-        const val DEEP_LINK = """[{"id":"0","title":"Open app","action":"open","url":"myapp://catalog"}]"""
+        const val DEEP_LINK =
+            """[{"id":"0","title":"Open app","action":"open","url":"myapp://catalog"}]"""
         const val OLD_BUTTONS =
             """{"displayType":"classic","l":"https://message.example","buttons":[{"title":"Site","url":"https://site.example"}]}"""
+        const val WITH_DATA =
+            """[
+            {"id":"0","title":"Copy","action":"copy","copy_text":"SPRING10","data":{"code":"spring"}},
+            {"id":"1","title":"Open","action":"open","url":"myapp://offer","data":{"offer":"42"}},
+            {"id":"2","title":"Do","action":"custom","data":{"remind":"1d"}}
+        ]"""
     }
 
     @After
@@ -85,27 +92,28 @@ class InboxCardServerButtonTapTest {
 
     private fun ctx(): Context = RuntimeEnvironment.getApplication()
 
-    private fun colorScheme(): ColorSchemeProvider = object : ColorSchemeProvider {
-        override val cellBackground: Drawable? = null
-        override val titleColor: ColorStateList = ColorStateList.valueOf(0)
-        override val descriptionColor: ColorStateList = ColorStateList.valueOf(0)
-        override val dateColor: ColorStateList = ColorStateList.valueOf(0)
-        override val divider: Drawable? = null
-        override val accentColor: Int = 0xFF2196F3.toInt()
-        override val imageColor: ColorStateList = ColorStateList.valueOf(0)
-        override val defaultIcon: Drawable? = null
-        override val backgroundColor: Int = 0
-    }
+    private fun colorScheme(): ColorSchemeProvider =
+        object : ColorSchemeProvider {
+            override val cellBackground: Drawable? = null
+            override val titleColor: ColorStateList = ColorStateList.valueOf(0)
+            override val descriptionColor: ColorStateList = ColorStateList.valueOf(0)
+            override val dateColor: ColorStateList = ColorStateList.valueOf(0)
+            override val divider: Drawable? = null
+            override val accentColor: Int = 0xFF2196F3.toInt()
+            override val imageColor: ColorStateList = ColorStateList.valueOf(0)
+            override val defaultIcon: Drawable? = null
+            override val backgroundColor: Int = 0
+        }
 
     private fun fake(
         buttonsJson: String = THREE_SERVER_BUTTONS,
         actionParams: String? = "{\"l\":\"https://message.example\"}"
-    ): InboxMessage = fakeInboxMessage(
-        code = "c1",
-        type = InboxMessageType.URL,
-        actionParams = actionParams,
-        buttons = serverButtons(buttonsJson)
-    )
+    ): InboxMessage =
+        fakeInboxMessage(
+            code = "c1",
+            type = InboxMessageType.URL,
+            actionParams = actionParams,
+            buttons = serverButtons(buttonsJson))
 
     private fun newAdapter(): InboxAdapter = InboxAdapter(ctx(), colorScheme()) { _, _ -> }
 
@@ -119,7 +127,8 @@ class InboxCardServerButtonTapTest {
     private fun row(message: InboxMessage = fake()): LinearLayout =
         bound(message).itemView.findViewById(R.id.inboxClassicButtonsRow)
 
-    private fun startedActivity(): Intent? = Shadows.shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+    private fun startedActivity(): Intent? =
+        Shadows.shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
 
     private inline fun withInboxStatic(body: (MockedStatic<PushwooshInbox>) -> Unit) =
         mockStatic(PushwooshInbox::class.java).use(body)
@@ -127,6 +136,78 @@ class InboxCardServerButtonTapTest {
     private fun clipboardText(): String? {
         val manager = ctx().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         return manager.primaryClip?.getItemAt(0)?.text?.toString()
+    }
+
+    private fun tappedButton(
+        row: LinearLayout,
+        index: Int,
+        proceed: Boolean = true
+    ): InboxCardButton? {
+        var tapped: InboxCardButton? = null
+        PushwooshInboxUi.onButtonClickListener = OnInboxButtonClickListener { _, b ->
+            tapped = b
+            proceed
+        }
+        withInboxStatic { inbox ->
+            row.getChildAt(index).performClick()
+            val id = index.toString()
+            inbox.verify({ PushwooshInbox.reportButtonClick("c1", id) }, times(1))
+        }
+        return tapped
+    }
+
+    @Test
+    fun openTapWithData_opensLink_listenerGetsData_clickReported() {
+        val button = tappedButton(row(fake(WITH_DATA)), 1)
+
+        assertEquals("myapp://offer", startedActivity()?.dataString)
+        assertEquals("42", button?.data?.getString("offer"))
+    }
+
+    @Test
+    fun copyTapWithData_copiesText_listenerGetsData_clickReported() {
+        val button = tappedButton(row(fake(WITH_DATA)), 0)
+
+        assertEquals("SPRING10", clipboardText())
+        assertEquals("spring", button?.data?.getString("code"))
+    }
+
+    @Test
+    fun openTapWithData_listenerVeto_opensNothing_dataReceived_clickReported() {
+        val button = tappedButton(row(fake(WITH_DATA)), 1, proceed = false)
+
+        assertNull(startedActivity())
+        assertEquals("42", button?.data?.getString("offer"))
+    }
+
+    @Test
+    fun openAndCopyTapWithoutData_actionRuns_eventHasNoData() {
+        val copy = tappedButton(row(), 0)
+        val open = tappedButton(row(), 1)
+
+        assertEquals("WEEKEND20", clipboardText())
+        assertEquals("https://example.com/catalog", startedActivity()?.dataString)
+        assertNotNull(copy)
+        assertNotNull(open)
+        assertNull(copy?.data)
+        assertNull(open?.data)
+    }
+
+    @Test
+    fun customTapWithData_sameDataThroughPropertyAndPayload() {
+        val button = tappedButton(row(fake(WITH_DATA)), 2)
+
+        assertEquals("1d", button?.data?.getString("remind"))
+        assertEquals(
+            "1d", (button?.action as InboxCardButton.Action.Custom).payload.getString("remind"))
+    }
+
+    @Test
+    fun customTapWithoutData_propertyNull_payloadEmptyAsBefore() {
+        val button = tappedButton(row(fake("""[{"id":"0","title":"Do","action":"custom"}]""")), 0)
+
+        assertNull(button?.data)
+        assertEquals(0, (button?.action as InboxCardButton.Action.Custom).payload.length())
     }
 
     @Test
@@ -153,6 +234,20 @@ class InboxCardServerButtonTapTest {
         val intent = startedActivity()
         assertEquals(Intent.ACTION_VIEW, intent?.action)
         assertEquals("myapp://catalog", intent?.dataString)
+    }
+
+    @Test
+    fun openTap_androidUrl_opensItInsteadOfCommonUrl_sameAsPublicModel() {
+        val message =
+            fake(
+                """[{"id":"0","title":"Store","action":"open","url":"myapp://common",""" +
+                    """"urls":{"android":"myapp://android","ios":"myapp://ios"}}]""")
+        val row = row(message)
+
+        withInboxStatic { row.getChildAt(0).performClick() }
+
+        assertEquals("myapp://android", startedActivity()?.dataString)
+        assertEquals("myapp://android", message.buttons.single().url)
     }
 
     @Test
@@ -199,7 +294,8 @@ class InboxCardServerButtonTapTest {
 
         assertEquals("c1", message?.code)
         assertEquals("2", button?.id)
-        assertEquals("1d", (button?.action as InboxCardButton.Action.Custom).payload.getString("remind"))
+        assertEquals(
+            "1d", (button?.action as InboxCardButton.Action.Custom).payload.getString("remind"))
         assertNull(startedActivity())
     }
 
@@ -276,11 +372,8 @@ class InboxCardServerButtonTapTest {
 
     @Test
     fun oldLinkButtonOnMessageWithAction_unchanged() {
-        val message = fakeInboxMessage(
-            code = "c1",
-            type = InboxMessageType.URL,
-            actionParams = OLD_BUTTONS
-        )
+        val message =
+            fakeInboxMessage(code = "c1", type = InboxMessageType.URL, actionParams = OLD_BUTTONS)
         val row = row(message)
 
         withInboxStatic { inbox ->
@@ -290,6 +383,24 @@ class InboxCardServerButtonTapTest {
             inbox.verify({ PushwooshInbox.performAction("c1") }, times(1))
             inbox.verify({ PushwooshInbox.reportButtonClick(anyString(), anyString()) }, never())
         }
+    }
+
+    @Test
+    fun oldButtonTap_eventHasNoData() {
+        var tapped: InboxCardButton? = null
+        PushwooshInboxUi.onButtonClickListener = OnInboxButtonClickListener { _, b ->
+            tapped = b
+            false
+        }
+        val row =
+            row(
+                fakeInboxMessage(
+                    code = "c1", type = InboxMessageType.URL, actionParams = OLD_BUTTONS))
+
+        withInboxStatic { row.getChildAt(0).performClick() }
+
+        assertNotNull(tapped)
+        assertNull(tapped?.data)
     }
 
     @Test

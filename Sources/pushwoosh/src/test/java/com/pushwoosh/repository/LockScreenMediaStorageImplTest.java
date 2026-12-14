@@ -2,6 +2,7 @@ package com.pushwoosh.repository;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -54,7 +55,14 @@ public class LockScreenMediaStorageImplTest {
     }
 
     private PushMessage pushMessageWithRichMedia(String richMediaJson, String sound) {
+        return pushMessageWithRichMedia(richMediaJson, sound, null);
+    }
+
+    private PushMessage pushMessageWithRichMedia(String richMediaJson, String sound, String pushHash) {
         Bundle bundle = new Bundle();
+        if (pushHash != null) {
+            bundle.putString("p", pushHash);
+        }
         bundle.putString("rm", richMediaJson);
         bundle.putString("s", sound);
         return new PushMessage(bundle);
@@ -127,7 +135,7 @@ public class LockScreenMediaStorageImplTest {
 
     // Verifies that onUpgrade drops and recreates both tables, wiping prior rows but leaving tables usable.
     @Test
-    public void onUpgrade_dropsAndRecreatesBothTables_wipingExistingRows() {
+    public void onUpgrade_fromVersion1_dropsAndRecreatesBothTables_wipingExistingRows() {
         storage.cacheResource(pushMessageWithRichMedia(VALID_RICH_MEDIA, "chime"));
         storage.cacheRemoteUrl(Uri.parse("https://example.com/media.png"));
         assertEquals(1, storage.getCachedResourcesList().size());
@@ -143,5 +151,65 @@ public class LockScreenMediaStorageImplTest {
         storage.cacheRemoteUrl(Uri.parse("https://example.com/fresh.png"));
         assertEquals(1, storage.getCachedResourcesList().size());
         assertEquals(1, storage.getCachedRemoteUrls().size());
+    }
+
+    // Verifies that the push hash is stored with the row and comes back on the Resource.
+    @Test
+    public void cacheResource_roundTripsMessageHash() {
+        storage.cacheResource(pushMessageWithRichMedia(VALID_RICH_MEDIA, "chime", "hash-L"));
+
+        List<ResourceWrapper> cached = storage.getCachedResourcesList();
+
+        assertEquals(1, cached.size());
+        assertEquals("hash-L", cached.get(0).getResource().getMessageHash());
+    }
+
+    // Verifies that each cached push keeps its own hash and the order of insertion.
+    @Test
+    public void cacheResource_twoPushes_eachWrapperCarriesOwnHash() {
+        storage.cacheResource(pushMessageWithRichMedia(VALID_RICH_MEDIA, "one", "hash-1"));
+        storage.cacheResource(pushMessageWithRichMedia(VALID_RICH_MEDIA_2, "two", "hash-2"));
+
+        List<ResourceWrapper> cached = storage.getCachedResourcesList();
+
+        assertEquals(2, cached.size());
+        assertEquals("hash-1", cached.get(0).getResource().getMessageHash());
+        assertEquals("hash-2", cached.get(1).getResource().getMessageHash());
+    }
+
+    // Verifies that a released v2 database without the hash column gains it on reopen and keeps its rows.
+    @Test
+    public void reopenReleasedV2Database_keepsRowsAndStoresHash() {
+        storage.cacheRemoteUrl(Uri.parse("https://example.com/media.png"));
+        SQLiteDatabase db = storage.getWritableDatabase();
+        db.execSQL("DROP TABLE IF EXISTS lockScreenResources");
+        db.execSQL("create table lockScreenResources (richMedia TEXT , sound TEXT );");
+        db.execSQL(
+                "insert into lockScreenResources (richMedia, sound) values (?, ?)",
+                new Object[] {VALID_RICH_MEDIA, "chime"});
+        storage.close();
+
+        storage = new LockScreenMediaStorageImpl(RuntimeEnvironment.application);
+
+        List<ResourceWrapper> cached = storage.getCachedResourcesList();
+        assertEquals(1, cached.size());
+        assertNull(cached.get(0).getResource().getMessageHash());
+        assertEquals(1, storage.getCachedRemoteUrls().size());
+        storage.cacheResource(pushMessageWithRichMedia(VALID_RICH_MEDIA_2, "fresh", "hash-L"));
+        List<ResourceWrapper> afterWrite = storage.getCachedResourcesList();
+        assertEquals(2, afterWrite.size());
+        assertEquals("hash-L", afterWrite.get(1).getResource().getMessageHash());
+    }
+
+    // Verifies that reopening a database that already has the hash column does not fail and keeps the rows.
+    @Test
+    public void reopenDatabaseWithHashColumn_isIdempotent() {
+        storage.cacheResource(pushMessageWithRichMedia(VALID_RICH_MEDIA, "chime", "hash-L"));
+        storage.close();
+
+        storage = new LockScreenMediaStorageImpl(RuntimeEnvironment.application);
+
+        assertEquals(
+                "hash-L", storage.getCachedResourcesList().get(0).getResource().getMessageHash());
     }
 }

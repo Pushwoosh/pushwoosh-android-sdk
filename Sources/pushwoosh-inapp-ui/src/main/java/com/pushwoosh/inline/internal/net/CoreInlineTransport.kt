@@ -8,7 +8,8 @@ import com.pushwoosh.internal.network.RequestBlockedException
 import org.json.JSONObject
 
 internal sealed class InlineFetchResult {
-    class Success(val slots: JSONObject, val userId: String?, val appCode: String?) : InlineFetchResult()
+    class Success(val slots: JSONObject, val userId: String?, val appCode: String?) :
+        InlineFetchResult()
 
     class Failure(val error: PushwooshInlineException) : InlineFetchResult()
 }
@@ -18,25 +19,31 @@ internal interface InlineTransport {
     fun fetch(slots: List<String>, callback: (InlineFetchResult) -> Unit)
 }
 
-internal fun mapFailure(e: NetworkException): PushwooshInlineException = when (e) {
-    is RequestBlockedException ->
-        PushwooshInlineException(PushwooshInlineException.ENDPOINT_UNAVAILABLE, e.message.orEmpty())
-    else -> PushwooshInlineException(PushwooshInlineException.OTHER, e.message.orEmpty())
-}
+internal fun mapFailure(e: NetworkException): PushwooshInlineException =
+    when (e) {
+        is RequestBlockedException ->
+            PushwooshInlineException(
+                PushwooshInlineException.ENDPOINT_UNAVAILABLE, e.message.orEmpty())
+        else -> PushwooshInlineException(PushwooshInlineException.OTHER, e.message.orEmpty())
+    }
 
 internal class CoreInlineTransport(private val metaData: () -> Bundle?) : InlineTransport {
     override fun fetch(slots: List<String>, callback: (InlineFetchResult) -> Unit) {
         val override = InlineEndpoint.overrideUrl(metaData())
         val request = GetInlineBannersRequest(slots, override)
-        NetworkModule.getRequestManager().sendRequest(request, InlineEndpoint.sendRoot(override)) { result ->
+        NetworkModule.getRequestManager().sendRequest(request, InlineEndpoint.sendRoot(override)) {
+            result ->
             val data = result.data
             val error = result.exception
             callback(
                 when {
                     error != null -> InlineFetchResult.Failure(mapFailure(error))
-                    data == null -> InlineFetchResult.Failure(
-                        PushwooshInlineException(PushwooshInlineException.INVALID_RESPONSE, "No slots in the answer"),
-                    )
+                    data == null ->
+                        InlineFetchResult.Failure(
+                            PushwooshInlineException(
+                                PushwooshInlineException.INVALID_RESPONSE,
+                                "No slots in the answer"),
+                        )
                     else -> InlineFetchResult.Success(data, request.sentUserId, request.sentAppCode)
                 },
             )

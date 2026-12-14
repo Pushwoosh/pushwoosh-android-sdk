@@ -27,48 +27,49 @@
 package com.pushwoosh.internal.preference;
 
 import android.content.SharedPreferences;
-import androidx.annotation.Nullable;
 import android.text.TextUtils;
+
+import androidx.annotation.Nullable;
 
 import com.pushwoosh.internal.utils.PWLog;
 
 public class PreferenceClassValue {
-	@Nullable
-	private final SharedPreferences preferences;
-	private final String key;
-	private Class<?> value;
+    @Nullable private final SharedPreferences preferences;
 
-	public PreferenceClassValue(@Nullable SharedPreferences preferences, String key, Class<?> defaultValue) {
-		this.key = key;
-		this.preferences = preferences;
+    private final String key;
+    private Class<?> value;
 
-		try {
-			String className = preferences == null ? null : preferences.getString(key, null);
-			if (!TextUtils.isEmpty(className)) {
-				this.value = Class.forName(className);
-			} else {
-				this.value = defaultValue;
-			}
-		} catch (Exception e) {
-			PWLog.exception(e);
-			this.value = defaultValue;
-		}
-	}
+    public PreferenceClassValue(@Nullable SharedPreferences preferences, String key, Class<?> defaultValue) {
+        this.key = key;
+        this.preferences = preferences;
 
-	public Class<?> get() {
-		return value;
-	}
+        try {
+            String className = preferences == null ? null : preferences.getString(key, null);
+            if (!TextUtils.isEmpty(className)) {
+                this.value = Class.forName(className);
+            } else {
+                this.value = defaultValue;
+            }
+        } catch (Exception | LinkageError e) {
+            PWLog.exception(e);
+            this.value = defaultValue;
+        }
+    }
 
-	public void set(Class<?> value) {
-		this.value = value;
-		if (preferences == null) {
-			PWLog.error("Incorrect state of the app preferences is null");
-			return;
-		}
+    public Class<?> get() {
+        return value;
+    }
 
-		String rawValue = value != null ? value.getName() : null;
-		SharedPreferences.Editor editor = preferences.edit();
-		editor.putString(key, rawValue);
-		editor.apply();
-	}
+    public void set(Class<?> value) {
+        this.value = value;
+        if (preferences == null) {
+            PWLog.error("Incorrect state of the app preferences is null");
+            return;
+        }
+
+        String rawValue = value != null ? value.getName() : null;
+        SharedPreferences.Editor editor = preferences.edit();
+        editor.putString(key, rawValue);
+        editor.apply();
+    }
 }

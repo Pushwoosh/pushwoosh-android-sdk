@@ -40,31 +40,21 @@ open class BasePresenter : LifecycleListener {
         }
     }
 
-    protected open fun restoreState(bundle: Bundle) {
-
-    }
+    protected open fun restoreState(bundle: Bundle) {}
 
     override fun onViewCreated() {
         viewEnable = true
     }
 
-    override fun onSaveInstanceState(out: Bundle) {
-
-    }
+    override fun onSaveInstanceState(out: Bundle) {}
 
     override fun onViewDestroy() {
         viewEnable = false
     }
 
-    override fun onDestroy(isFinished: Boolean) {
+    override fun onDestroy(isFinished: Boolean) {}
 
-    }
+    override fun onStart() {}
 
-    override fun onStart() {
-
-    }
-
-    override fun onStop() {
-
-    }
+    override fun onStop() {}
 }

@@ -50,7 +50,10 @@ object DemoInboxButtons {
         val vetoOpen = intent.getBooleanExtra(EXTRA_VETO_OPEN, false)
         PushwooshInboxUi.onButtonClickListener = OnInboxButtonClickListener { message, button ->
             val (kind, value) = describe(button.action)
-            PWLog.info(TAG, "tap code=${message.code} id=${button.id} action=$kind value=$value")
+            PWLog.info(
+                TAG,
+                "tap code=${message.code} id=${button.id} action=$kind value=$value " +
+                    "border=${hex(button.borderColor)} data=${button.data ?: "none"}")
             val action = button.action
             if (action is InboxCardButton.Action.Custom) {
                 Toast.makeText(appContext, action.payload.toString(), Toast.LENGTH_LONG).show()
@@ -83,8 +86,8 @@ object DemoInboxButtons {
 
     private fun describe(button: InboxButton) =
         "{id=${button.id} title=${button.title} text=${hex(button.textColor)} " +
-            "bg=${hex(button.backgroundColor)} action=${button.action} " +
-            "value=${button.url ?: button.copyText ?: button.data}}"
+            "bg=${hex(button.backgroundColor)} border=${hex(button.borderColor)} action=${button.action} " +
+            "value=${button.url ?: button.copyText} data=${button.data ?: "none"}}"
 
     private fun hex(argb: Int?) = argb?.let { String.format("#%08X", it) } ?: "none"
 

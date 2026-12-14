@@ -8,8 +8,8 @@ import com.pushwoosh.internal.utils.PWLog
 
 /**
  * Presentation channel for blocking templates: launches the shared translucent
- * [InAppOverlayActivity], handing it the message's raw JSON (re-parsed on the other
- * side so the hand-off survives process death / configuration changes).
+ * [InAppOverlayActivity], handing it the message's raw JSON (re-parsed on the other side so the
+ * hand-off survives process death / configuration changes).
  */
 internal class InAppActivityChannel(private val context: Context) : InAppPresentationChannel {
 
@@ -17,10 +17,8 @@ internal class InAppActivityChannel(private val context: Context) : InAppPresent
         try {
             context.startActivity(InAppOverlayActivity.intent(context, message.rawJson))
         } catch (e: Throwable) {
-            // If the launch fails the Activity never reaches onDestroy, so the queue's
-            // `showing` slot would stay set and stall every later message. Release it here.
-            // Throwable, not Exception, so an Error strands the single slot no more than an
-            // Exception does — the overlay channel releases on the same widened catch.
+            // A failed launch never reaches onDestroy and would stall the queue slot: release it.
+            // Throwable: an Error must not strand the slot either, same as InAppOverlayChannel.
             PWLog.error(TAG, "Failed to present in-app overlay activity", e)
             InAppModule.queueManager(context).onDismissed(message.id)
         }

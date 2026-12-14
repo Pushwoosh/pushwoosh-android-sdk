@@ -17,12 +17,13 @@ class InlineHtmlTapCoordinatorTest {
         scheduler = FakeScheduler(FakeClock(1_000L))
     }
 
-    private fun coordinator(bannerHasAction: Boolean = false) = InlineHtmlTapCoordinator(
-        scheduler,
-        onClick = { reported += "click:$it" },
-        onDismiss = { reported += "dismiss" },
-        onBannerTap = if (bannerHasAction) ({ reported += "banner" }) else null,
-    )
+    private fun coordinator(bannerHasAction: Boolean = false) =
+        InlineHtmlTapCoordinator(
+            scheduler,
+            onClick = { reported += "click:$it" },
+            onDismiss = { reported += "dismiss" },
+            onBannerTap = if (bannerHasAction) ({ reported += "banner" }) else null,
+        )
 
     // Verifies that a tap on an unmarked control is a click without element after 1 s.
     @Test
@@ -38,7 +39,8 @@ class InlineHtmlTapCoordinatorTest {
         assertEquals(listOf("click:null"), reported)
     }
 
-    // Verifies that closeInApp right after an unmarked-control tap sends only the dismiss, whichever arrives first.
+    // Verifies that closeInApp right after an unmarked-control tap sends only the dismiss,
+    // whichever arrives first.
     @Test
     fun testHtmlCloseInAppAfterTapIsOnlyDismiss() {
         val hitFirst = coordinator()
@@ -58,7 +60,8 @@ class InlineHtmlTapCoordinatorTest {
         assertEquals("close first", listOf("dismiss"), reported)
     }
 
-    // Verifies that a closing action (registerForPushNotifications/openAppSettings) is click then dismiss.
+    // Verifies that a closing action (registerForPushNotifications/openAppSettings) is click then
+    // dismiss.
     @Test
     fun testHtmlClosingActionIsClickThenDismiss() {
         val hitFirst = coordinator()
@@ -79,7 +82,8 @@ class InlineHtmlTapCoordinatorTest {
         assertEquals("bridge first", listOf("click:null", "dismiss"), reported)
     }
 
-    // Verifies that a marked element click carries its data-pw-id and close after it gives click then dismiss.
+    // Verifies that a marked element click carries its data-pw-id and close after it gives click
+    // then dismiss.
     @Test
     fun testMarkedElementClickThenClose() {
         val hitFirst = coordinator()
@@ -112,7 +116,8 @@ class InlineHtmlTapCoordinatorTest {
         assertEquals(emptyList<String>(), reported)
     }
 
-    // Verifies that a held-back control click is reported at once on the next tap or on flush, and only once.
+    // Verifies that a held-back control click is reported at once on the next tap or on flush, and
+    // only once.
     @Test
     fun testPendingClickIsFlushedOnNextTapOrDetach() {
         val taps = coordinator(bannerHasAction = true)

@@ -43,7 +43,7 @@ spotless {
         if (targetPattern != null) {
             target targetPattern.endsWith('.kt') ? targetPattern : 'nonexistent'
         } else {
-            target 'demoapp/src/**/*.kt', 'pushmart/src/**/*.kt'
+            target 'pushwoosh*/src/**/*.kt', 'demoapp/src/**/*.kt', 'pushmart/src/**/*.kt'
         }
         targetExclude '**/build/**'
 

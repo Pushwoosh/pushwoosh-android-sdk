@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
 import android.app.Application;
+import android.database.sqlite.SQLiteDatabase;
 import android.os.Bundle;
 
 import com.pushwoosh.inapp.view.strategy.model.ResourceWrapper;
@@ -50,7 +51,14 @@ public class SilentRichMediaStorageImplTest {
     }
 
     private PushMessage pushMessage(String richMediaJson, String sound) {
+        return pushMessage(richMediaJson, sound, null);
+    }
+
+    private PushMessage pushMessage(String richMediaJson, String sound, String pushHash) {
         Bundle bundle = new Bundle();
+        if (pushHash != null) {
+            bundle.putString("p", pushHash);
+        }
         if (richMediaJson != null) {
             bundle.putString("rm", richMediaJson);
         }
@@ -112,5 +120,61 @@ public class SilentRichMediaStorageImplTest {
         assertNotNull(wrapper);
         assertNull(wrapper.getResource());
         assertEquals("chime", wrapper.getSound());
+    }
+
+    // Verifies that the push hash is stored with the row and comes back on the Resource.
+    @Test
+    public void replaceResource_roundTripsMessageHash() {
+        storage.replaceResource(pushMessage(VALID_RICH_MEDIA, "chime", "hash-S"));
+
+        ResourceWrapper wrapper = storage.getResourceWrapper();
+
+        assertNotNull(wrapper);
+        assertEquals("hash-S", wrapper.getResource().getMessageHash());
+    }
+
+    // Verifies that a released v2 database without the hash column gains it on reopen and keeps its pending row.
+    @Test
+    public void reopenReleasedV2Database_keepsPendingRowAndStoresHash() {
+        SQLiteDatabase db = storage.getWritableDatabase();
+        db.execSQL("DROP TABLE IF EXISTS resources");
+        db.execSQL("create table resources (richMedia TEXT , sound TEXT );");
+        db.execSQL("insert into resources (richMedia, sound) values (?, ?)", new Object[] {VALID_RICH_MEDIA, "chime"});
+        storage.close();
+
+        storage = new SilentRichMediaStorageImpl(RuntimeEnvironment.application);
+
+        ResourceWrapper wrapper = storage.getResourceWrapper();
+        assertNotNull(wrapper);
+        assertNull(wrapper.getResource().getMessageHash());
+        assertEquals(
+                "https://richmedia.pushwoosh.com/A/B/CODE1.zip?ts=1",
+                wrapper.getResource().getUrl());
+        storage.replaceResource(pushMessage(VALID_RICH_MEDIA, "chime", "hash-S"));
+        assertEquals("hash-S", storage.getResourceWrapper().getResource().getMessageHash());
+    }
+
+    // Verifies that upgrading from version 1 drops the table and the recreated one stores hashes.
+    @Test
+    public void onUpgrade_fromVersion1_recreatesTable() {
+        storage.replaceResource(pushMessage(VALID_RICH_MEDIA, "chime", "old"));
+        SQLiteDatabase db = storage.getWritableDatabase();
+
+        storage.onUpgrade(db, 1, 2);
+
+        assertNull(storage.getResourceWrapper());
+        storage.replaceResource(pushMessage(VALID_RICH_MEDIA, "chime", "hash-S"));
+        assertEquals("hash-S", storage.getResourceWrapper().getResource().getMessageHash());
+    }
+
+    // Verifies that reopening a database that already has the hash column does not fail and keeps the row.
+    @Test
+    public void reopenDatabaseWithHashColumn_isIdempotent() {
+        storage.replaceResource(pushMessage(VALID_RICH_MEDIA, "chime", "hash-S"));
+        storage.close();
+
+        storage = new SilentRichMediaStorageImpl(RuntimeEnvironment.application);
+
+        assertEquals("hash-S", storage.getResourceWrapper().getResource().getMessageHash());
     }
 }

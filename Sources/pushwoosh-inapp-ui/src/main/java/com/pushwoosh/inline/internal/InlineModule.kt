@@ -49,11 +49,9 @@ internal object InlineModule {
         val monitor: InlineNetworkMonitor?,
     )
 
-    @Volatile
-    private var instance: Instance? = null
+    @Volatile private var instance: Instance? = null
 
-    @Volatile
-    private var installed = false
+    @Volatile private var installed = false
 
     private val subscriptions = mutableListOf<Subscription<*>>()
 
@@ -67,19 +65,27 @@ internal object InlineModule {
     fun install() {
         if (installed) return
         installed = true
-        subscribe(ApplicationOpenDetector.ApplicationMovedToForegroundEvent::class.java) { onForeground() }
-        subscribe(ApplicationOpenDetector.ApplicationMovedToBackgroundEvent::class.java) { instance?.manager?.onBackground() }
+        subscribe(ApplicationOpenDetector.ApplicationMovedToForegroundEvent::class.java) {
+            onForeground()
+        }
+        subscribe(ApplicationOpenDetector.ApplicationMovedToBackgroundEvent::class.java) {
+            instance?.manager?.onBackground()
+        }
         subscribe(UserIdUpdatedEvent::class.java) { instance?.manager?.onUserConfirmed() }
         subscribe(UserIdChangeRefusedEvent::class.java) { instance?.manager?.onUserRefused() }
         subscribe(AppIdChangedEvent::class.java) { instance?.manager?.onAppCodeChanged() }
         subscribe(ServerCommunicationStartedEvent::class.java) { instance?.queue?.flush() }
         subscribe(DeviceDataRemovedEvent::class.java) { instance?.queue?.clear() }
-        InlineContentHandlerProvider.set { inline, userId, appCode -> managerOrNull()?.onEventAnswer(inline, userId, appCode) }
+        InlineContentHandlerProvider.set { inline, userId, appCode ->
+            managerOrNull()?.onEventAnswer(inline, userId, appCode)
+        }
     }
 
-    /** The manager, built on first call; `null` while the SDK has no application context. Main thread only. */
-    @MainThread
-    fun managerOrNull(): InlineManager? = obtain(startSession = false)?.manager
+    /**
+     * The manager, built on first call; `null` while the SDK has no application context. Main
+     * thread only.
+     */
+    @MainThread fun managerOrNull(): InlineManager? = obtain(startSession = false)?.manager
 
     @VisibleForTesting
     @Synchronized
@@ -118,7 +124,9 @@ internal object InlineModule {
 
     /** A process can be in the foreground before the first build: its session starts here then. */
     private fun obtain(startSession: Boolean): Instance? {
-        instance?.let { return it }
+        instance?.let {
+            return it
+        }
         val context = AndroidPlatformModule.getApplicationContext()
         if (context == null) {
             PWLog.warn(TAG, "Inline slots are not available before Pushwoosh is initialized")
@@ -127,34 +135,56 @@ internal object InlineModule {
         val created = create(context)
         instance = created
         created.queue?.flush()
-        if (startSession || AndroidPlatformModule.isApplicationInForeground()) created.manager.onForeground()
+        if (startSession || AndroidPlatformModule.isApplicationInForeground())
+            created.manager.onForeground()
         created.monitor?.start()
         return created
     }
 
     private fun create(context: Context): Instance {
         val directory = File(context.noBackupFilesDir ?: context.filesDir, DIRECTORY)
-        val writer = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "PushwooshInlineIO").apply { isDaemon = true } }
-        val metaData: () -> Bundle? = { AndroidPlatformModule.getAppInfoProvider()?.applicationInfo?.metaData }
+        val writer =
+            Executors.newSingleThreadExecutor { runnable ->
+                Thread(runnable, "PushwooshInlineIO").apply { isDaemon = true }
+            }
+        val metaData: () -> Bundle? = {
+            AndroidPlatformModule.getAppInfoProvider()?.applicationInfo?.metaData
+        }
         val monitor = InlineNetworkMonitor(context) { onNetworkAvailable() }
-        val queue = InlineEventQueue(
-            file = File(directory, EVENTS_FILE),
-            sender = CoreInlineEventSender(metaData),
-            clock = SystemInlineClock,
-            scheduler = MainInlineScheduler,
-            isOnline = monitor::isOnline,
-            rootNow = { InlineEndpoint.sendRoot(InlineEndpoint.overrideUrl(metaData())) },
-            writer = writer,
-            isDeviceRemoved = { RepositoryModule.getRegistrationPreferences()?.removeAllDeviceData()?.get() == true },
-        )
-        val store = InlineStore(File(directory, BANNERS_FILE), SystemInlineClock, MainInlineScheduler, writer)
-        val manager = InlineManager(store, CoreInlineTransport(metaData), queue, CoreInlineIdentity, SystemInlineClock, MainInlineScheduler)
+        val queue =
+            InlineEventQueue(
+                file = File(directory, EVENTS_FILE),
+                sender = CoreInlineEventSender(metaData),
+                clock = SystemInlineClock,
+                scheduler = MainInlineScheduler,
+                isOnline = monitor::isOnline,
+                rootNow = { InlineEndpoint.sendRoot(InlineEndpoint.overrideUrl(metaData())) },
+                writer = writer,
+                isDeviceRemoved = {
+                    RepositoryModule.getRegistrationPreferences()?.removeAllDeviceData()?.get() ==
+                        true
+                },
+            )
+        val store =
+            InlineStore(
+                File(directory, BANNERS_FILE), SystemInlineClock, MainInlineScheduler, writer)
+        val manager =
+            InlineManager(
+                store,
+                CoreInlineTransport(metaData),
+                queue,
+                CoreInlineIdentity,
+                SystemInlineClock,
+                MainInlineScheduler)
         manager.listener = ForwardingListener
         queue.onQueuedDelivered = manager::onQueuedEventDelivered
         return Instance(manager, queue, monitor)
     }
 
-    /** Reads [PushwooshInline.listener] on every callback, so the app may set it before or after the manager is built. */
+    /**
+     * Reads [PushwooshInline.listener] on every callback, so the app may set it before or after the
+     * manager is built.
+     */
     private object ForwardingListener : PushwooshInlineListener {
         override fun onSlotUpdated(slotId: String, banner: PushwooshInlineBanner?) {
             PushwooshInline.listener?.onSlotUpdated(slotId, banner)
@@ -164,7 +194,11 @@ internal object InlineModule {
             PushwooshInline.listener?.onSlotShown(slotId, banner)
         }
 
-        override fun onSlotClicked(slotId: String, banner: PushwooshInlineBanner, elementId: String?) {
+        override fun onSlotClicked(
+            slotId: String,
+            banner: PushwooshInlineBanner,
+            elementId: String?
+        ) {
             PushwooshInline.listener?.onSlotClicked(slotId, banner, elementId)
         }
 

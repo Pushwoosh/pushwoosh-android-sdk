@@ -14,8 +14,8 @@ internal object InlineLinkOpener {
     private const val FILE_SCHEME = "file"
 
     /**
-     * Opens [uri] with `ACTION_VIEW` from the Activity behind [context], or as a new task without one;
-     * a `file:` link is refused and a link nothing can open is logged.
+     * Opens [uri] with `ACTION_VIEW` from the Activity behind [context], or as a new task without
+     * one; a `file:` link is refused and a link nothing can open is logged.
      */
     fun open(context: Context, uri: String) {
         val parsed = Uri.parse(uri)

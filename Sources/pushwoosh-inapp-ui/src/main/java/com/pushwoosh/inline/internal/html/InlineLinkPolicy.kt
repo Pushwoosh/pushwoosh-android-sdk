@@ -3,7 +3,9 @@ package com.pushwoosh.inline.internal.html
 import com.pushwoosh.inline.internal.parser.InlineParser
 import java.util.Locale
 
-/** What an HTML banner does with a link the page navigates to; the banner never navigates itself. */
+/**
+ * What an HTML banner does with a link the page navigates to; the banner never navigates itself.
+ */
 internal object InlineLinkPolicy {
 
     enum class Decision {
@@ -20,9 +22,11 @@ internal object InlineLinkPolicy {
     private val consumedSchemes = setOf("javascript", "about", "data", "blob", "file")
 
     fun decide(url: String): Decision {
-        val scheme = InlineParser.schemeOf(url.trim())?.lowercase(Locale.ROOT) ?: return Decision.CONSUME
+        val scheme =
+            InlineParser.schemeOf(url.trim())?.lowercase(Locale.ROOT) ?: return Decision.CONSUME
         return when {
-            scheme == PUSHWOOSH_SCHEME -> if (isClose(url.trim())) Decision.CLOSE else Decision.CONSUME
+            scheme == PUSHWOOSH_SCHEME ->
+                if (isClose(url.trim())) Decision.CLOSE else Decision.CONSUME
             scheme in consumedSchemes -> Decision.CONSUME
             else -> Decision.OPEN_EXTERNAL
         }

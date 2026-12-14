@@ -61,7 +61,7 @@ class RichMediaPushNotificationOpenHandler implements PushNotificationOpenHandle
         }
 
         ResourceWrapper resourceWrapper = new ResourceWrapper.Builder()
-                .setRichMedia(richMedia)
+                .setRichMedia(richMedia, PushBundleDataProvider.getPushHash(pushBundle))
                 .setDelay(notificationPrefs.richMediaDelayMs().get())
                 .build();
 

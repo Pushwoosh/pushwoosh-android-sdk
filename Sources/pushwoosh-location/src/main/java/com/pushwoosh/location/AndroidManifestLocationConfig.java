@@ -26,6 +26,13 @@ public class AndroidManifestLocationConfig {
         }
 
         isStartForegroundService = applicationInfo.metaData.getBoolean("com.pushwoosh.start_foreground_service", false);
+        if (isStartForegroundService) {
+            PWLog.warn(
+                    TAG,
+                    "com.pushwoosh.start_foreground_service is deprecated and will be removed in a future release."
+                            + " It has no effect on Android 12+: geozones are tracked by the Android Geofencing API"
+                            + " without a foreground service.");
+        }
         textForegroundServiceNotification = applicationInfo
                 .metaData
                 .getString("com.pushwoosh.foreground_service_notification_text", "Work in progress")

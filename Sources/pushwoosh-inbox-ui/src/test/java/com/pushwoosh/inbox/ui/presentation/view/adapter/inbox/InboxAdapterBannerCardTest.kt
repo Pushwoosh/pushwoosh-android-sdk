@@ -32,8 +32,8 @@ import android.graphics.drawable.Drawable
 import android.view.View
 import android.widget.FrameLayout
 import com.pushwoosh.inbox.data.InboxMessage
-import com.pushwoosh.inbox.ui.fakeInboxMessage
 import com.pushwoosh.inbox.ui.R
+import com.pushwoosh.inbox.ui.fakeInboxMessage
 import com.pushwoosh.inbox.ui.presentation.view.style.ColorSchemeProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -45,10 +45,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
 /**
- * Banner rich card wiring in [InboxAdapter]: a message with
- * `displayType=banner` and a hero image renders through
- * [BannerInboxViewHolder] under [InboxAdapter.BANNER_VIEW_TYPE]; everything
- * else keeps the legacy row.
+ * Banner rich card wiring in [InboxAdapter]: a message with `displayType=banner` and a hero image
+ * renders through [BannerInboxViewHolder] under [InboxAdapter.BANNER_VIEW_TYPE]; everything else
+ * keeps the legacy row.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -57,39 +56,43 @@ class InboxAdapterBannerCardTest {
 
     private fun ctx(): Context = RuntimeEnvironment.getApplication()
 
-    private fun fakeColorScheme(): ColorSchemeProvider = object : ColorSchemeProvider {
-        override val cellBackground: Drawable? = null
-        override val titleColor: ColorStateList = ColorStateList.valueOf(0)
-        override val descriptionColor: ColorStateList = ColorStateList.valueOf(0)
-        override val dateColor: ColorStateList = ColorStateList.valueOf(0)
-        override val divider: Drawable? = null
-        override val accentColor: Int = 0xFF2196F3.toInt()
-        override val imageColor: ColorStateList = ColorStateList.valueOf(0)
-        override val defaultIcon: Drawable? = null
-        override val backgroundColor: Int = 0
-    }
+    private fun fakeColorScheme(): ColorSchemeProvider =
+        object : ColorSchemeProvider {
+            override val cellBackground: Drawable? = null
+            override val titleColor: ColorStateList = ColorStateList.valueOf(0)
+            override val descriptionColor: ColorStateList = ColorStateList.valueOf(0)
+            override val dateColor: ColorStateList = ColorStateList.valueOf(0)
+            override val divider: Drawable? = null
+            override val accentColor: Int = 0xFF2196F3.toInt()
+            override val imageColor: ColorStateList = ColorStateList.valueOf(0)
+            override val defaultIcon: Drawable? = null
+            override val backgroundColor: Int = 0
+        }
 
     private fun msg(
         actionParams: String? = null,
         bannerUrl: String? = null,
         read: Boolean = false,
         actionPerformed: Boolean = false
-    ): InboxMessage = fakeInboxMessage(
-        title = "title",
-        actionParams = actionParams,
-        bannerUrl = bannerUrl,
-        read = read,
-        actionPerformed = actionPerformed
-    )
+    ): InboxMessage =
+        fakeInboxMessage(
+            title = "title",
+            actionParams = actionParams,
+            bannerUrl = bannerUrl,
+            read = read,
+            actionPerformed = actionPerformed)
 
-    private fun bannerMsg(read: Boolean = false, actionPerformed: Boolean = false, pinned: Boolean = false): InboxMessage {
+    private fun bannerMsg(
+        read: Boolean = false,
+        actionPerformed: Boolean = false,
+        pinned: Boolean = false
+    ): InboxMessage {
         val pinnedPart = if (pinned) ""","pinned":true""" else ""
         return msg(
             actionParams = """{"displayType":"banner"$pinnedPart}""",
             bannerUrl = "https://img.example/hero.png",
             read = read,
-            actionPerformed = actionPerformed
-        )
+            actionPerformed = actionPerformed)
     }
 
     private fun newAdapter(): InboxAdapter = InboxAdapter(ctx(), fakeColorScheme()) { _, _ -> }

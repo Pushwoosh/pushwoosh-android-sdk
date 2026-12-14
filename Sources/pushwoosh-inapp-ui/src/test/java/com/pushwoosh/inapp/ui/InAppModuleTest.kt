@@ -53,6 +53,7 @@ class InAppModuleTest {
             }
             Thread.sleep(10)
         }
-        assertTrue("a weakly-held delegate must be collectible once the strong ref drops", collected)
+        assertTrue(
+            "a weakly-held delegate must be collectible once the strong ref drops", collected)
     }
 }

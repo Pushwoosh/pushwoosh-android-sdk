@@ -24,7 +24,6 @@
  * WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-
 package com.pushwoosh.inbox.ui.presentation.view.activity
 
 import android.view.View
@@ -44,22 +43,23 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
 /**
- * What the Inbox screen shows above the list: the bar exists only when the backend sent tabs,
- * "All" is first and selected, and each tab shows its own messages.
+ * What the Inbox screen shows above the list: the bar exists only when the backend sent tabs, "All"
+ * is first and selected, and each tab shows its own messages.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 @LooperMode(LooperMode.Mode.LEGACY)
 class InboxTabsPanelTest {
 
-    private val tabs = InboxTabs("All", listOf(InboxTab("bills", "Bills"), InboxTab("promos", "Promos")))
+    private val tabs =
+        InboxTabs("All", listOf(InboxTab("bills", "Bills"), InboxTab("promos", "Promos")))
 
-    private val messages = listOf(
-        fakeInboxMessage(code = "b1", message = "September statement", tabId = "bills"),
-        fakeInboxMessage(code = "p1", message = "Autumn sale", tabId = "promos"),
-        fakeInboxMessage(code = "n1", message = "Welcome", tabId = null),
-        fakeInboxMessage(code = "x1", message = "From a removed tab", tabId = "gone")
-    )
+    private val messages =
+        listOf(
+            fakeInboxMessage(code = "b1", message = "September statement", tabId = "bills"),
+            fakeInboxMessage(code = "p1", message = "Autumn sale", tabId = "promos"),
+            fakeInboxMessage(code = "n1", message = "Welcome", tabId = null),
+            fakeInboxMessage(code = "x1", message = "From a removed tab", tabId = "gone"))
 
     @After
     fun tearDown() {
@@ -83,7 +83,10 @@ class InboxTabsPanelTest {
         }
     }
 
-    /** x1 belongs to a tab the Control Panel has since dropped: it must not disappear from the screen. */
+    /**
+     * x1 belongs to a tab the Control Panel has since dropped: it must not disappear from the
+     * screen.
+     */
     @Test
     fun allTab_showsEveryMessage() {
         withInbox(messages, tabs) { activity, _ ->
@@ -174,9 +177,11 @@ class InboxTabsPanelTest {
     /** Same tab count, different ids: the bar must be rebuilt, not just relabelled by index. */
     @Test
     fun tabReplacedAtTheSameCount_filtersByTheNewTabId() {
-        val withNews = messages + fakeInboxMessage(code = "s1", message = "Release notes", tabId = "news")
+        val withNews =
+            messages + fakeInboxMessage(code = "s1", message = "Release notes", tabId = "news")
         withInbox(withNews, tabs) { activity, statics ->
-            val billsAndNews = InboxTabs("All", listOf(InboxTab("bills", "Bills"), InboxTab("news", "News")))
+            val billsAndNews =
+                InboxTabs("All", listOf(InboxTab("bills", "Bills"), InboxTab("news", "News")))
             statics.`when`<InboxTabs?> { PushwooshInbox.getTabs() }.thenReturn(billsAndNews)
             InboxRepository.loadInbox(true, null, -1)
             activity.layoutList()

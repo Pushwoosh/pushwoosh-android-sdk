@@ -43,7 +43,7 @@ interface CallAudioStateListener {
      * Called when the audio route of the call changes.
      *
      * @param route one of [CallAudioState.ROUTE_EARPIECE], [CallAudioState.ROUTE_SPEAKER],
-     * [CallAudioState.ROUTE_WIRED_HEADSET] or [CallAudioState.ROUTE_BLUETOOTH]
+     *   [CallAudioState.ROUTE_WIRED_HEADSET] or [CallAudioState.ROUTE_BLUETOOTH]
      */
     fun onAudioRouteChanged(route: Int)
 }

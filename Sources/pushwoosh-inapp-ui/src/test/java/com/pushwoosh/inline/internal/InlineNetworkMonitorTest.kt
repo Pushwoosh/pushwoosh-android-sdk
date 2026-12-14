@@ -5,6 +5,7 @@ import com.pushwoosh.inline.internal.net.InlineEventSender
 import com.pushwoosh.internal.network.ConnectionException
 import com.pushwoosh.internal.network.NetworkException
 import com.pushwoosh.internal.platform.utils.GeneralUtils
+import java.io.File
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -20,13 +21,11 @@ import org.mockito.Mockito
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.LooperMode
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.LEGACY)
 class InlineNetworkMonitorTest {
-    @get:Rule
-    val folder = TemporaryFolder()
+    @get:Rule val folder = TemporaryFolder()
 
     private class FakeSender : InlineEventSender {
         val sent = mutableListOf<String>()
@@ -45,14 +44,24 @@ class InlineNetworkMonitorTest {
 
     private val monitor by lazy { InlineNetworkMonitor(RuntimeEnvironment.getApplication()) {} }
 
-    private fun queue() = InlineEventQueue(
-        File(folder.root, "inline-events.json"), sender, clock, scheduler, monitor::isOnline, { "https://a.example/json/1.3/" }, { it.run() }, { false },
-    )
+    private fun queue() =
+        InlineEventQueue(
+            File(folder.root, "inline-events.json"),
+            sender,
+            clock,
+            scheduler,
+            monitor::isOnline,
+            { "https://a.example/json/1.3/" },
+            { it.run() },
+            { false },
+        )
 
     @Before
     fun setUp() {
         utils = Mockito.mockStatic(GeneralUtils::class.java)
-        utils.`when`<Boolean> { GeneralUtils.isNetworkAvailable() }.thenThrow(SecurityException("ACCESS_NETWORK_STATE"))
+        utils
+            .`when`<Boolean> { GeneralUtils.isNetworkAvailable() }
+            .thenThrow(SecurityException("ACCESS_NETWORK_STATE"))
     }
 
     @After
@@ -60,7 +69,8 @@ class InlineNetworkMonitorTest {
         utils.close()
     }
 
-    // Verifies that without ACCESS_NETWORK_STATE connectivity reads as unknown, and flushing the queue and sending an event never throw and the event is sent.
+    // Verifies that without ACCESS_NETWORK_STATE connectivity reads as unknown, and flushing the
+    // queue and sending an event never throw and the event is sent.
     @Test
     fun testUnreadableConnectivityNeverThrowsAndSendsEvent() {
         monitor.start()
@@ -76,7 +86,8 @@ class InlineNetworkMonitorTest {
         monitor.stop()
     }
 
-    // Verifies that without ACCESS_NETWORK_STATE an event whose request is lost stays queued and is retried after the backoff.
+    // Verifies that without ACCESS_NETWORK_STATE an event whose request is lost stays queued and is
+    // retried after the backoff.
     @Test
     fun testUnreadableConnectivityKeepsFailedEventForRetry() {
         val queue = queue()
@@ -93,7 +104,8 @@ class InlineNetworkMonitorTest {
         assertEquals(listOf("e1"), announced)
     }
 
-    // Verifies that without ACCESS_NETWORK_STATE lost requests spend no attempts: the event is retried with a growing backoff past the 3-attempt budget and then delivered.
+    // Verifies that without ACCESS_NETWORK_STATE lost requests spend no attempts: the event is
+    // retried with a growing backoff past the 3-attempt budget and then delivered.
     @Test
     fun testUnreadableConnectivityRetriesLostEventBeyondAttemptBudget() {
         val queue = queue()

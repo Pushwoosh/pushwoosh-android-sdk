@@ -7,6 +7,8 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -30,6 +32,7 @@ import com.pushwoosh.inapp.PushwooshInAppImpl;
 import com.pushwoosh.inapp.event.RichMediaPresentEvent;
 import com.pushwoosh.inapp.network.model.Resource;
 import com.pushwoosh.inapp.storage.InAppFolderProvider;
+import com.pushwoosh.inapp.view.js.PushwooshJSInterface;
 import com.pushwoosh.internal.event.EventBus;
 import com.pushwoosh.internal.preference.PreferenceStringValue;
 import com.pushwoosh.internal.specific.DeviceSpecificProvider;
@@ -42,6 +45,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
@@ -172,6 +176,46 @@ public class WebClientTest {
         if (mocks != null) {
             mocks.close();
         }
+    }
+
+    // Verifies that richMediaAction reports the hash of the resource shown by this client.
+    @Test
+    public void richMediaAction_resourceWithMessageHash_sendsResourceHash() {
+        Resource hashed = new Resource("r-code", false).withMessageHash("hash-B");
+        WebClient client = new WebClient(inAppView, hashed);
+        client.attachToWebView(webView);
+        ArgumentCaptor<Object> bridgeCaptor = ArgumentCaptor.forClass(Object.class);
+        verify(webView).addJavascriptInterface(bridgeCaptor.capture(), eq("pushwooshImpl"));
+        client.onPageStarted(webView, "https://host/page", null);
+
+        ((PushwooshJSInterface) bridgeCaptor.getValue()).richMediaAction("", "code", 1, null, null, null);
+
+        verify(pushwooshInApp).sendRichMediaAction(eq("code"), eq(""), eq("hash-B"), isNull(), eq(1), any());
+    }
+
+    // Verifies that a bridge built with the deprecated constructor ignores its hash argument and uses the resource's.
+    @Test
+    @SuppressWarnings("deprecation")
+    public void richMediaAction_deprecatedConstructorForeignHash_sendsResourceHash() {
+        Resource hashed = new Resource("r-code", false).withMessageHash("hash-B");
+        PushwooshJSInterface bridge = new PushwooshJSInterface(webClient, webView, null, null, "hash-foreign");
+
+        bridge.onPageStarted(webView, hashed);
+        bridge.richMediaAction("", "code", 1, null, null, null);
+
+        verify(pushwooshInApp).sendRichMediaAction(eq("code"), eq(""), eq("hash-B"), isNull(), eq(1), any());
+    }
+
+    // Verifies that onPageFinished alone resolves the resource hash, for the case where onPageStarted failed.
+    @Test
+    public void richMediaAction_onlyPageFinished_sendsResourceHash() {
+        Resource hashed = new Resource("r-code", false).withMessageHash("hash-B");
+        PushwooshJSInterface bridge = new PushwooshJSInterface(webClient, webView, null, null);
+
+        bridge.onPageFinished(webView, hashed);
+        bridge.richMediaAction("", "code", 1, null, null, null);
+
+        verify(pushwooshInApp).sendRichMediaAction(eq("code"), eq(""), eq("hash-B"), isNull(), eq(1), any());
     }
 
     // Verifies that pushwoosh://close closes the in-app view and returns true.

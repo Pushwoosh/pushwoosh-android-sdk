@@ -362,6 +362,32 @@ public class ResourceViewStrategyFactoryTest {
         }
     }
 
+    // Verifies that the resource resolved from the catalog reaches the native presenter with the message hash.
+    @Test
+    public void showResource_nativeConfig_presenterGetsResourceWithMessageHash() throws Exception {
+        Resource resource = new Resource("code1", false).withMessageHash("hash-P");
+        ResourceWrapper wrapper =
+                new ResourceWrapper.Builder().setResource(resource).build();
+        Resource resolved =
+                new Resource("code1", "http://example.com", "", 0, null, null, false, 0).withMessageHash("hash-P");
+        when(mockInAppRepository.ensureResolvedAndDeployed(any(Resource.class))).thenReturn(Result.fromData(resolved));
+        givenNativeConfigOnDisk("code1", "{\"displayType\":\"modal\"}");
+
+        NativeInAppPresenter presenter = mock(NativeInAppPresenter.class);
+        when(presenter.present(any(), any())).thenReturn(true);
+        NativeInAppPresenterProvider.set(presenter);
+
+        try (MockedStatic<AndroidPlatformModule> platformModule = Mockito.mockStatic(AndroidPlatformModule.class)) {
+            platformModule.when(AndroidPlatformModule::getApplicationContext).thenReturn(mockContext);
+
+            factory.showResource(wrapper);
+
+            ArgumentCaptor<Resource> resourceCaptor = ArgumentCaptor.forClass(Resource.class);
+            verify(presenter).present(any(), resourceCaptor.capture());
+            assertEquals("hash-P", resourceCaptor.getValue().getMessageHash());
+        }
+    }
+
     // Native config on disk -> presenter gets the raw JSON and the resource; no WebView host.
     @Test
     public void showResource_nativeConfig_callsPresenterAndSkipsWebViewHost() throws Exception {

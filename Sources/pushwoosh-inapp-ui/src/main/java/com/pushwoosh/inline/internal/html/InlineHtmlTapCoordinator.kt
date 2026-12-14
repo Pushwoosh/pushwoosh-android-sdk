@@ -9,9 +9,9 @@ import com.pushwoosh.inline.internal.InlineScheduler
  * A tap is answered by a hit test of the page: outside any control it is a tap on the banner
  * ([onBannerTap], `null` = the banner has no action); on an element marked with `data-pw-id` it is
  * a click with that id; on an unmarked control (a link, a button...) it is a click without an id,
- * reported [OWN_CLICK_DELAY_MS] later unless the page closes the banner meanwhile: then that control
- * was the close button and only the dismiss is sent. A close during a tap waits for the hit test.
- * Main thread only.
+ * reported [OWN_CLICK_DELAY_MS] later unless the page closes the banner meanwhile: then that
+ * control was the close button and only the dismiss is sent. A close during a tap waits for the hit
+ * test. Main thread only.
  */
 internal class InlineHtmlTapCoordinator(
     private val scheduler: InlineScheduler,
@@ -20,7 +20,11 @@ internal class InlineHtmlTapCoordinator(
     private val onBannerTap: (() -> Unit)?,
 ) {
     /** What a tap hit on the page. */
-    enum class Kind { NONE, MARKED, CONTROL }
+    enum class Kind {
+        NONE,
+        MARKED,
+        CONTROL
+    }
 
     private var tapPending = false
     private var closeRequested = false
@@ -45,12 +49,13 @@ internal class InlineHtmlTapCoordinator(
             closeRequested = false
             if (elementId != null || closingActionRan) onClick(elementId)
             onDismiss()
-        } else when (kind) {
-            null -> Unit
-            Kind.NONE -> onBannerTap?.invoke()
-            Kind.MARKED -> onClick(elementId)
-            Kind.CONTROL -> pendingClick = scheduler.postDelayed(OWN_CLICK_DELAY_MS) { flush() }
-        }
+        } else
+            when (kind) {
+                null -> Unit
+                Kind.NONE -> onBannerTap?.invoke()
+                Kind.MARKED -> onClick(elementId)
+                Kind.CONTROL -> pendingClick = scheduler.postDelayed(OWN_CLICK_DELAY_MS) { flush() }
+            }
         val navigate = pendingNavigation
         pendingNavigation = null
         if (navigate != null) onExternalNavigation(navigate)
@@ -81,12 +86,17 @@ internal class InlineHtmlTapCoordinator(
         }
     }
 
-    /** The page ran an action that closes the banner on its own; a tap that triggered it counts as a click. */
+    /**
+     * The page ran an action that closes the banner on its own; a tap that triggered it counts as a
+     * click.
+     */
     fun onClosingAction() {
         if (tapPending || pendingClick != null) closingActionRan = true
     }
 
-    /** Reports a held-back control click now: on the next tap and when the banner leaves the window. */
+    /**
+     * Reports a held-back control click now: on the next tap and when the banner leaves the window.
+     */
     fun flush() {
         val click = pendingClick ?: return
         click.cancel()

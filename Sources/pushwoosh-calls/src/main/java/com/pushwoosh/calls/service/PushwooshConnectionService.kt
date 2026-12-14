@@ -2,7 +2,6 @@ package com.pushwoosh.calls.service
 
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -22,10 +21,10 @@ import com.pushwoosh.internal.utils.PWLog
 /**
  * Manages VoIP call connections through Android Telecom Framework.
  *
- * This service is invoked by Android system after [android.telecom.TelecomManager.addNewIncomingCall]
- * to create and manage VoIP call connections. Handles incoming call creation, blocks concurrent calls,
- * and launches foreground service for call notifications.
- *
+ * This service is invoked by Android system after
+ * [android.telecom.TelecomManager.addNewIncomingCall] to create and manage VoIP call connections.
+ * Handles incoming call creation, blocks concurrent calls, and launches foreground service for call
+ * notifications.
  */
 class PushwooshConnectionService : ConnectionService() {
     companion object {
@@ -34,22 +33,19 @@ class PushwooshConnectionService : ConnectionService() {
         // Lock for synchronizing access to activeConnection
         private val connectionLock = Any()
 
-        @Volatile
-        private var _activeConnection: PushwooshConnection? = null
+        @Volatile private var _activeConnection: PushwooshConnection? = null
 
         private val callIdToConnectionMap = mutableMapOf<String, PushwooshConnection>()
 
         fun getActiveConnection(): PushwooshConnection? = _activeConnection
 
         fun setActiveConnection(connection: PushwooshConnection?) {
-            synchronized(connectionLock) {
-                _activeConnection = connection
-            }
+            synchronized(connectionLock) { _activeConnection = connection }
         }
 
         /**
-         * Atomically clears activeConnection only if it equals the expected connection.
-         * This prevents race conditions where a new call arrives while clearing an old one.
+         * Atomically clears activeConnection only if it equals the expected connection. This
+         * prevents race conditions where a new call arrives while clearing an old one.
          *
          * @param expected The connection that should be cleared
          * @return true if connection was cleared, false if it was already different
@@ -109,8 +105,8 @@ class PushwooshConnectionService : ConnectionService() {
         }
 
         /**
-         * Atomically clears callId mapping only if it equals the expected connection.
-         * This prevents race conditions where a new call arrives while clearing an old one.
+         * Atomically clears callId mapping only if it equals the expected connection. This prevents
+         * race conditions where a new call arrives while clearing an old one.
          *
          * @param callId Server-provided call identifier
          * @param expected The connection that should be cleared
@@ -132,7 +128,8 @@ class PushwooshConnectionService : ConnectionService() {
         /**
          * Starts PushwooshCallService which shows call notification.
          *
-         * @param action Service action (e.g. PW_POST_INCOMING_CALL_ACTION, PW_POST_ONGOING_CALL_ACTION)
+         * @param action Service action (e.g. PW_POST_INCOMING_CALL_ACTION,
+         *   PW_POST_ONGOING_CALL_ACTION)
          * @param payload Optional Bundle with call data (callerName, callId, etc.)
          */
         fun startCallNotificationService(action: String, payload: android.os.Bundle? = null) {
@@ -181,8 +178,9 @@ class PushwooshConnectionService : ConnectionService() {
             val context = AndroidPlatformModule.getApplicationContext()
 
             // Cancel incoming call notification (defensive - Service should handle this too)
-            val nm = context?.getSystemService(android.content.Context.NOTIFICATION_SERVICE)
-                as? android.app.NotificationManager
+            val nm =
+                context?.getSystemService(android.content.Context.NOTIFICATION_SERVICE)
+                    as? android.app.NotificationManager
             nm?.cancel(Constants.PW_NOTIFICATION_ID_INCOMING)
             PWLog.debug(TAG, "Cancelled incoming call notification")
 
@@ -196,8 +194,8 @@ class PushwooshConnectionService : ConnectionService() {
         /**
          * Sends broadcast to close IncomingCallActivity.
          *
-         * This is needed when call is cancelled remotely to dismiss FullScreenIntent activity
-         * that may be visible on the screen.
+         * This is needed when call is cancelled remotely to dismiss FullScreenIntent activity that
+         * may be visible on the screen.
          */
         private fun cancelCallActivity() {
             PWLog.noise(TAG, "cancelCallActivity()")
@@ -207,10 +205,11 @@ class PushwooshConnectionService : ConnectionService() {
                 return
             }
 
-            val finishIntent = Intent(Constants.ACTION_FINISH_CALL_ACTIVITY).apply {
-                setPackage(context.packageName)
-                addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
-            }
+            val finishIntent =
+                Intent(Constants.ACTION_FINISH_CALL_ACTIVITY).apply {
+                    setPackage(context.packageName)
+                    addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
+                }
             context.sendBroadcast(finishIntent)
         }
 
@@ -232,7 +231,8 @@ class PushwooshConnectionService : ConnectionService() {
             PWLog.noise(TAG, "handleTimeout()")
 
             val timeoutSeconds = PushwooshCallPlugin.instance.callPrefs.getIncomingCallTimeout()
-            PWLog.info(TAG, "Call timeout reached ($timeoutSeconds seconds). Reporting as unanswered.")
+            PWLog.info(
+                TAG, "Call timeout reached ($timeoutSeconds seconds). Reporting as unanswered.")
 
             val connection = getActiveConnection()
             if (connection == null) {
@@ -252,7 +252,6 @@ class PushwooshConnectionService : ConnectionService() {
                 return
             }
 
-
             connection.setDisconnected(DisconnectCause(DisconnectCause.MISSED))
             connection.destroy()
         }
@@ -271,24 +270,31 @@ class PushwooshConnectionService : ConnectionService() {
             timeoutHandler.postDelayed(timeoutRunnable!!, timeoutMillis)
         }
 
-        private fun isCallRingingOrFail(connection: PushwooshConnection, callId: String, reason: String): Boolean {
+        private fun isCallRingingOrFail(
+            connection: PushwooshConnection,
+            callId: String,
+            reason: String
+        ): Boolean {
             if (connection.state != Connection.STATE_RINGING) {
                 PWLog.warn(TAG, "Cannot cancel call: $reason (state=${connection.state})")
-                PushwooshCallPlugin.instance.callEventListener.onCallCancellationFailed(callId, reason)
+                PushwooshCallPlugin.instance.callEventListener.onCallCancellationFailed(
+                    callId, reason)
                 return false
             }
             return true
         }
 
-        /**
-         * Closes the connection for a cancelled call.
-         */
-        private fun closeConnectionForCancelledCall(connection: PushwooshConnection, callId: String) {
+        /** Closes the connection for a cancelled call. */
+        private fun closeConnectionForCancelledCall(
+            connection: PushwooshConnection,
+            callId: String
+        ) {
             PWLog.noise(TAG, "closeConnectionForCancelledCall()")
 
             val voipMessage = PushwooshVoIPMessage(connection.extras)
 
-            connection.setDisconnected(DisconnectCause(DisconnectCause.CANCELED, "Call cancelled by remote party"))
+            connection.setDisconnected(
+                DisconnectCause(DisconnectCause.CANCELED, "Call cancelled by remote party"))
             connection.destroy()
             clearActiveConnectionIfEquals(connection)
             clearCallIdMappingIfEquals(callId, connection)
@@ -300,17 +306,14 @@ class PushwooshConnectionService : ConnectionService() {
             }
         }
 
-        /**
-         * Cancels an incoming call by callId.
-         */
+        /** Cancels an incoming call by callId. */
         fun cancelIncomingCall(callId: String?) {
             PWLog.noise(TAG, "cancelIncomingCall(callId=$callId)")
 
             if (callId == null) {
                 PWLog.warn(TAG, "Cannot cancel call: callId is null")
                 PushwooshCallPlugin.instance.callEventListener.onCallCancellationFailed(
-                    callId, "Missing callId"
-                )
+                    callId, "Missing callId")
                 return
             }
 
@@ -318,8 +321,7 @@ class PushwooshConnectionService : ConnectionService() {
             if (connection == null) {
                 PWLog.warn(TAG, "Cannot cancel call: no connection found for callId=$callId")
                 PushwooshCallPlugin.instance.callEventListener.onCallCancellationFailed(
-                    callId, "No active call found"
-                )
+                    callId, "No active call found")
                 return
             }
 
@@ -327,7 +329,8 @@ class PushwooshConnectionService : ConnectionService() {
 
             stopCallNotificationServiceAndCancelNotifications()
 
-            if (!isCallRingingOrFail(connection, callId, "Call state changed during cancellation")) return
+            if (!isCallRingingOrFail(connection, callId, "Call state changed during cancellation"))
+                return
 
             closeConnectionForCancelledCall(connection, callId)
         }
@@ -392,8 +395,8 @@ class PushwooshConnectionService : ConnectionService() {
          * Cleans up all references to the given connection.
          *
          * Called automatically from [PushwooshConnection.onStateChanged] when connection
-         * transitions to STATE_DISCONNECTED. This ensures cleanup happens regardless of
-         * how the disconnection was triggered (user action, Bluetooth, Car mode, timeout, etc.).
+         * transitions to STATE_DISCONNECTED. This ensures cleanup happens regardless of how the
+         * disconnection was triggered (user action, Bluetooth, Car mode, timeout, etc.).
          *
          * This method:
          * - Clears callId mapping if it matches the given connection
@@ -409,12 +412,13 @@ class PushwooshConnectionService : ConnectionService() {
             PWLog.debug(TAG, "Connection cleanup completed")
         }
     }
+
     /**
      * Creates a VoIP call connection when incoming call arrives.
      *
-     * Called by Android Telecom after [android.telecom.TelecomManager.addNewIncomingCall].
-     * Creates a [PushwooshConnection] to represent the call, starts [PushwooshCallService]
-     * foreground service to display persistent notification, and notifies the app via callback.
+     * Called by Android Telecom after [android.telecom.TelecomManager.addNewIncomingCall]. Creates
+     * a [PushwooshConnection] to represent the call, starts [PushwooshCallService] foreground
+     * service to display persistent notification, and notifies the app via callback.
      *
      * The foreground service keeps the process alive and shows call UI (Accept/Reject buttons).
      * VoIP push payload is passed to all components: Connection → Service → App callback.
@@ -432,23 +436,25 @@ class PushwooshConnectionService : ConnectionService() {
 
         return try {
             // Atomic check and set new connection
-            val newConnection = synchronized(connectionLock) {
-                val current = _activeConnection
-                if (current != null && current.state != Connection.STATE_DISCONNECTED) {
-                    PWLog.warn(TAG, "Rejecting incoming call: another call is active (state=${current.state})")
-                    return@synchronized null
+            val newConnection =
+                synchronized(connectionLock) {
+                    val current = _activeConnection
+                    if (current != null && current.state != Connection.STATE_DISCONNECTED) {
+                        PWLog.warn(
+                            TAG,
+                            "Rejecting incoming call: another call is active (state=${current.state})")
+                        return@synchronized null
+                    }
+
+                    val connection =
+                        PushwooshConnection(PushwooshCallPlugin.instance.callEventListener)
+                    connection.setRinging()
+                    _activeConnection = connection
+                    connection
                 }
 
-                val connection = PushwooshConnection(PushwooshCallPlugin.instance.callEventListener)
-                connection.setRinging()
-                _activeConnection = connection
-                connection
-            }
-
             if (newConnection == null) {
-                return Connection.createFailedConnection(
-                    DisconnectCause(DisconnectCause.BUSY)
-                )
+                return Connection.createFailedConnection(DisconnectCause(DisconnectCause.BUSY))
             }
 
             PushwooshCallUtils.registerCallNotificationsChannels()
@@ -472,7 +478,6 @@ class PushwooshConnectionService : ConnectionService() {
 
             PWLog.info(TAG, "Incoming call connection created successfully")
             newConnection
-
         } catch (e: Exception) {
             PWLog.error(TAG, "Failed to create incoming connection", e)
 
@@ -482,9 +487,7 @@ class PushwooshConnectionService : ConnectionService() {
             clearCallIdMapping(voipMessage.callId)
 
             // Return failed connection instead of crashing
-            Connection.createFailedConnection(
-                DisconnectCause(DisconnectCause.ERROR, e.message)
-            )
+            Connection.createFailedConnection(DisconnectCause(DisconnectCause.ERROR, e.message))
         }
     }
 
@@ -501,7 +504,9 @@ class PushwooshConnectionService : ConnectionService() {
         request: ConnectionRequest?
     ) {
         PWLog.noise(TAG, "onCreateIncomingConnectionFailed()")
-        PWLog.warn(TAG, "Failed to create incoming connection: account=$connectionManagerPhoneAccount, extras=${request?.extras}, address=${request?.address}")
+        PWLog.warn(
+            TAG,
+            "Failed to create incoming connection: account=$connectionManagerPhoneAccount, extras=${request?.extras}, address=${request?.address}")
 
         // Cleanup callId mapping if it was registered before failure
         val payload = request?.extras

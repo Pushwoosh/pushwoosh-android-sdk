@@ -54,19 +54,26 @@ import com.pushwoosh.inbox.ui.presentation.view.style.ColorSchemeProvider
 import com.pushwoosh.inbox.ui.utils.GlideUtils
 import com.pushwoosh.inbox.ui.utils.parseToString
 
-class InboxViewHolder(adapter: InboxAdapter,
-                      itemView: View,
-                      private val colorSchemeProvider: ColorSchemeProvider,
-                      attachmentClickListener: ((String, View) -> Unit)) : BaseRecyclerAdapter.ViewHolder<InboxMessage>(itemView, adapter) {
-    
-    var attachmentClickListener : (String, View) -> Unit = attachmentClickListener
-    
+class InboxViewHolder(
+    adapter: InboxAdapter,
+    itemView: View,
+    private val colorSchemeProvider: ColorSchemeProvider,
+    attachmentClickListener: ((String, View) -> Unit)
+) : BaseRecyclerAdapter.ViewHolder<InboxMessage>(itemView, adapter) {
+
+    var attachmentClickListener: (String, View) -> Unit = attachmentClickListener
+
     // View references
-    private val inboxLabelTextView: android.widget.TextView = itemView.findViewById(R.id.inboxLabelTextView)
-    private val inboxDescriptionTextView: android.widget.TextView = itemView.findViewById(R.id.inboxDescriptionTextView)
-    private val inboxStatusImageView: android.widget.ImageView = itemView.findViewById(R.id.inboxStatusImageView)
-    private val inboxImageView: android.widget.ImageView = itemView.findViewById(R.id.inboxImageView)
-    private val inboxBannerImage: android.widget.ImageView = itemView.findViewById(R.id.inboxBannerImage)
+    private val inboxLabelTextView: android.widget.TextView =
+        itemView.findViewById(R.id.inboxLabelTextView)
+    private val inboxDescriptionTextView: android.widget.TextView =
+        itemView.findViewById(R.id.inboxDescriptionTextView)
+    private val inboxStatusImageView: android.widget.ImageView =
+        itemView.findViewById(R.id.inboxStatusImageView)
+    private val inboxImageView: android.widget.ImageView =
+        itemView.findViewById(R.id.inboxImageView)
+    private val inboxBannerImage: android.widget.ImageView =
+        itemView.findViewById(R.id.inboxBannerImage)
 
     override fun fillView(model: InboxMessage?, position: Int) {
         if (model == null) {
@@ -74,22 +81,28 @@ class InboxViewHolder(adapter: InboxAdapter,
         }
 
         itemView.background = colorSchemeProvider.cellBackground
-        inboxLabelTextView.text = getInboxLabelText(model.title,
-            colorSchemeProvider.titleColor,
-            model.sendDate.parseToString(),
-            colorSchemeProvider.dateColor)
+        inboxLabelTextView.text =
+            getInboxLabelText(
+                model.title,
+                colorSchemeProvider.titleColor,
+                model.sendDate.parseToString(),
+                colorSchemeProvider.dateColor)
         if (PushwooshInboxStyle.descriptionTextSize != null)
-            inboxDescriptionTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, PushwooshInboxStyle.descriptionTextSize!!)
+            inboxDescriptionTextView.setTextSize(
+                TypedValue.COMPLEX_UNIT_SP, PushwooshInboxStyle.descriptionTextSize!!)
 
         inboxDescriptionTextView.setTextColor(colorSchemeProvider.descriptionColor)
-        
+
         // READ and OPEN both count as read, as in RichCardViewHolder.isUnread.
         val unread = !model.isRead
-        val imageColor = if (unread) {
-            colorSchemeProvider.imageColor.getColorForState(intArrayOf(android.R.attr.state_selected), colorSchemeProvider.imageColor.defaultColor)
-        } else {
-            colorSchemeProvider.imageColor.defaultColor
-        }
+        val imageColor =
+            if (unread) {
+                colorSchemeProvider.imageColor.getColorForState(
+                    intArrayOf(android.R.attr.state_selected),
+                    colorSchemeProvider.imageColor.defaultColor)
+            } else {
+                colorSchemeProvider.imageColor.defaultColor
+            }
         // SRC_IN: the default SRC_ATOP blends translucent theme colors into the black glyph.
         inboxStatusImageView.setColorFilter(imageColor, PorterDuff.Mode.SRC_IN)
 
@@ -100,31 +113,39 @@ class InboxViewHolder(adapter: InboxAdapter,
         inboxStatusImageView.isSelected = unread
         inboxDescriptionTextView.isSelected = unread
 
-        Glide.with(itemView)
-                .clear(itemView)
+        Glide.with(itemView).clear(itemView)
 
         val requestBuilder =
-        if (TextUtils.isEmpty(model.imageUrl)) {
-            Glide.with(itemView.context)
+            if (TextUtils.isEmpty(model.imageUrl)) {
+                Glide.with(itemView.context)
                     .load(colorSchemeProvider.defaultIcon)
-                    .listener(object : RequestListener<Drawable> {
-                        override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<Drawable>, isFirstResource: Boolean): Boolean {
-                            inboxImageView.setImageDrawable(colorSchemeProvider.defaultIcon)
-                            return true
-                        }
+                    .listener(
+                        object : RequestListener<Drawable> {
+                            override fun onLoadFailed(
+                                e: GlideException?,
+                                model: Any?,
+                                target: Target<Drawable>,
+                                isFirstResource: Boolean
+                            ): Boolean {
+                                inboxImageView.setImageDrawable(colorSchemeProvider.defaultIcon)
+                                return true
+                            }
 
-                        override fun onResourceReady(resource: Drawable, model: Any, target: Target<Drawable>, dataSource: DataSource, isFirstResource: Boolean): Boolean {
-                            return false
-                        }
-
-                    })
-        } else {
-            Glide.with(itemView)
-                    .load(model.imageUrl)
-        }
+                            override fun onResourceReady(
+                                resource: Drawable,
+                                model: Any,
+                                target: Target<Drawable>,
+                                dataSource: DataSource,
+                                isFirstResource: Boolean
+                            ): Boolean {
+                                return false
+                            }
+                        })
+            } else {
+                Glide.with(itemView).load(model.imageUrl)
+            }
 
         GlideUtils.applyInto(requestBuilder, inboxImageView)
-
 
         val bannerUrl = model.bannerUrl
         if (bannerUrl != null && !TextUtils.isEmpty(bannerUrl)) {
@@ -138,71 +159,88 @@ class InboxViewHolder(adapter: InboxAdapter,
                 attachmentClickListener.invoke(bannerUrl, inboxBannerImage)
             }
             inboxBannerImage.visibility = View.VISIBLE
-            Glide.with(itemView.context)
-                    .load(bannerUrl)
-                    .into(inboxBannerImage)
+            Glide.with(itemView.context).load(bannerUrl).into(inboxBannerImage)
         } else {
             inboxBannerImage.visibility = View.GONE
         }
     }
 
-    private fun getInboxLabelText(title: String?, titleColor: ColorStateList, date: String?, dateColor: ColorStateList) : CharSequence {
+    private fun getInboxLabelText(
+        title: String?,
+        titleColor: ColorStateList,
+        date: String?,
+        dateColor: ColorStateList
+    ): CharSequence {
         val ssb = SpannableStringBuilder()
         if (title != null && !TextUtils.isEmpty(title)) {
             val titleSpannable = SpannableString(title)
-            val styledAttrs = context.theme.obtainStyledAttributes(intArrayOf(R.attr.inboxTitleAppearance))
-            val titleStyle = styledAttrs.getResourceId(0, AppCompatR.style.TextAppearance_AppCompat_Subhead)
+            val styledAttrs =
+                context.theme.obtainStyledAttributes(intArrayOf(R.attr.inboxTitleAppearance))
+            val titleStyle =
+                styledAttrs.getResourceId(0, AppCompatR.style.TextAppearance_AppCompat_Subhead)
             styledAttrs.recycle()
-            
-            val titleAppearanceSpan = getTextAppearanceSpan(context,
+
+            val titleAppearanceSpan =
+                getTextAppearanceSpan(
+                    context,
                     titleStyle,
                     PushwooshInboxStyle.titleTextSize,
                     titleColor,
                     PushwooshInboxStyle.getTitleFont())
-            titleSpannable.setSpan(titleAppearanceSpan, 0, title.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            titleSpannable.setSpan(
+                titleAppearanceSpan, 0, title.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             ssb.append(titleSpannable)
             ssb.append("  ")
         }
         if (date != null && !TextUtils.isEmpty(date)) {
             val dateSpannable = SpannableString(date)
-            val styledAttrs = context.theme.obtainStyledAttributes(intArrayOf(R.attr.inboxDateAppearance))
-            val dateStyle = styledAttrs.getResourceId(0, AppCompatR.style.TextAppearance_AppCompat_Caption)
+            val styledAttrs =
+                context.theme.obtainStyledAttributes(intArrayOf(R.attr.inboxDateAppearance))
+            val dateStyle =
+                styledAttrs.getResourceId(0, AppCompatR.style.TextAppearance_AppCompat_Caption)
             styledAttrs.recycle()
-            
-            val dateAppearanceSpan = getTextAppearanceSpan(context,
+
+            val dateAppearanceSpan =
+                getTextAppearanceSpan(
+                    context,
                     dateStyle,
                     PushwooshInboxStyle.dateTextSize,
                     dateColor,
                     PushwooshInboxStyle.getDateFont())
-            dateSpannable.setSpan(dateAppearanceSpan, 0, date.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            dateSpannable.setSpan(
+                dateAppearanceSpan, 0, date.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             ssb.append(dateSpannable)
             ssb.append(" ")
         }
         return ssb
     }
 
-    private fun getTextAppearanceSpan(context: Context, appearance : Int, textSizeSp: Float?, colorStateList: ColorStateList, customFont: Typeface? = null) : TextAppearanceSpan {
+    private fun getTextAppearanceSpan(
+        context: Context,
+        appearance: Int,
+        textSizeSp: Float?,
+        colorStateList: ColorStateList,
+        customFont: Typeface? = null
+    ): TextAppearanceSpan {
 
         val tempSpan = TextAppearanceSpan(context, appearance)
         val textSize = if (textSizeSp != null) spToPx(textSizeSp) else tempSpan.textSize
-        
+
         return TextAppearanceSpan(
-            null,
-            customFont?.style ?: Typeface.NORMAL,
-            textSize,
-            colorStateList,
-            null
-        )
+            null, customFont?.style ?: Typeface.NORMAL, textSize, colorStateList, null)
     }
 
-    private fun spToPx(sp: Float) : Int {
-        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, context.resources.displayMetrics).toInt()
+    private fun spToPx(sp: Float): Int {
+        return TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP, sp, context.resources.displayMetrics)
+            .toInt()
     }
 }
 
-fun InboxMessageType.getResource() = when (this) {
-    InboxMessageType.PLAIN -> R.drawable.inbox_ic_app_open
-    InboxMessageType.RICH_MEDIA -> R.drawable.inbox_ic_rich_media
-    InboxMessageType.URL -> R.drawable.inbox_ic_remote_url
-    InboxMessageType.DEEP_LINK -> R.drawable.inbox_ic_deep_link
-}
+fun InboxMessageType.getResource() =
+    when (this) {
+        InboxMessageType.PLAIN -> R.drawable.inbox_ic_app_open
+        InboxMessageType.RICH_MEDIA -> R.drawable.inbox_ic_rich_media
+        InboxMessageType.URL -> R.drawable.inbox_ic_remote_url
+        InboxMessageType.DEEP_LINK -> R.drawable.inbox_ic_deep_link
+    }

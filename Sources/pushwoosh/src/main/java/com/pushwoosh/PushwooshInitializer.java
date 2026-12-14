@@ -119,6 +119,8 @@ public class PushwooshInitializer {
             initMethod.invoke(null, context);
         } catch (ClassNotFoundException e) {
             // ignore
+        } catch (LinkageError e) {
+            PWLog.error(TAG, "Failed to initialize Firebase for the Xamarin plugin", e);
         } catch (NoSuchMethodException e) {
             // ignore
         } catch (IllegalAccessException e) {

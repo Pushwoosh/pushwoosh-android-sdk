@@ -48,7 +48,8 @@ import org.robolectric.annotation.LooperMode
 @LooperMode(LooperMode.Mode.LEGACY)
 class InboxTabsUnreadCountTest {
 
-    private val tabs = InboxTabs("All", listOf(InboxTab("bills", "Bills"), InboxTab("promos", "Promos")))
+    private val tabs =
+        InboxTabs("All", listOf(InboxTab("bills", "Bills"), InboxTab("promos", "Promos")))
 
     @After
     fun tearDown() {
@@ -59,12 +60,12 @@ class InboxTabsUnreadCountTest {
 
     @Test
     fun unreadCountsAreShownPerTabIncludingAll() {
-        val messages = listOf(
-            fakeInboxMessage(code = "b1", tabId = "bills", read = false),
-            fakeInboxMessage(code = "b2", tabId = "bills", read = false),
-            fakeInboxMessage(code = "p1", tabId = "promos", read = true),
-            fakeInboxMessage(code = "n1", tabId = null, read = false)
-        )
+        val messages =
+            listOf(
+                fakeInboxMessage(code = "b1", tabId = "bills", read = false),
+                fakeInboxMessage(code = "b2", tabId = "bills", read = false),
+                fakeInboxMessage(code = "p1", tabId = "promos", read = true),
+                fakeInboxMessage(code = "n1", tabId = null, read = false))
 
         withInbox(messages, tabs) { activity, _ ->
             assertEquals(listOf("All  3", "Bills  2", "Promos"), activity.tabTitles())
@@ -73,10 +74,10 @@ class InboxTabsUnreadCountTest {
 
     @Test
     fun everythingRead_hidesEveryCounter() {
-        val messages = listOf(
-            fakeInboxMessage(code = "b1", tabId = "bills", read = true),
-            fakeInboxMessage(code = "p1", tabId = "promos", read = true)
-        )
+        val messages =
+            listOf(
+                fakeInboxMessage(code = "b1", tabId = "bills", read = true),
+                fakeInboxMessage(code = "p1", tabId = "promos", read = true))
 
         withInbox(messages, tabs) { activity, _ ->
             assertEquals(listOf("All", "Bills", "Promos"), activity.tabTitles())
@@ -94,10 +95,10 @@ class InboxTabsUnreadCountTest {
 
     @Test
     fun switchingTab_readsTheRowsItShows() {
-        val messages = listOf(
-            fakeInboxMessage(code = "b1", tabId = "bills", read = false),
-            fakeInboxMessage(code = "p1", tabId = "promos", read = false)
-        )
+        val messages =
+            listOf(
+                fakeInboxMessage(code = "b1", tabId = "bills", read = false),
+                fakeInboxMessage(code = "p1", tabId = "promos", read = false))
 
         withInbox(messages, tabs) { activity, statics ->
             activity.selectTab(1)
@@ -114,7 +115,9 @@ class InboxTabsUnreadCountTest {
         withInbox(messages, tabs) { activity, statics ->
             activity.selectTab(1)
 
-            statics.verify({ PushwooshInbox.readMessages(org.mockito.ArgumentMatchers.any()) }, org.mockito.Mockito.never())
+            statics.verify(
+                { PushwooshInbox.readMessages(org.mockito.ArgumentMatchers.any()) },
+                org.mockito.Mockito.never())
         }
     }
 }

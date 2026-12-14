@@ -49,6 +49,7 @@ public final class InboxButton implements Serializable {
     private final String title;
     private final Integer textColor;
     private final Integer backgroundColor;
+    private final Integer borderColor;
     private final InboxButtonAction action;
     private final String url;
     private final String copyText;
@@ -60,6 +61,7 @@ public final class InboxButton implements Serializable {
             @NonNull String title,
             @Nullable Integer textColor,
             @Nullable Integer backgroundColor,
+            @Nullable Integer borderColor,
             @NonNull InboxButtonAction action,
             @Nullable String url,
             @Nullable String copyText,
@@ -68,6 +70,7 @@ public final class InboxButton implements Serializable {
         this.title = title;
         this.textColor = textColor;
         this.backgroundColor = backgroundColor;
+        this.borderColor = borderColor;
         this.action = action;
         this.url = url;
         this.copyText = copyText;
@@ -93,10 +96,18 @@ public final class InboxButton implements Serializable {
     }
 
     /**
-     * @return background color as an ARGB int, or null when the button has no fill
+     * @return background color as an ARGB int, or null when the button has no fill; a button without fill
+     *     still has a border when {@link #getBorderColor()} is set
      */
     @Nullable public Integer getBackgroundColor() {
         return backgroundColor;
+    }
+
+    /**
+     * @return border color as an ARGB int, or null when the button has no border
+     */
+    @Nullable public Integer getBorderColor() {
+        return borderColor;
     }
 
     @NonNull public InboxButtonAction getAction() {
@@ -104,7 +115,9 @@ public final class InboxButton implements Serializable {
     }
 
     /**
-     * @return the link for {@link InboxButtonAction#OPEN}, null for other actions
+     * @return the final link for {@link InboxButtonAction#OPEN}, null for other actions: the Android link the server
+     *     sent for the button when it is valid, otherwise the common link of the button. This is the link the default
+     *     Inbox UI opens
      */
     @Nullable public String getUrl() {
         return url;
@@ -118,7 +131,9 @@ public final class InboxButton implements Serializable {
     }
 
     /**
-     * @return a fresh copy of the payload of a {@link InboxButtonAction#CUSTOM} button, or null when absent
+     * @return a fresh copy of the app data the server sent for the button, or null when absent. Buttons of any
+     *     action can carry data: the default Inbox UI opens the link or copies the text itself and hands the data to
+     *     the app in the tap event
      */
     @Nullable public JSONObject getData() {
         if (dataJson == null) {

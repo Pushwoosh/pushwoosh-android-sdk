@@ -77,14 +77,17 @@ object PushwooshCallControl {
                 fail(callback, NO_ACTIVE_CALL)
                 return@main
             }
-            val audioManager = AndroidPlatformModule.getApplicationContext()
-                ?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            val audioManager =
+                AndroidPlatformModule.getApplicationContext()
+                    ?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             if (audioManager == null) {
                 fail(callback, "Audio service is not available")
                 return@main
             }
             audioManager.isMicrophoneMute = muted
-            PWLog.info(TAG, "Microphone mute requested: $muted, microphone muted: ${audioManager.isMicrophoneMute}")
+            PWLog.info(
+                TAG,
+                "Microphone mute requested: $muted, microphone muted: ${audioManager.isMicrophoneMute}")
             succeed(callback)
         }
     }
@@ -106,7 +109,9 @@ object PushwooshCallControl {
     }
 
     private fun activeCall(): PushwooshConnection? =
-        PushwooshConnectionService.getActiveConnection()?.takeIf { it.state == Connection.STATE_ACTIVE }
+        PushwooshConnectionService.getActiveConnection()?.takeIf {
+            it.state == Connection.STATE_ACTIVE
+        }
 
     private fun succeed(callback: Callback<Void, PushwooshException>?) {
         callback?.process(Result.fromData(null))

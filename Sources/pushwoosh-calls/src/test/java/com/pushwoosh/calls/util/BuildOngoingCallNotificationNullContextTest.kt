@@ -20,14 +20,15 @@ import org.robolectric.Shadows.shadowOf
 /**
  * Regression guard for crash candidate #21: crash-buildongoingcallnotification-context-null.
  *
- * Before the fix, PushwooshCallUtils.buildOngoingCallNotification did a Kotlin non-null cast
- *   `val context = AndroidPlatformModule.getApplicationContext() as Context`
- * which threw NullPointerException when getApplicationContext() was null, escaping the unwrapped
+ * Before the fix, PushwooshCallUtils.buildOngoingCallNotification did a Kotlin non-null cast `val
+ * context = AndroidPlatformModule.getApplicationContext() as Context` which threw
+ * NullPointerException when getApplicationContext() was null, escaping the unwrapped
  * PushwooshCallService.onStartCommand → host process crash.
  *
- * The fix replaced the cast with an early-return null-guard (mirrors the sibling getFullscreenIntent:123):
- * a null context now makes buildOngoingCallNotification return null, and onStartCommand skips the
- * foreground start and returns START_NOT_STICKY. These tests assert that graceful behavior.
+ * The fix replaced the cast with an early-return null-guard (mirrors the sibling
+ * getFullscreenIntent:123): a null context now makes buildOngoingCallNotification return null, and
+ * onStartCommand skips the foreground start and returns START_NOT_STICKY. These tests assert that
+ * graceful behavior.
  */
 @RunWith(RobolectricTestRunner::class)
 class BuildOngoingCallNotificationNullContextTest {
@@ -37,9 +38,12 @@ class BuildOngoingCallNotificationNullContextTest {
     @Test
     fun directCall_nullContext_returnsNullGracefully() {
         Mockito.mockStatic(AndroidPlatformModule::class.java).use { mocked ->
-            mocked.`when`<Context?> { AndroidPlatformModule.getApplicationContext() }.thenReturn(null)
+            mocked
+                .`when`<Context?> { AndroidPlatformModule.getApplicationContext() }
+                .thenReturn(null)
             val notification = PushwooshCallUtils.buildOngoingCallNotification(null)
-            assertNull("null context must yield a null notification, not a thrown NPE", notification)
+            assertNull(
+                "null context must yield a null notification, not a thrown NPE", notification)
         }
     }
 
@@ -50,12 +54,17 @@ class BuildOngoingCallNotificationNullContextTest {
     @Test
     fun service_nullContext_onStartCommandStopsServiceGracefully() {
         Mockito.mockStatic(AndroidPlatformModule::class.java).use { mocked ->
-            mocked.`when`<Context?> { AndroidPlatformModule.getApplicationContext() }.thenReturn(null)
+            mocked
+                .`when`<Context?> { AndroidPlatformModule.getApplicationContext() }
+                .thenReturn(null)
             val service = Robolectric.buildService(PushwooshCallService::class.java).create().get()
             val intent = Intent().setAction(Constants.PW_POST_ONGOING_CALL_ACTION)
             val result = service.onStartCommand(intent, 0, 1)
-            assertEquals("null context must return START_NOT_STICKY", Service.START_NOT_STICKY, result)
-            assertTrue("service must stop itself to release the foreground contract", shadowOf(service).isStoppedBySelf)
+            assertEquals(
+                "null context must return START_NOT_STICKY", Service.START_NOT_STICKY, result)
+            assertTrue(
+                "service must stop itself to release the foreground contract",
+                shadowOf(service).isStoppedBySelf)
         }
     }
 
@@ -67,9 +76,13 @@ class BuildOngoingCallNotificationNullContextTest {
     fun negativeControl_nonNullContext_returnsNotification() {
         val realContext: Context = RuntimeEnvironment.getApplication()
         Mockito.mockStatic(AndroidPlatformModule::class.java).use { mocked ->
-            mocked.`when`<Context?> { AndroidPlatformModule.getApplicationContext() }.thenReturn(realContext)
+            mocked
+                .`when`<Context?> { AndroidPlatformModule.getApplicationContext() }
+                .thenReturn(realContext)
             val notification = PushwooshCallUtils.buildOngoingCallNotification(null)
-            assertNotNull("with a non-null context the method completes and returns a Notification", notification)
+            assertNotNull(
+                "with a non-null context the method completes and returns a Notification",
+                notification)
         }
     }
 
@@ -80,11 +93,16 @@ class BuildOngoingCallNotificationNullContextTest {
     fun negativeControl_service_nonNullContext_completesNormally() {
         val realContext: Context = RuntimeEnvironment.getApplication()
         Mockito.mockStatic(AndroidPlatformModule::class.java).use { mocked ->
-            mocked.`when`<Context?> { AndroidPlatformModule.getApplicationContext() }.thenReturn(realContext)
+            mocked
+                .`when`<Context?> { AndroidPlatformModule.getApplicationContext() }
+                .thenReturn(realContext)
             val service = Robolectric.buildService(PushwooshCallService::class.java).create().get()
             val intent = Intent().setAction(Constants.PW_POST_ONGOING_CALL_ACTION)
             val result = service.onStartCommand(intent, 0, 1)
-            assertEquals("non-null context must complete the happy path and return START_NOT_STICKY", Service.START_NOT_STICKY, result)
+            assertEquals(
+                "non-null context must complete the happy path and return START_NOT_STICKY",
+                Service.START_NOT_STICKY,
+                result)
         }
     }
 }

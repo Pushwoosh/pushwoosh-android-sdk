@@ -189,7 +189,7 @@ public class GeneralUtils {
         for (String pkg : candidates) {
             try {
                 return Class.forName(pkg + ".R$raw");
-            } catch (ClassNotFoundException e) {
+            } catch (ClassNotFoundException | LinkageError e) {
                 // At most one candidate package can hold the app's R class; the rest missing is the normal case.
             }
         }

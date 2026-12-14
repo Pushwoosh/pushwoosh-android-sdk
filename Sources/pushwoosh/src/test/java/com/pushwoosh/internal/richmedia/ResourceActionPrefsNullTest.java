@@ -70,7 +70,7 @@ public class ResourceActionPrefsNullTest {
     public void performRichMediaAction_repositoryNotInitialized_returnsGracefullyWithoutShowing() {
         // No assertThrows: a graceful early-return must not raise. If the deref were still present
         // this call would throw NullPointerException and fail the test.
-        ResourceAction.performRichMediaAction("{\"richmedia\":\"r-123\"}");
+        ResourceAction.performRichMediaAction("{\"richmedia\":\"r-123\"}", null);
 
         // The early-return happens before any ResourceWrapper is built, so the controller is never
         // asked to show anything.

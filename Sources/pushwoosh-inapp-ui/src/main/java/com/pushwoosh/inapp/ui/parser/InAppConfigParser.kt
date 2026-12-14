@@ -33,27 +33,30 @@ private const val TAG = "InAppConfigParser"
  * (`inAppId`/`maxDisplays`/`cooldown`/`expireDate`/`ttl`) are a deliberate extension over the
  * contract and keep their existing tolerant reading.
  *
- * With `isDark = true`, a `dark` overlay inside the display block is merged onto the light
- * values before the strict parse ([InAppDarkOverlay]); a `dark` that is broken structurally or
- * fails the strict parse is dropped with a warning and the light variant is parsed instead —
- * the only fail-open exception (SDK-971). `rawJson` on the result always keeps the original
- * (light) input.
+ * With `isDark = true`, a `dark` overlay inside the display block is merged onto the light values
+ * before the strict parse ([InAppDarkOverlay]); a `dark` that is broken structurally or fails the
+ * strict parse is dropped with a warning and the light variant is parsed instead — the only
+ * fail-open exception (SDK-971). `rawJson` on the result always keeps the original (light) input.
  */
 object InAppConfigParser {
 
     fun parse(rawJson: String?, isDark: Boolean = false): InAppMessage? {
         if (rawJson.isNullOrEmpty()) return null
-        val root = try {
-            JSONObject(rawJson)
-        } catch (e: Exception) {
-            return null
-        }
+        val root =
+            try {
+                JSONObject(rawJson)
+            } catch (e: Exception) {
+                return null
+            }
 
-        val displayType = (root.opt("displayType") as? String)?.lowercase(Locale.ROOT) ?: return null
-        val layout = parseLayout(root, displayType, isDark) ?: run {
-            PWLog.warn(TAG, "native-config: '$displayType' config is invalid, not shown")
-            return null
-        }
+        val displayType =
+            (root.opt("displayType") as? String)?.lowercase(Locale.ROOT) ?: return null
+        val layout =
+            parseLayout(root, displayType, isDark)
+                ?: run {
+                    PWLog.warn(TAG, "native-config: '$displayType' config is invalid, not shown")
+                    return null
+                }
 
         return InAppMessage(
             id = root.envelopeString("inAppId"),
@@ -61,53 +64,58 @@ object InAppConfigParser {
             maxDisplays = root.envelopeNumber("maxDisplays")?.toInt(),
             cooldownSec = root.envelopeNumber("cooldown")?.toLong(),
             expireEpochSec = parseExpiry(root),
-            rawJson = rawJson
-        )
+            rawJson = rawJson)
     }
 
     private fun parseLayout(root: JSONObject, displayType: String, isDark: Boolean): InAppLayout? {
         val block = root.optJSONObject(displayType) ?: return null
         if (isDark && block.has("dark") && !block.isNull("dark")) {
             InAppDarkOverlay.merge(block)?.let { merged ->
-                parseBlock(merged, displayType)?.let { return it }
+                parseBlock(merged, displayType)?.let {
+                    return it
+                }
             }
             PWLog.warn(TAG, "native-config: 'dark' overlay is invalid, showing the light variant")
         }
         return parseBlock(block, displayType)
     }
 
-    private fun parseBlock(dict: JSONObject, displayType: String): InAppLayout? = when (displayType) {
-        "banner" -> parseBanner(dict)?.let { InAppLayout.Banner(it) }
-        "carousel" -> parseCarousel(dict)?.let { InAppLayout.Carousel(it) }
-        "fullscreen" -> parseFullscreen(dict)?.let { InAppLayout.Fullscreen(it) }
-        "modal" -> parseModal(dict)?.let { InAppLayout.Modal(it) }
-        "sheet" -> parseSheet(dict)?.let { InAppLayout.Sheet(it) }
-        "stories" -> parseStories(dict)?.let { InAppLayout.Stories(it) }
-        "video" -> parseVideo(dict)?.let { InAppLayout.Video(it) }
-        else -> null
-    }
+    private fun parseBlock(dict: JSONObject, displayType: String): InAppLayout? =
+        when (displayType) {
+            "banner" -> parseBanner(dict)?.let { InAppLayout.Banner(it) }
+            "carousel" -> parseCarousel(dict)?.let { InAppLayout.Carousel(it) }
+            "fullscreen" -> parseFullscreen(dict)?.let { InAppLayout.Fullscreen(it) }
+            "modal" -> parseModal(dict)?.let { InAppLayout.Modal(it) }
+            "sheet" -> parseSheet(dict)?.let { InAppLayout.Sheet(it) }
+            "stories" -> parseStories(dict)?.let { InAppLayout.Stories(it) }
+            "video" -> parseVideo(dict)?.let { InAppLayout.Video(it) }
+            else -> null
+        }
 
     // MARK: - Layouts
 
     private fun parseBanner(dict: JSONObject): BannerContent? {
         val showClose = dict.strictBool("showClose") ?: return null
         val positionStr = dict.strictString("position") ?: return null
-        val position = when (positionStr.lowercase(Locale.ROOT)) {
-            "top" -> BannerPosition.TOP
-            "bottom" -> BannerPosition.BOTTOM
-            else -> {
-                PWLog.warn(TAG, "native-config: banner 'position' must be top|bottom")
-                return null
+        val position =
+            when (positionStr.lowercase(Locale.ROOT)) {
+                "top" -> BannerPosition.TOP
+                "bottom" -> BannerPosition.BOTTOM
+                else -> {
+                    PWLog.warn(TAG, "native-config: banner 'position' must be top|bottom")
+                    return null
+                }
             }
-        }
         val background = dict.color("background") ?: return null
         val action = parseAction(dict.requireObject("action")) ?: return null
         val image = dict.ifPresent("image") { it.strictString("image") ?: return null }
         val title = dict.ifPresent("title") { parseText(it.optJSONObject("title")) ?: return null }
-        val message = dict.ifPresent("message") { parseText(it.optJSONObject("message")) ?: return null }
-        val autoSec = dict.ifPresent("autoDismiss") {
-            it.strictDouble("autoDismiss")?.takeIf { d -> d > 0 } ?: return null
-        }
+        val message =
+            dict.ifPresent("message") { parseText(it.optJSONObject("message")) ?: return null }
+        val autoSec =
+            dict.ifPresent("autoDismiss") {
+                it.strictDouble("autoDismiss")?.takeIf { d -> d > 0 } ?: return null
+            }
         return BannerContent(
             position = position,
             imageUrl = image,
@@ -116,8 +124,7 @@ object InAppConfigParser {
             backgroundColor = background,
             action = action,
             autoDismissMs = ((autoSec ?: 0.0) * 1000).toLong(),
-            showCloseButton = showClose
-        )
+            showCloseButton = showClose)
     }
 
     private fun parseCarousel(dict: JSONObject): CarouselContent? {
@@ -129,8 +136,10 @@ object InAppConfigParser {
     private fun parseCarouselItem(dict: JSONObject): CarouselItem? {
         val image = dict.ifPresent("image") { it.strictString("image") ?: return null }
         val title = dict.ifPresent("title") { parseText(it.optJSONObject("title")) ?: return null }
-        val message = dict.ifPresent("message") { parseText(it.optJSONObject("message")) ?: return null }
-        val action = dict.ifPresent("action") { parseAction(it.optJSONObject("action")) ?: return null }
+        val message =
+            dict.ifPresent("message") { parseText(it.optJSONObject("message")) ?: return null }
+        val action =
+            dict.ifPresent("action") { parseAction(it.optJSONObject("action")) ?: return null }
         return CarouselItem(image, title, message, action)
     }
 
@@ -141,15 +150,15 @@ object InAppConfigParser {
         val image = cover.ifPresent("image") { it.strictString("image") ?: return null }
         val buttons = parseButtons(dict) ?: return null
         val title = dict.ifPresent("title") { parseText(it.optJSONObject("title")) ?: return null }
-        val message = dict.ifPresent("message") { parseText(it.optJSONObject("message")) ?: return null }
+        val message =
+            dict.ifPresent("message") { parseText(it.optJSONObject("message")) ?: return null }
         return FullscreenContent(
             imageUrl = image,
             backgroundColor = background,
             title = title,
             message = message,
             buttons = buttons,
-            showCloseButton = showClose
-        )
+            showCloseButton = showClose)
     }
 
     private fun parseModal(dict: JSONObject): ModalContent? {
@@ -159,7 +168,8 @@ object InAppConfigParser {
         val buttons = parseButtons(dict) ?: return null
         val image = dict.ifPresent("image") { it.strictString("image") ?: return null }
         val title = dict.ifPresent("title") { parseText(it.optJSONObject("title")) ?: return null }
-        val message = dict.ifPresent("message") { parseText(it.optJSONObject("message")) ?: return null }
+        val message =
+            dict.ifPresent("message") { parseText(it.optJSONObject("message")) ?: return null }
         return ModalContent(
             backgroundColor = background,
             title = title,
@@ -167,8 +177,7 @@ object InAppConfigParser {
             imageUrl = image,
             showCloseButton = showClose,
             buttons = buttons,
-            dimsBackground = dim
-        )
+            dimsBackground = dim)
     }
 
     private fun parseSheet(dict: JSONObject): SheetContent? {
@@ -178,7 +187,8 @@ object InAppConfigParser {
         val buttons = parseButtons(dict) ?: return null
         val image = dict.ifPresent("image") { it.strictString("image") ?: return null }
         val title = dict.ifPresent("title") { parseText(it.optJSONObject("title")) ?: return null }
-        val message = dict.ifPresent("message") { parseText(it.optJSONObject("message")) ?: return null }
+        val message =
+            dict.ifPresent("message") { parseText(it.optJSONObject("message")) ?: return null }
         return SheetContent(
             backgroundColor = background,
             title = title,
@@ -186,8 +196,7 @@ object InAppConfigParser {
             imageUrl = image,
             showCloseButton = showClose,
             buttons = buttons,
-            dimsBackground = dim
-        )
+            dimsBackground = dim)
     }
 
     private fun parseStories(dict: JSONObject): StoriesContent? {
@@ -203,7 +212,8 @@ object InAppConfigParser {
         val durationMs = (durationSec * 1000).toLong().coerceAtMost(StoryItem.MAX_DURATION_MS)
         val image = dict.ifPresent("image") { it.strictString("image") ?: return null }
         val title = dict.ifPresent("title") { parseText(it.optJSONObject("title")) ?: return null }
-        val message = dict.ifPresent("message") { parseText(it.optJSONObject("message")) ?: return null }
+        val message =
+            dict.ifPresent("message") { parseText(it.optJSONObject("message")) ?: return null }
         return StoryItem(image, title, message, buttons, durationMs)
     }
 
@@ -216,7 +226,8 @@ object InAppConfigParser {
         val poster = dict.ifPresent("poster") { it.strictString("poster") ?: return null }
         val fallback = dict.ifPresent("fallback") { it.strictString("fallback") ?: return null }
         val title = dict.ifPresent("title") { parseText(it.optJSONObject("title")) ?: return null }
-        val message = dict.ifPresent("message") { parseText(it.optJSONObject("message")) ?: return null }
+        val message =
+            dict.ifPresent("message") { parseText(it.optJSONObject("message")) ?: return null }
         return VideoContent(
             videoUrl = url,
             posterUrl = poster,
@@ -226,8 +237,7 @@ object InAppConfigParser {
             buttons = buttons,
             loops = loop,
             muted = muted,
-            showCloseButton = showClose
-        )
+            showCloseButton = showClose)
     }
 
     // MARK: - Sub-types
@@ -274,7 +284,9 @@ object InAppConfigParser {
     }
 
     private fun parseExpiry(root: JSONObject): Long? {
-        root.envelopeNumber("expireDate")?.let { return it.toLong() }
+        root.envelopeNumber("expireDate")?.let {
+            return it.toLong()
+        }
         val ttl = root.envelopeNumber("ttl")
         if (ttl != null && ttl > 0) {
             return System.currentTimeMillis() / 1000 + ttl.toLong()
@@ -308,29 +320,33 @@ private fun JSONObject.strictDouble(key: String): Double? {
 
 /** A required nested object; a missing key or non-object value logs the key and fails closed. */
 private fun JSONObject.requireObject(key: String): JSONObject? =
-    optJSONObject(key) ?: run {
-        PWLog.warn(TAG, "native-config: '$key' is missing or not an object")
-        null
-    }
+    optJSONObject(key)
+        ?: run {
+            PWLog.warn(TAG, "native-config: '$key' is missing or not an object")
+            null
+        }
 
 /** A required array; a missing key or non-array value logs the key and fails closed. */
 private fun JSONObject.requireArray(key: String): JSONArray? =
-    optJSONArray(key) ?: run {
-        PWLog.warn(TAG, "native-config: '$key' is missing or not an array")
-        null
-    }
+    optJSONArray(key)
+        ?: run {
+            PWLog.warn(TAG, "native-config: '$key' is missing or not an array")
+            null
+        }
 
 private fun JSONObject.color(key: String): Int? {
     val hex = strictString(key) ?: return null
-    return InAppColorParser.parse(hex) ?: run {
-        PWLog.warn(TAG, "native-config: '$key' is not a valid #RGB/#RGBA/#RRGGBB/#RRGGBBAA color")
-        null
-    }
+    return InAppColorParser.parse(hex)
+        ?: run {
+            PWLog.warn(
+                TAG, "native-config: '$key' is not a valid #RGB/#RGBA/#RRGGBB/#RRGGBBAA color")
+            null
+        }
 }
 
 /**
- * Runs [read] only when [key] is present and non-null; absent → `null`. Because this is `inline`,
- * a present-but-malformed value lets [read] hit its own `?: return null`, which bails the enclosing
+ * Runs [read] only when [key] is present and non-null; absent → `null`. Because this is `inline`, a
+ * present-but-malformed value lets [read] hit its own `?: return null`, which bails the enclosing
  * parse function (fail-closed) instead of silently treating broken as absent.
  */
 private inline fun <T : Any> JSONObject.ifPresent(key: String, read: (JSONObject) -> T?): T? {

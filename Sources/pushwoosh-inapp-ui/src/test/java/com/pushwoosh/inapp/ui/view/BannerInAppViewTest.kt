@@ -67,7 +67,23 @@ class BannerInAppViewTest {
     // card stays a touch target so the GestureDetector receives MOVE/UP and swipe-to-close works.
     @Test
     fun bannerCardIsClickable() {
-        val content = BannerContent(
+        val content =
+            BannerContent(
+                position = BannerPosition.TOP,
+                imageUrl = null,
+                title = InAppText("Info", Color.WHITE),
+                message = null,
+                backgroundColor = Color.BLACK,
+                action = InAppAction.Close,
+                autoDismissMs = 0L,
+                showCloseButton = false)
+        val view = BannerInAppView(activity, content)
+        val card = view.getChildAt(0) as LinearLayout
+        assertTrue("banner card must be clickable so swipe gestures are received", card.isClickable)
+    }
+
+    private fun content(showCloseButton: Boolean) =
+        BannerContent(
             position = BannerPosition.TOP,
             imageUrl = null,
             title = InAppText("Info", Color.WHITE),
@@ -75,29 +91,15 @@ class BannerInAppViewTest {
             backgroundColor = Color.BLACK,
             action = InAppAction.Close,
             autoDismissMs = 0L,
-            showCloseButton = false
-        )
-        val view = BannerInAppView(activity, content)
-        val card = view.getChildAt(0) as LinearLayout
-        assertTrue("banner card must be clickable so swipe gestures are received", card.isClickable)
-    }
-
-    private fun content(showCloseButton: Boolean) = BannerContent(
-        position = BannerPosition.TOP,
-        imageUrl = null,
-        title = InAppText("Info", Color.WHITE),
-        message = null,
-        backgroundColor = Color.BLACK,
-        action = InAppAction.Close,
-        autoDismissMs = 0L,
-        showCloseButton = showCloseButton
-    )
+            showCloseButton = showCloseButton)
 
     @Test
     fun closeButtonFollowsShowCloseButtonFlag() {
-        assertNotNull("banner with showCloseButton=true must show the inline ✕",
+        assertNotNull(
+            "banner with showCloseButton=true must show the inline ✕",
             findCloseButton(BannerInAppView(activity, content(showCloseButton = true))))
-        assertNull("banner has swipe-to-dismiss — the ✕ stays opt-in",
+        assertNull(
+            "banner has swipe-to-dismiss — the ✕ stays opt-in",
             findCloseButton(BannerInAppView(activity, content(showCloseButton = false))))
     }
 
@@ -114,16 +116,16 @@ class BannerInAppViewTest {
         assertEquals("the banner's ✕ must request a close", 1, closes[0])
     }
 
-    private fun autoDismissContent(autoDismissMs: Long) = BannerContent(
-        position = BannerPosition.TOP,
-        imageUrl = null,
-        title = InAppText("Info", Color.WHITE),
-        message = null,
-        backgroundColor = Color.BLACK,
-        action = InAppAction.Close,
-        autoDismissMs = autoDismissMs,
-        showCloseButton = false
-    )
+    private fun autoDismissContent(autoDismissMs: Long) =
+        BannerContent(
+            position = BannerPosition.TOP,
+            imageUrl = null,
+            title = InAppText("Info", Color.WHITE),
+            message = null,
+            backgroundColor = Color.BLACK,
+            action = InAppAction.Close,
+            autoDismissMs = autoDismissMs,
+            showCloseButton = false)
 
     // Attaches the banner: an unattached view's postDelayed never reaches the real handler in
     // production, and the controller always shows the banner attached.
@@ -131,12 +133,14 @@ class BannerInAppViewTest {
 
     private fun countCloses(view: BannerInAppView): IntArray {
         val closes = intArrayOf(0)
-        view.listener = object : InAppTemplateView.Listener {
-            override fun onAction(action: InAppAction) {}
-            override fun onClose() {
-                closes[0]++
+        view.listener =
+            object : InAppTemplateView.Listener {
+                override fun onAction(action: InAppAction) {}
+
+                override fun onClose() {
+                    closes[0]++
+                }
             }
-        }
         return closes
     }
 
@@ -210,7 +214,8 @@ class BannerInAppViewTest {
     // A dismissal that lands *during* the slide-in must leave nothing pending: the entrance is
     // cancelled, and a cancelled entrance arms no timer. This is the whole reason slideIn hangs the
     // callback on withEndAction and not on setListener — the latter also runs onAnimationEnd on
-    // cancel, i.e. after animateOut has already cleared the timer, so the banner would re-arm on its
+    // cancel, i.e. after animateOut has already cleared the timer, so the banner would re-arm on
+    // its
     // way out and fire a close on a view nobody can see. Pausing the scheduler is what makes the
     // mid-animation window observable at all: unpaused, Robolectric finishes the entrance inside
     // animateIn().
@@ -238,7 +243,8 @@ class BannerInAppViewTest {
     // silently cost accessibility users every self-dismissing banner.
     @Test
     fun autoDismissAlsoArmsUnderReduceMotion() {
-        Settings.Global.putFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        Settings.Global.putFloat(
+            activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         // Guards the fixture itself: a banner built with reduce motion off would make this test a
         // copy of autoDismissClosesBannerAfterEntranceAnimation.
         assertTrue(ReduceMotionUtil.isReduceMotionEnabled(activity))
@@ -258,16 +264,16 @@ class BannerInAppViewTest {
         title: InAppText? = InAppText("Title", Color.WHITE),
         message: InAppText? = InAppText("Body", Color.WHITE),
         showCloseButton: Boolean = true
-    ) = BannerContent(
-        position = position,
-        imageUrl = imageUrl,
-        title = title,
-        message = message,
-        backgroundColor = Color.BLACK,
-        action = InAppAction.Close,
-        autoDismissMs = 0L,
-        showCloseButton = showCloseButton
-    )
+    ) =
+        BannerContent(
+            position = position,
+            imageUrl = imageUrl,
+            title = title,
+            message = message,
+            backgroundColor = Color.BLACK,
+            action = InAppAction.Close,
+            autoDismissMs = 0L,
+            showCloseButton = showCloseButton)
 
     private fun card(view: BannerInAppView) = view.getChildAt(0) as LinearLayout
 
@@ -278,15 +284,15 @@ class BannerInAppViewTest {
             view,
             WindowInsetsCompat.Builder()
                 .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(11, 22, 33, 44))
-                .build()
-        )
+                .build())
     }
 
     // GradientDrawable.getCornerRadius() is API 24; this module's Robolectric default is SDK 21.
     @Test
     @Config(sdk = [34])
     fun cardCornerRadiusMatchesIos() {
-        val background = card(BannerInAppView(activity, geometryContent())).background as GradientDrawable
+        val background =
+            card(BannerInAppView(activity, geometryContent())).background as GradientDrawable
         assertEquals(dp(18f).toFloat(), background.cornerRadius, 0.5f)
     }
 
@@ -301,11 +307,12 @@ class BannerInAppViewTest {
 
     @Test
     fun titleIsSixteenSp() {
-        val column = card(BannerInAppView(activity, geometryContent())).getChildAt(0) as LinearLayout
+        val column =
+            card(BannerInAppView(activity, geometryContent())).getChildAt(0) as LinearLayout
         val title = column.getChildAt(0) as TextView
-        val expected = TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_SP, 16f, activity.resources.displayMetrics
-        )
+        val expected =
+            TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP, 16f, activity.resources.displayMetrics)
         assertEquals(expected, title.textSize, 0.5f)
     }
 
@@ -313,11 +320,14 @@ class BannerInAppViewTest {
     // only a message must not be pushed down by it.
     @Test
     fun messageGapAppliesOnlyBelowTitle() {
-        val withTitle = card(BannerInAppView(activity, geometryContent())).getChildAt(0) as LinearLayout
+        val withTitle =
+            card(BannerInAppView(activity, geometryContent())).getChildAt(0) as LinearLayout
         val gapped = withTitle.getChildAt(1).layoutParams as LinearLayout.LayoutParams
         assertEquals(dp(2f), gapped.topMargin)
 
-        val titleless = card(BannerInAppView(activity, geometryContent(title = null))).getChildAt(0) as LinearLayout
+        val titleless =
+            card(BannerInAppView(activity, geometryContent(title = null))).getChildAt(0)
+                as LinearLayout
         val ungapped = titleless.getChildAt(0).layoutParams as LinearLayout.LayoutParams
         assertEquals("nothing above the message means no gap", 0, ungapped.topMargin)
     }
@@ -327,7 +337,9 @@ class BannerInAppViewTest {
     // matched iOS and must survive this change.
     @Test
     fun cardMarginsAreTwelveHorizontallyAndTenVertically() {
-        val lp = card(BannerInAppView(activity, geometryContent())).layoutParams as FrameLayout.LayoutParams
+        val lp =
+            card(BannerInAppView(activity, geometryContent())).layoutParams
+                as FrameLayout.LayoutParams
         assertEquals(dp(12f), lp.leftMargin)
         assertEquals(dp(12f), lp.rightMargin)
         assertEquals(dp(10f), lp.topMargin)
@@ -367,19 +379,25 @@ class BannerInAppViewTest {
     // unit test never touches the network stack (same trick as ModalInAppViewTest).
     @Test
     fun iconIsFiftyTwoDpAndClipped() {
-        val icon = card(BannerInAppView(activity, geometryContent(imageUrl = ""))).getChildAt(0) as ImageView
+        val icon =
+            card(BannerInAppView(activity, geometryContent(imageUrl = ""))).getChildAt(0)
+                as ImageView
         val lp = icon.layoutParams as LinearLayout.LayoutParams
 
         assertEquals(dp(52f), lp.width)
         assertEquals(dp(52f), lp.height)
-        assertTrue("iOS clips the icon itself; a rounded background would paint behind it", icon.clipToOutline)
+        assertTrue(
+            "iOS clips the icon itself; a rounded background would paint behind it",
+            icon.clipToOutline)
     }
 
     // Outline.getRadius() is API 24; this module's Robolectric default is SDK 21.
     @Test
     @Config(sdk = [34])
     fun iconCornerRadiusMatchesIos() {
-        val icon = card(BannerInAppView(activity, geometryContent(imageUrl = ""))).getChildAt(0) as ImageView
+        val icon =
+            card(BannerInAppView(activity, geometryContent(imageUrl = ""))).getChildAt(0)
+                as ImageView
         icon.layout(0, 0, dp(52f), dp(52f))
 
         val outline = Outline()
@@ -400,13 +418,15 @@ class BannerInAppViewTest {
 
         assertEquals(dp(InAppViewUtils.CLOSE_BUTTON_SIZE_DP), lp.width)
         assertEquals(dp(InAppViewUtils.CLOSE_BUTTON_SIZE_DP), lp.height)
-        assertEquals("the box's own leading 12dp stands in for iOS's row spacing", 0, lp.marginStart)
+        assertEquals(
+            "the box's own leading 12dp stands in for iOS's row spacing", 0, lp.marginStart)
         assertNull("the banner ✕ has no chip behind it", close.background)
 
         // Glyph centre = card's 14dp padding + this margin + half the box. iOS puts it 26pt from
         // the card edge (24pt button flush against a trailing inset of 14), so the box has to eat
         // 12dp of the padding — without this the glyph drifts 12dp inwards.
-        val glyphCentreFromEdge = dp(14f) + lp.marginEnd + dp(InAppViewUtils.CLOSE_BUTTON_SIZE_DP) / 2
+        val glyphCentreFromEdge =
+            dp(14f) + lp.marginEnd + dp(InAppViewUtils.CLOSE_BUTTON_SIZE_DP) / 2
         assertEquals("the ✕ must land where iOS puts it", dp(26f), glyphCentreFromEdge)
     }
 
@@ -417,10 +437,14 @@ class BannerInAppViewTest {
     @Test
     fun inlineMarginsMirrorInRtl() {
         val view = BannerInAppView(activity, geometryContent(imageUrl = ""))
-        val iconLp = (card(view).getChildAt(0).layoutParams as LinearLayout.LayoutParams)
-            .apply { resolveLayoutDirection(View.LAYOUT_DIRECTION_RTL) }
-        val closeLp = (findCloseButton(view)!!.layoutParams as LinearLayout.LayoutParams)
-            .apply { resolveLayoutDirection(View.LAYOUT_DIRECTION_RTL) }
+        val iconLp =
+            (card(view).getChildAt(0).layoutParams as LinearLayout.LayoutParams).apply {
+                resolveLayoutDirection(View.LAYOUT_DIRECTION_RTL)
+            }
+        val closeLp =
+            (findCloseButton(view)!!.layoutParams as LinearLayout.LayoutParams).apply {
+                resolveLayoutDirection(View.LAYOUT_DIRECTION_RTL)
+            }
 
         assertEquals("the icon↔text gap moves to the icon's left", dp(12f), iconLp.leftMargin)
         assertEquals(0, iconLp.rightMargin)

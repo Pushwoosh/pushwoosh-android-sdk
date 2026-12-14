@@ -19,8 +19,7 @@ import org.robolectric.annotation.LooperMode
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.LEGACY)
 class InlineEventQueueTest {
-    @get:Rule
-    val folder = TemporaryFolder()
+    @get:Rule val folder = TemporaryFolder()
 
     private class FakeSender : InlineEventSender {
         val sent = mutableListOf<Pair<String, String?>>()
@@ -40,20 +39,35 @@ class InlineEventQueueTest {
     private val lost = ConnectionException("lost", 0, 0)
     private var deviceRemoved = false
     private var writes = 0
-    private val defaultFile get() = java.io.File(folder.root, "inline-events.json")
+    private val defaultFile
+        get() = java.io.File(folder.root, "inline-events.json")
 
     private fun queue(file: java.io.File = defaultFile) =
-        InlineEventQueue(file, sender, clock, scheduler, { online }, { root }, { writes++; it.run() }, { deviceRemoved })
+        InlineEventQueue(
+            file,
+            sender,
+            clock,
+            scheduler,
+            { online },
+            { root },
+            {
+                writes++
+                it.run()
+            },
+            { deviceRemoved })
 
     private fun queuedIds(file: java.io.File = defaultFile): List<String> {
         if (!file.exists()) return emptyList()
         val json = org.json.JSONArray(file.readText())
-        return List(json.length()) { json.getJSONObject(it).getJSONObject("event").getString("eventId") }
+        return List(json.length()) {
+            json.getJSONObject(it).getJSONObject("event").getString("eventId")
+        }
     }
 
     private fun event(id: String) = JSONObject().put("eventId", id)
 
-    // Verifies that an offline event waits for the network without spending attempts and is sent on flush.
+    // Verifies that an offline event waits for the network without spending attempts and is sent on
+    // flush.
     @Test
     fun testOfflineEventWaitsForNetworkWithoutSpendingAttempts() {
         val queue = queue()
@@ -76,7 +90,8 @@ class InlineEventQueueTest {
         assertEquals(3, sender.sent.size)
     }
 
-    // Verifies that a network-back flush sends parked events while the connectivity state still reads offline, and parks them again when that send is lost.
+    // Verifies that a network-back flush sends parked events while the connectivity state still
+    // reads offline, and parks them again when that send is lost.
     @Test
     fun testNetworkBackFlushSendsWhileStateStillOffline() {
         val queue = queue()
@@ -96,7 +111,8 @@ class InlineEventQueueTest {
         assertEquals(2, sender.sent.size)
     }
 
-    // Verifies that a lost connection (transient 0/0) spends an attempt and is retried after the backoff, then dropped after 3 attempts.
+    // Verifies that a lost connection (transient 0/0) spends an attempt and is retried after the
+    // backoff, then dropped after 3 attempts.
     @Test
     fun testTransientFailureRetriesThreeTimesThenDrops() {
         val queue = queue()
@@ -142,7 +158,9 @@ class InlineEventQueueTest {
         root = "https://b.example/json/1.3/"
         scheduler.advance(40_000)
 
-        assertEquals(listOf("e1" to "https://a.example/json/1.3/", "e1" to "https://a.example/json/1.3/"), sender.sent)
+        assertEquals(
+            listOf("e1" to "https://a.example/json/1.3/", "e1" to "https://a.example/json/1.3/"),
+            sender.sent)
     }
 
     // Verifies that a queued event delivered after relaunch is announced through onQueuedDelivered.
@@ -203,7 +221,8 @@ class InlineEventQueueTest {
         assertFalse(announced)
     }
 
-    // Verifies that a persisted event survives a not-ready SDK without spending attempts and is delivered by a later flush.
+    // Verifies that a persisted event survives a not-ready SDK without spending attempts and is
+    // delivered by a later flush.
     @Test
     fun testNotReadySdkKeepsPersistedEventWithoutSpendingAttempts() {
         val file = java.io.File(folder.root, "inline-events.json")
@@ -226,7 +245,9 @@ class InlineEventQueueTest {
         assertEquals(listOf("e1"), announced)
     }
 
-    // Verifies that an event refused while server communication is blocked stays in the persistent queue without spending attempts and is delivered once communication is allowed, also after a relaunch.
+    // Verifies that an event refused while server communication is blocked stays in the persistent
+    // queue without spending attempts and is delivered once communication is allowed, also after a
+    // relaunch.
     @Test
     fun testBlockedCommunicationKeepsEventUntilAllowed() {
         val file = java.io.File(folder.root, "inline-events.json")
@@ -249,7 +270,8 @@ class InlineEventQueueTest {
         assertEquals(6, sender.sent.size)
     }
 
-    // Verifies that blocked events do not wake the queue up: they wait for an outside flush, and a flush pass refused for every entry rewrites no file.
+    // Verifies that blocked events do not wake the queue up: they wait for an outside flush, and a
+    // flush pass refused for every entry rewrites no file.
     @Test
     fun testBlockedEventsWaitForOutsideFlushWithoutPolling() {
         val queue = queue()
@@ -275,7 +297,8 @@ class InlineEventQueueTest {
         assertEquals(emptyList<String>(), queuedIds())
     }
 
-    // Verifies that a bare not-initialised failure still holds the event for 25 s, while a blocked one next to it is not retried by that timer.
+    // Verifies that a bare not-initialised failure still holds the event for 25 s, while a blocked
+    // one next to it is not retried by that timer.
     @Test
     fun testNotReadyHoldTimerDoesNotRetryBlockedEvents() {
         val queue = queue()
@@ -289,7 +312,8 @@ class InlineEventQueueTest {
         assertEquals(listOf("blocked", "early", "early"), sender.sent.map { it.first })
     }
 
-    // Verifies that removing device data deletes the queued events from memory and file, and an event blocked because the device was removed is dropped, not held.
+    // Verifies that removing device data deletes the queued events from memory and file, and an
+    // event blocked because the device was removed is dropped, not held.
     @Test
     fun testDeviceDataRemovalDeletesQueuedEvents() {
         val queue = queue()

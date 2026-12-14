@@ -6,6 +6,8 @@ import com.pushwoosh.inline.internal.htmlBanner
 import com.pushwoosh.inline.internal.model.InlineBanner
 import com.pushwoosh.inline.internal.nativeBanner
 import com.pushwoosh.inline.internal.parser.InlineParser
+import java.io.File
+import java.util.concurrent.Executor
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,15 +21,12 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.LooperMode
-import java.io.File
-import java.util.concurrent.Executor
 
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.LEGACY)
 class InlineStoreTest {
 
-    @get:Rule
-    val folder = TemporaryFolder()
+    @get:Rule val folder = TemporaryFolder()
 
     private lateinit var file: File
     private lateinit var clock: FakeClock
@@ -47,19 +46,23 @@ class InlineStoreTest {
             load(owner)
         }
 
-    private fun slots(vararg entries: Pair<String, Any?>): JSONObject = JSONObject().apply {
-        for ((slotId, banner) in entries) put(slotId, banner ?: JSONObject.NULL)
-    }
+    private fun slots(vararg entries: Pair<String, Any?>): JSONObject =
+        JSONObject().apply {
+            for ((slotId, banner) in entries) put(slotId, banner ?: JSONObject.NULL)
+        }
 
-    private fun testBanner(id: String, version: Int = 1): JSONObject = nativeBanner(id, version) { put("test", true) }
+    private fun testBanner(id: String, version: Int = 1): JSONObject =
+        nativeBanner(id, version) { put("test", true) }
 
     // Verifies that apply fills answered slots and empties requested slots without a banner.
     @Test
     fun testApplyPutsBannersAndEmptiesSlotsWithout() {
         val store = newStore()
-        store.apply(listOf("a", "b"), slots("a" to nativeBanner("b1"), "b" to htmlBanner("h1")), OWNER)
+        store.apply(
+            listOf("a", "b"), slots("a" to nativeBanner("b1"), "b" to htmlBanner("h1")), OWNER)
 
-        val applied = store.apply(listOf("a", "b", "c"), slots("a" to nativeBanner("b2"), "b" to null), OWNER)
+        val applied =
+            store.apply(listOf("a", "b", "c"), slots("a" to nativeBanner("b2"), "b" to null), OWNER)
 
         assertTrue(applied)
         assertEquals("b2", store.banner("a")?.bannerId)
@@ -68,7 +71,8 @@ class InlineStoreTest {
         assertEquals(listOf("a" to "b1", "b" to "h1", "a" to "b2", "b" to null), changes)
     }
 
-    // Verifies that the same banner id with version <= stored is not a change (no onChange, no subscriber call).
+    // Verifies that the same banner id with version <= stored is not a change (no onChange, no
+    // subscriber call).
     @Test
     fun testRepeatedBannerIsNotAChange() {
         val store = newStore()
@@ -89,7 +93,8 @@ class InlineStoreTest {
         assertEquals(listOf("a" to "b1"), changes)
     }
 
-    // Verifies that a dismissed banner does not come back at the same version, comes back at a higher one, and returns after its expireDate passes.
+    // Verifies that a dismissed banner does not come back at the same version, comes back at a
+    // higher one, and returns after its expireDate passes.
     @Test
     fun testClosedBannerDoesNotComeBack() {
         val store = newStore()
@@ -103,18 +108,28 @@ class InlineStoreTest {
         assertEquals(3, store.banner("a")?.version)
 
         val nowSec = clock.nowMillis / 1000
-        store.apply(listOf("e"), slots("e" to nativeBanner("x1") { put("expireDate", nowSec + 100) }), OWNER)
+        store.apply(
+            listOf("e"),
+            slots("e" to nativeBanner("x1") { put("expireDate", nowSec + 100) }),
+            OWNER)
         store.dismiss("e")
         clock.nowMillis += 100_000
-        store.apply(listOf("e"), slots("e" to nativeBanner("x1") { put("expireDate", nowSec + 200) }), OWNER)
+        store.apply(
+            listOf("e"),
+            slots("e" to nativeBanner("x1") { put("expireDate", nowSec + 200) }),
+            OWNER)
         assertEquals("x1", store.banner("e")?.bannerId)
     }
 
-    // Verifies that banners, dismissals, reported versions and known slots survive a new InlineStore on the same file.
+    // Verifies that banners, dismissals, reported versions and known slots survive a new
+    // InlineStore on the same file.
     @Test
     fun testStateSurvivesRelaunch() {
         val first = newStore()
-        first.apply(listOf("a", "d"), slots("a" to nativeBanner("b1", version = 2), "d" to htmlBanner("h1")), OWNER)
+        first.apply(
+            listOf("a", "d"),
+            slots("a" to nativeBanner("b1", version = 2), "d" to htmlBanner("h1")),
+            OWNER)
         first.dismiss("d")
         assertTrue(first.markReported(first.banner("a")!!))
         first.rememberSlots(listOf("a", "d"))
@@ -144,11 +159,13 @@ class InlineStoreTest {
         assertTrue(changes.isEmpty())
     }
 
-    // Verifies that an expired banner is not loaded and a live one collapses when the expiry timer fires.
+    // Verifies that an expired banner is not loaded and a live one collapses when the expiry timer
+    // fires.
     @Test
     fun testExpiredBannerIsDroppedOnLoadAndByTimer() {
         val store = newStore()
-        store.apply(listOf("a"), slots("a" to nativeBanner("b1") { put("expireDate", 1010L) }), OWNER)
+        store.apply(
+            listOf("a"), slots("a" to nativeBanner("b1") { put("expireDate", 1010L) }), OWNER)
         val seen = mutableListOf<String?>()
         store.subscribe("a") { seen += it?.bannerId }
 
@@ -162,22 +179,32 @@ class InlineStoreTest {
 
         clock.nowMillis = 1_000_000L
         file.writeText(
-            JSONObject().put("owner", OWNER).put(
-                "banners",
-                JSONObject().put(
-                    "a",
-                    JSONObject().put("banner", nativeBanner("old") { put("expireDate", 999L) }).put("receivedAt", 900L),
-                ),
-            ).toString(),
+            JSONObject()
+                .put("owner", OWNER)
+                .put(
+                    "banners",
+                    JSONObject()
+                        .put(
+                            "a",
+                            JSONObject()
+                                .put("banner", nativeBanner("old") { put("expireDate", 999L) })
+                                .put("receivedAt", 900L),
+                        ),
+                )
+                .toString(),
         )
         assertNull(newStore().banner("a"))
     }
 
-    // Verifies that an expireDate at the int64 limit keeps the banner shown with one future expiry check instead of a busy loop.
+    // Verifies that an expireDate at the int64 limit keeps the banner shown with one future expiry
+    // check instead of a busy loop.
     @Test
     fun testFarExpireDateDoesNotSpin() {
         val store = newStore()
-        store.apply(listOf("a"), slots("a" to nativeBanner("b1") { put("expireDate", Long.MAX_VALUE) }), OWNER)
+        store.apply(
+            listOf("a"),
+            slots("a" to nativeBanner("b1") { put("expireDate", Long.MAX_VALUE) }),
+            OWNER)
 
         assertEquals("b1", store.banner("a")?.bannerId)
         assertEquals(1, scheduler.pendingCount)
@@ -197,7 +224,8 @@ class InlineStoreTest {
         store.apply(listOf("a"), slots("a" to nativeBanner("b1")), OWNER)
         changes.clear()
 
-        val applied = store.apply(listOf("a", "b"), slots("a" to null, "b" to nativeBanner("b2")), "u2|A")
+        val applied =
+            store.apply(listOf("a", "b"), slots("a" to null, "b" to nativeBanner("b2")), "u2|A")
 
         assertFalse(applied)
         assertEquals("b1", store.banner("a")?.bannerId)
@@ -205,7 +233,8 @@ class InlineStoreTest {
         assertTrue(changes.isEmpty())
     }
 
-    // Verifies that a test banner covers the live one, survives an empty answer, is not persisted, and dismissing it uncovers the live one.
+    // Verifies that a test banner covers the live one, survives an empty answer, is not persisted,
+    // and dismissing it uncovers the live one.
     @Test
     fun testTestBannerCoversLiveBannerInMemoryOnly() {
         val store = newStore()
@@ -265,7 +294,8 @@ class InlineStoreTest {
         assertFalse(store.markReported(nativeBannerOf("b9")))
     }
 
-    // Verifies that previousUserId is the cache user while the owner differs in the same app, and null across app codes.
+    // Verifies that previousUserId is the cache user while the owner differs in the same app, and
+    // null across app codes.
     @Test
     fun testPreviousUserIdOnlyWithinSameApp() {
         val store = newStore()
@@ -281,7 +311,8 @@ class InlineStoreTest {
         assertNull(store.previousUserId("u2|A"))
     }
 
-    // Verifies that syncing to an owner of another app code empties shown slots for subscribers and the listener.
+    // Verifies that syncing to an owner of another app code empties shown slots for subscribers and
+    // the listener.
     @Test
     fun testSyncOwnerAcrossAppCodesNotifiesClearedSlots() {
         val store = newStore()
@@ -296,21 +327,25 @@ class InlineStoreTest {
         assertEquals(listOf<Pair<String, String?>>("a" to null), changes)
     }
 
-    // Verifies that dismissing a banner that expired before the timer fired neither returns nor records it.
+    // Verifies that dismissing a banner that expired before the timer fired neither returns nor
+    // records it.
     @Test
     fun testDismissOfExpiredBannerIsIgnored() {
         val store = newStore()
-        store.apply(listOf("a"), slots("a" to nativeBanner("b1") { put("expireDate", 1010L) }), OWNER)
+        store.apply(
+            listOf("a"), slots("a" to nativeBanner("b1") { put("expireDate", 1010L) }), OWNER)
         clock.nowMillis = 1_010_000L
 
         assertNull(store.dismiss("a"))
 
         clock.nowMillis = 1_000_000L
-        store.apply(listOf("a"), slots("a" to nativeBanner("b1") { put("expireDate", 2000L) }), OWNER)
+        store.apply(
+            listOf("a"), slots("a" to nativeBanner("b1") { put("expireDate", 2000L) }), OWNER)
         assertEquals("b1", store.banner("a")?.bannerId)
     }
 
-    // Verifies that a truncated cache file starts the store empty and the next save overwrites it with a valid file.
+    // Verifies that a truncated cache file starts the store empty and the next save overwrites it
+    // with a valid file.
     @Test
     fun testCorruptCacheFileStartsEmptyAndIsOverwritten() {
         file.parentFile!!.mkdirs()

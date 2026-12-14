@@ -60,7 +60,6 @@ class InboxPresenter(inboxView: InboxView) : BasePresenter() {
             implementState()
         }
 
-
     override fun onCreate(bundle: Bundle?) {
         super.onCreate(bundle)
         subscription = InboxRepository.subscribeToEvent()
@@ -91,10 +90,15 @@ class InboxPresenter(inboxView: InboxView) : BasePresenter() {
         val localInboxEvent = inboxEvent
         when (localInboxEvent) {
             is InboxEvent.OnCreate -> loadInboxMessages()
-            is InboxEvent.Loading -> if (!swipeToRefresh) inboxViewRef.get()?.showTotalProgress() else inboxViewRef.get()?.showSwipeRefreshProgress()
+            is InboxEvent.Loading ->
+                if (!swipeToRefresh) inboxViewRef.get()?.showTotalProgress()
+                else inboxViewRef.get()?.showSwipeRefreshProgress()
             is InboxEvent.FinishLoading -> inboxViewRef.get()?.hideProgress()
             is InboxEvent.FailedLoading -> {
-                inboxViewRef.get()?.failedLoadingInboxList(UserError(message = PushwooshInboxStyle.listErrorMessage))
+                inboxViewRef
+                    .get()
+                    ?.failedLoadingInboxList(
+                        UserError(message = PushwooshInboxStyle.listErrorMessage))
                 swipeToRefresh = false
             }
             is InboxEvent.SuccessLoadingCache -> {
@@ -117,14 +121,13 @@ class InboxPresenter(inboxView: InboxView) : BasePresenter() {
                 messageList.removeAll(localInboxEvent.deleted)
                 messageList.addAll(localInboxEvent.addedInboxMessages)
 
-                localInboxEvent.updatedInboxMessages
-                        .forEach {
-                            if (messageList.contains(it)) {
-                                messageList[messageList.indexOf(it)] = it
-                            } else {
-                                messageList.add(it)
-                            }
-                        }
+                localInboxEvent.updatedInboxMessages.forEach {
+                    if (messageList.contains(it)) {
+                        messageList[messageList.indexOf(it)] = it
+                    } else {
+                        messageList.add(it)
+                    }
+                }
 
                 showList()
             }
@@ -141,7 +144,8 @@ class InboxPresenter(inboxView: InboxView) : BasePresenter() {
             messageList.addAll(messages)
             showList()
         } else {
-            // Nothing cached is not an empty Inbox yet: the screen waits for the load instead of claiming it.
+            // Nothing cached is not an empty Inbox yet: the screen waits for the load instead of
+            // claiming it.
             swipeToRefresh = false
             inboxViewRef.get()?.showTotalProgress()
         }
@@ -150,9 +154,11 @@ class InboxPresenter(inboxView: InboxView) : BasePresenter() {
     }
 
     private fun showList() {
-        Collections.sort(messageList, { i1, i2 ->
-            return@sort i2.compareTo(i1)
-        })
+        Collections.sort(
+            messageList,
+            { i1, i2 ->
+                return@sort i2.compareTo(i1)
+            })
 
         inboxViewRef.get()?.showList(messageList)
     }
@@ -186,9 +192,14 @@ class InboxPresenter(inboxView: InboxView) : BasePresenter() {
 
 interface InboxView : Lifecycle {
     fun showSwipeRefreshProgress()
+
     fun showTotalProgress()
+
     fun hideProgress()
+
     fun failedLoadingInboxList(userError: UserError)
+
     fun showList(inboxList: Collection<InboxMessage>)
+
     fun showEmptyView()
 }
