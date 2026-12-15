@@ -23,3 +23,11 @@
     public *;
     protected *;
 }
+
+# Test seam for tools/r8-consumer-test.bash: without the members the SDK's own R8 inlines
+# the read and the save into the tracker and the app-side check has nothing to call.
+-keep class com.pushwoosh.location.storage.GeoZoneStorage {
+    public <init>(com.pushwoosh.internal.platform.prefs.PrefsProvider);
+    public void saveGeoZones(java.util.Collection);
+    public java.util.Collection getGeoZones();
+}

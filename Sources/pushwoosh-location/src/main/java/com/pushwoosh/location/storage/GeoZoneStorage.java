@@ -30,12 +30,19 @@ import android.content.SharedPreferences;
 
 import com.pushwoosh.internal.platform.prefs.PrefsProvider;
 import com.pushwoosh.internal.preference.PreferenceArrayListValue;
+import com.pushwoosh.internal.utils.PWLog;
 import com.pushwoosh.location.data.GeoZone;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 
 /**
- * Used for {@link com.pushwoosh.location.geofence.GeofenceTracker} cache
+ * Used for {@link com.pushwoosh.location.geofence.GeofenceTracker} cache.
+ * <p>
+ * Geozones returned by {@link #getGeoZones()} are equal to the saved ones but are not the same
+ * instances, and are always the base {@link GeoZone} class. A saved geozone can be absent from the
+ * result when its cached entry is null, has no name or no positive radius.
  */
 public class GeoZoneStorage {
     private static final String TAG = "GeoZoneStorage";
@@ -53,6 +60,18 @@ public class GeoZoneStorage {
     }
 
     public Collection<GeoZone> getGeoZones() {
-        return geoZonesPrefs.get();
+        List<GeoZone> restored = new ArrayList<>();
+        for (GeoZone stored : geoZonesPrefs.get()) {
+            if (stored == null || stored.getName() == null || stored.getRange() <= 0) {
+                PWLog.info(
+                        TAG,
+                        "Skipped a cached geozone that is null or has no name or radius: "
+                                + (stored == null ? null : stored.getName()));
+                continue;
+            }
+            restored.add(new GeoZone(
+                    stored.getName(), stored.getLat(), stored.getLng(), stored.getRange(), stored.getDistance()));
+        }
+        return restored;
     }
 }

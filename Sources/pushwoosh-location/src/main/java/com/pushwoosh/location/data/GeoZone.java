@@ -61,8 +61,6 @@ public class GeoZone implements Comparable<GeoZone>, Serializable {
     private long mRange;
     private long mDistance;
 
-    private transient Location location;
-
     public GeoZone(JSONObject zone) throws JSONException {
         this(
                 zone.getString(NAME),
@@ -89,7 +87,6 @@ public class GeoZone implements Comparable<GeoZone>, Serializable {
         this.lng = location.getLongitude();
         mRange = range;
         mDistance = distance;
-        this.location = location;
         generateId();
     }
 
@@ -101,14 +98,6 @@ public class GeoZone implements Comparable<GeoZone>, Serializable {
         Location location = new Location("");
         location.setLatitude(lat);
         location.setLongitude(lng);
-        return location;
-    }
-
-    @NonNull private Location getLocation() {
-        if (location == null) {
-            location = locationOf(lat, lng);
-        }
-
         return location;
     }
 
@@ -179,14 +168,14 @@ public class GeoZone implements Comparable<GeoZone>, Serializable {
             return true;
         }
 
-        return mRange > getLocation().distanceTo(location);
+        return mRange > locationOf(lat, lng).distanceTo(location);
     }
 
     public int distanceTo(Location location) {
         if (location == null) {
             return 0;
         }
-        return (int) getLocation().distanceTo(location);
+        return (int) locationOf(lat, lng).distanceTo(location);
     }
 
     @Override
