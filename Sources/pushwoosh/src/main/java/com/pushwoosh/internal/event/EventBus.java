@@ -24,6 +24,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class EventBus {
     private static final String TAG = "EventBus";
 
+    // Keyed by runtime class: relies on the consumer rule in proguard/consumer.txt that keeps Event classes unmerged.
     private static final ConcurrentHashMap<Class<? extends Event>, List<EventListener<?>>> SUBSCRIBERS_MAP =
             new ConcurrentHashMap<>();
 

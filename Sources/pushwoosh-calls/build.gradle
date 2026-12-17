@@ -46,7 +46,7 @@ dependencies {
     implementation libs.material
     testImplementation libs.junit
     testImplementation "org.mockito:mockito-core:${mockito}"
-    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation "org.robolectric:robolectric:${robolectric}"
     androidTestImplementation libs.ext.junit
     androidTestImplementation libs.espresso.core
 }

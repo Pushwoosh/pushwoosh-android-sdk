@@ -60,10 +60,10 @@ import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import mockwebserver3.MockResponse;
+import mockwebserver3.MockWebServer;
+import mockwebserver3.RecordedRequest;
 import okhttp3.HttpUrl;
-import okhttp3.mockwebserver.MockResponse;
-import okhttp3.mockwebserver.MockWebServer;
-import okhttp3.mockwebserver.RecordedRequest;
 import okio.Buffer;
 import okio.Okio;
 
@@ -102,15 +102,15 @@ public class FileUtilsTest {
 
     @Test
     public void downloadFile() throws Exception {
-        MockWebServer server = enableMockServerForTestDownload();
-
-        HttpUrl baseUrl = server.url("/");
-        String requestUrl = baseUrl.url().toString();
         File destFile = new File(TEST_FOLDER + "/destFile.zip");
-        FileUtils.downloadFile(requestUrl, destFile);
+        try (MockWebServer server = enableMockServerForTestDownload()) {
+            HttpUrl baseUrl = server.url("/");
+            String requestUrl = baseUrl.url().toString();
+            FileUtils.downloadFile(requestUrl, destFile);
 
-        RecordedRequest request = server.takeRequest();
-        assertThat(request.getPath(), is(equalTo("/")));
+            RecordedRequest request = server.takeRequest();
+            assertThat(request.getTarget(), is(equalTo("/")));
+        }
         Assert.assertTrue(destFile.exists());
         String md5SoureFile = FileUtils.getMd5Hash(new File(TEST_FOLDER + "/sourceFile.zip"));
         String md5DestFile = FileUtils.getMd5Hash(new File(TEST_FOLDER + "/destFile.zip"));
@@ -146,11 +146,15 @@ public class FileUtilsTest {
             Buffer delayedBody = new Buffer();
             delayedBody.writeAll(Okio.source(new File(TEST_FOLDER + "/sourceFile.zip")));
             // finite delay > readTimeoutMs: the client times out, the server thread does not hang
-            server.enqueue(new MockResponse().setBody(delayedBody).setBodyDelay(2, TimeUnit.SECONDS));
+            server.enqueue(new MockResponse.Builder()
+                    .body(delayedBody)
+                    .bodyDelay(2, TimeUnit.SECONDS)
+                    .build());
 
             Buffer normalBody = new Buffer();
             normalBody.writeAll(Okio.source(new File(TEST_FOLDER + "/sourceFile.zip")));
-            server.enqueue(new MockResponse().setBody(normalBody));
+            server.enqueue(new MockResponse.Builder().body(normalBody).build());
+            server.start();
 
             File destFile = new File(TEST_FOLDER + "/destFile.zip");
             File result = FileUtils.downloadFile(server.url("/").toString(), destFile);
@@ -160,7 +164,7 @@ public class FileUtilsTest {
                     FileUtils.getMd5Hash(new File(TEST_FOLDER + "/sourceFile.zip")), FileUtils.getMd5Hash(destFile));
             Assert.assertEquals(2, server.getRequestCount());
         } finally {
-            server.shutdown();
+            server.close();
         }
     }
 
@@ -220,7 +224,8 @@ public class FileUtilsTest {
         server.setBodyLimit(0);
         Buffer buffer = new Buffer();
         buffer.writeAll(Okio.source(new File(TEST_FOLDER + "/sourceFile.zip")));
-        server.enqueue(new MockResponse().setBody(buffer));
+        server.enqueue(new MockResponse.Builder().body(buffer).build());
+        server.start();
         return server;
     }
 

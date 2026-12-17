@@ -40,7 +40,7 @@ import java.lang.reflect.Field;
 import java.util.Map;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(manifest = Config.DEFAULT_PACKAGE_NAME, sdk = Build.VERSION_CODES.M)
+@Config(manifest = Config.NONE, sdk = Build.VERSION_CODES.M)
 public class InAppConfigTest {
     private InAppFolderProvider mockFolderProvider;
     private File mockConfigFile;

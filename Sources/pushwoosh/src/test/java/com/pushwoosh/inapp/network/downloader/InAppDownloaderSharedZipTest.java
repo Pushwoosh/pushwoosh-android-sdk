@@ -50,11 +50,11 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-import okhttp3.mockwebserver.Dispatcher;
-import okhttp3.mockwebserver.MockResponse;
-import okhttp3.mockwebserver.MockWebServer;
-import okhttp3.mockwebserver.RecordedRequest;
-import okhttp3.mockwebserver.SocketPolicy;
+import mockwebserver3.Dispatcher;
+import mockwebserver3.MockResponse;
+import mockwebserver3.MockWebServer;
+import mockwebserver3.RecordedRequest;
+import mockwebserver3.SocketEffect;
 import okio.Buffer;
 
 @RunWith(RobolectricTestRunner.class)
@@ -104,12 +104,14 @@ public class InAppDownloaderSharedZipTest {
         server.setDispatcher(new Dispatcher() {
             @Override
             public MockResponse dispatch(RecordedRequest request) throws InterruptedException {
-                String path = request.getPath();
+                String path = request.getTarget();
                 int query = path.indexOf('?');
                 String bare = query < 0 ? path : path.substring(0, query);
                 requestsByPath.merge(bare, 1, Integer::sum);
                 Behavior behavior = behaviors.get(bare);
-                return behavior != null ? behavior.respond() : new MockResponse().setResponseCode(404);
+                return behavior != null
+                        ? behavior.respond()
+                        : new MockResponse.Builder().code(404).build();
             }
         });
         server.start();
@@ -117,7 +119,7 @@ public class InAppDownloaderSharedZipTest {
 
     @After
     public void tearDown() throws Exception {
-        server.shutdown();
+        server.close();
     }
 
     // Verifies that three codes sharing one archive hash cause one request and get the full content each.
@@ -274,9 +276,9 @@ public class InAppDownloaderSharedZipTest {
         behaviors.put("/z1.zip", () -> {
             requested.countDown();
             if (!release.await(10, TimeUnit.SECONDS)) {
-                return new MockResponse().setResponseCode(500);
+                return new MockResponse.Builder().code(500).build();
             }
-            return new MockResponse().setBody(new Buffer().write(z1));
+            return new MockResponse.Builder().body(new Buffer().write(z1)).build();
         });
 
         AtomicReference<DownloadResult> resultA = new AtomicReference<>();
@@ -360,11 +362,13 @@ public class InAppDownloaderSharedZipTest {
     public void cacheClean_afterInterruptedDownload() throws Exception {
         behaviors.put(
                 "/cut.zip",
-                () -> new MockResponse()
-                        .setBody(new Buffer().write(z1))
-                        .setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY));
+                () -> new MockResponse.Builder()
+                        .body(new Buffer().write(z1))
+                        .onResponseBody(new SocketEffect.CloseSocket())
+                        .build());
 
         assertEquals(1, deploy(res("A", "/cut.zip", "1", 1L, h1)).getFailed().size());
+        assertNotNull("the download never reached the server", requestsByPath.get("/cut.zip"));
 
         assertNoCachedArchives();
     }
@@ -476,7 +480,9 @@ public class InAppDownloaderSharedZipTest {
     }
 
     private void serve(String path, byte[] body) {
-        behaviors.put(path, () -> new MockResponse().setBody(new Buffer().write(body)));
+        behaviors.put(
+                path,
+                () -> new MockResponse.Builder().body(new Buffer().write(body)).build());
     }
 
     private DownloadResult deploy(Resource r) {

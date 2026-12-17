@@ -50,7 +50,7 @@ dependencies {
     api project(':pushwoosh')
 
     testImplementation libs.junit
-    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation "org.robolectric:robolectric:${robolectric}"
     testImplementation "org.mockito:mockito-core:${mockito}"
 }
 

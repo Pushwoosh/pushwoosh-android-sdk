@@ -30,17 +30,20 @@ dependencies {
 
     implementation "androidx.annotation:annotation:${support}"
     testImplementation libs.junit
-    testImplementation 'org.robolectric:robolectric:4.16.1'
+    testImplementation "org.robolectric:robolectric:${robolectric}"
     testImplementation "org.mockito:mockito-core:${mockito}"
 }
 
-// Robolectric 4.16.1 requires Java 21 to instantiate the Android SDK 36 sandbox.
+// Robolectric needs Java 21 to instantiate the Android SDK 36 sandbox (@Config(sdk = 36)).
 // The rest of the project compiles with Java 17, so we override the launcher only
 // for the unit-test tasks in this module. Foojay auto-provisions the JDK.
 tasks.withType(Test).configureEach {
     javaLauncher = javaToolchains.launcherFor {
         languageVersion = JavaLanguageVersion.of(21)
     }
+    // Robolectric 4.17 sets up the API 36 sandbox's FileDescriptor through jdk.internal.access.SharedSecrets,
+    // which Java 21 does not export to the classpath.
+    jvmArgs '--add-exports=java.base/jdk.internal.access=ALL-UNNAMED'
 }
 
 // Custom Javadoc generation for Maven publication

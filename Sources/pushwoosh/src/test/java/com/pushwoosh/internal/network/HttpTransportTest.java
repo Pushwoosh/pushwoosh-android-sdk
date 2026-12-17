@@ -26,9 +26,9 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
-import okhttp3.mockwebserver.MockResponse;
-import okhttp3.mockwebserver.MockWebServer;
-import okhttp3.mockwebserver.RecordedRequest;
+import mockwebserver3.MockResponse;
+import mockwebserver3.MockWebServer;
+import mockwebserver3.RecordedRequest;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest = "AndroidManifest.xml")
@@ -56,7 +56,7 @@ public class HttpTransportTest {
 
     @After
     public void tearDown() throws Exception {
-        server.shutdown();
+        server.close();
     }
 
     private static JSONObject payload(String value) throws Exception {
@@ -70,7 +70,7 @@ public class HttpTransportTest {
     // The URL on the wire is endpointUrl + methodName, and the verb is always POST.
     @Test(timeout = TIMEOUT_TEST)
     public void makeRequest_composesUrlFromEndpointAndMethod_andPostsPayload() throws Exception {
-        server.enqueue(new MockResponse().setBody("{\"status_code\":200}"));
+        server.enqueue(new MockResponse.Builder().body("{\"status_code\":200}").build());
         JSONObject data = payload("value");
 
         HttpResponse response = post(data);
@@ -78,14 +78,14 @@ public class HttpTransportTest {
         assertEquals(200, response.statusCode);
         RecordedRequest rec = server.takeRequest();
         assertEquals("POST", rec.getMethod());
-        assertEquals("/" + METHOD, rec.getPath());
-        assertEquals(data.toString(), rec.getBody().readUtf8());
+        assertEquals("/" + METHOD, rec.getTarget());
+        assertEquals(data.toString(), rec.getBody().utf8());
     }
 
     // Caller headers are copied verbatim; Content-Type and Authorization are added by the transport.
     @Test(timeout = TIMEOUT_TEST)
     public void makeRequest_sendsCustomHeadersContentTypeAndAuthorization() throws Exception {
-        server.enqueue(new MockResponse().setBody("{\"status_code\":200}"));
+        server.enqueue(new MockResponse.Builder().body("{\"status_code\":200}").build());
         Map<String, String> headers = new HashMap<>();
         headers.put("X-Custom-Auth", "abc123");
         headers.put("X-Tenant", "tenant-42");
@@ -93,11 +93,11 @@ public class HttpTransportTest {
         transport.makeRequest(endpointUrl, payload("v"), METHOD, headers, API_TOKEN);
 
         RecordedRequest rec = server.takeRequest();
-        assertEquals("abc123", rec.getHeader("X-Custom-Auth"));
-        assertEquals("tenant-42", rec.getHeader("X-Tenant"));
-        assertEquals(API_TOKEN, rec.getHeader("Authorization"));
-        assertThat(rec.getHeader("Content-Type"), containsString("application/json"));
-        assertThat(rec.getHeader("Content-Type"), containsString("charset=utf-8"));
+        assertEquals("abc123", rec.getHeaders().get("X-Custom-Auth"));
+        assertEquals("tenant-42", rec.getHeaders().get("X-Tenant"));
+        assertEquals(API_TOKEN, rec.getHeaders().get("Authorization"));
+        assertThat(rec.getHeaders().get("Content-Type"), containsString("application/json"));
+        assertThat(rec.getHeaders().get("Content-Type"), containsString("charset=utf-8"));
     }
 
     // Verifies that the transport's own Content-Type and Authorization win over same-named caller headers.
@@ -105,7 +105,7 @@ public class HttpTransportTest {
     // would ship a reverse proxy customer's credentials to Pushwoosh instead of the API token.
     @Test(timeout = TIMEOUT_TEST)
     public void makeRequest_callerHeadersCollideWithOwnHeaders_transportValuesWin() throws Exception {
-        server.enqueue(new MockResponse().setBody("{\"status_code\":200}"));
+        server.enqueue(new MockResponse.Builder().body("{\"status_code\":200}").build());
         Map<String, String> headers = new HashMap<>();
         headers.put("Authorization", "Basic proxy-secret");
         headers.put("Content-Type", "text/plain");
@@ -113,8 +113,8 @@ public class HttpTransportTest {
         transport.makeRequest(endpointUrl, payload("v"), METHOD, headers, API_TOKEN);
 
         RecordedRequest rec = server.takeRequest();
-        assertEquals(API_TOKEN, rec.getHeader("Authorization"));
-        assertThat(rec.getHeader("Content-Type"), containsString("application/json"));
+        assertEquals(API_TOKEN, rec.getHeaders().get("Authorization"));
+        assertThat(rec.getHeaders().get("Content-Type"), containsString("application/json"));
     }
 
     // payload.getBytes() encodes with the platform default charset, pinned to UTF-8 for the test JVM
@@ -122,17 +122,17 @@ public class HttpTransportTest {
     // multi-byte text survives intact. Subsumes the ASCII case: a wrong Content-Length breaks here too.
     @Test(timeout = TIMEOUT_TEST)
     public void makeRequest_nonAsciiPayload_bytesOnWireMatchDeclaredLength() throws Exception {
-        server.enqueue(new MockResponse().setBody("{\"status_code\":200}"));
+        server.enqueue(new MockResponse.Builder().body("{\"status_code\":200}").build());
         JSONObject data = payload("Héllo wörld");
         String rendered = data.toString();
 
         post(data);
 
         RecordedRequest rec = server.takeRequest();
-        String contentLength = rec.getHeader("Content-Length");
+        String contentLength = rec.getHeaders().get("Content-Length");
         assertThat(contentLength, is(notNullValue()));
         assertEquals(Long.parseLong(contentLength), rec.getBodySize());
-        assertEquals(rendered, rec.getBody().readUtf8());
+        assertEquals(rendered, rec.getBody().utf8());
     }
 
     // The read loop uses a 1024-byte buffer; a longer body must come back whole.
@@ -143,7 +143,7 @@ public class HttpTransportTest {
             filler.append('x');
         }
         String body = "{\"status_code\":200,\"response\":{\"filler\":\"" + filler + "\"}}";
-        server.enqueue(new MockResponse().setBody(body));
+        server.enqueue(new MockResponse.Builder().body(body).build());
 
         HttpResponse response = post(payload("v"));
 
@@ -157,7 +157,7 @@ public class HttpTransportTest {
     @Test(timeout = TIMEOUT_TEST)
     public void makeRequest_chunkedResponse_readsBodyDespiteUnknownContentLength() throws Exception {
         String body = "{\"status_code\":200,\"response\":{\"result\":\"chunked output\"}}";
-        server.enqueue(new MockResponse().setChunkedBody(body, 8));
+        server.enqueue(new MockResponse.Builder().chunkedBody(body, 8).build());
 
         HttpResponse response = post(payload("v"));
 
@@ -175,7 +175,7 @@ public class HttpTransportTest {
             text.append("Héllo wörld");
         }
         String body = "{\"status_code\":200,\"response\":{\"text\":\"" + text + "\"}}";
-        server.enqueue(new MockResponse().setBody(body));
+        server.enqueue(new MockResponse.Builder().body(body).build());
 
         HttpResponse response = post(payload("v"));
 
@@ -194,9 +194,10 @@ public class HttpTransportTest {
 
         for (String[] c : cases) {
             String label = "case " + c[0];
-            server.enqueue(new MockResponse()
-                    .setStatus("HTTP/1.1 " + c[0] + " " + c[1])
-                    .setBody(c[2]));
+            server.enqueue(new MockResponse.Builder()
+                    .status("HTTP/1.1 " + c[0] + " " + c[1])
+                    .body(c[2])
+                    .build());
 
             HttpResponse response = post(payload("v"));
 
@@ -211,7 +212,8 @@ public class HttpTransportTest {
     // the read before anything touches the stream.
     @Test(timeout = TIMEOUT_TEST)
     public void makeRequest_clientErrorWithoutBody_returnsEmptyBody() throws Exception {
-        server.enqueue(new MockResponse().setStatus("HTTP/1.1 404 Not Found"));
+        server.enqueue(
+                new MockResponse.Builder().status("HTTP/1.1 404 Not Found").build());
 
         HttpResponse response = post(payload("v"));
 
@@ -221,7 +223,7 @@ public class HttpTransportTest {
 
     @Test(timeout = TIMEOUT_TEST)
     public void makeRequest_contentLengthZero_returnsEmptyBody() throws Exception {
-        server.enqueue(new MockResponse());
+        server.enqueue(new MockResponse.Builder().build());
 
         HttpResponse response = post(payload("v"));
 

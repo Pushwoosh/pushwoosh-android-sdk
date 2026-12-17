@@ -82,9 +82,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-import okhttp3.mockwebserver.MockResponse;
-import okhttp3.mockwebserver.MockWebServer;
-import okhttp3.mockwebserver.RecordedRequest;
+import mockwebserver3.MockResponse;
+import mockwebserver3.MockWebServer;
+import mockwebserver3.RecordedRequest;
 
 @RunWith(RobolectricTestRunner.class)
 @org.robolectric.annotation.Config(manifest = "AndroidManifest.xml")
@@ -310,7 +310,7 @@ public class PushwooshRequestManagerTest {
             PushwooshRequestManager real =
                     new PushwooshRequestManager(registrationPrefs, allowingCommunication(), false, new HttpTransport());
             real.updateBaseUrl(server.url("/").toString());
-            server.enqueue(new MockResponse().setBody(OK_BODY));
+            server.enqueue(new MockResponse.Builder().body(OK_BODY).build());
             TestRequest testRequest = new TestRequest("testParam", "testResult");
 
             Result<String, NetworkException> result = real.sendRequestSync(testRequest);
@@ -319,8 +319,8 @@ public class PushwooshRequestManagerTest {
             assertThat(result.getData(), is(equalTo("testResult")));
 
             RecordedRequest request = server.takeRequest();
-            assertThat(request.getPath(), is(equalTo("/testMethod")));
-            JSONObject requestParams = new JSONObject(request.getBody().readUtf8()).getJSONObject("request");
+            assertThat(request.getTarget(), is(equalTo("/testMethod")));
+            JSONObject requestParams = new JSONObject(request.getBody().utf8()).getJSONObject("request");
             assertThat(requestParams.getString("param"), is(equalTo("testParam")));
             assertThat(requestParams.getString("application"), is(equalTo(MockConfig.APP_ID)));
             assertThat(requestParams.has("v"), is(true));
@@ -328,7 +328,7 @@ public class PushwooshRequestManagerTest {
             assertThat(requestParams.has("device_type"), is(true));
             JSONAssert.assertEquals(new JSONObject("{\"result\" : \"test output\"}"), testRequest.getResponse(), true);
         } finally {
-            server.shutdown();
+            server.close();
         }
     }
 
