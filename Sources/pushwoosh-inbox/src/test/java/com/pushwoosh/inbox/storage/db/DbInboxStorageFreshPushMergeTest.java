@@ -26,13 +26,13 @@
 
 package com.pushwoosh.inbox.storage.db;
 
+import static com.pushwoosh.inbox.storage.db.InboxTestMessages.message;
+import static com.pushwoosh.inbox.storage.db.InboxTestMessages.nowSeconds;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
-import com.pushwoosh.inbox.data.InboxMessageType;
 import com.pushwoosh.inbox.internal.data.InboxMessageInternal;
 import com.pushwoosh.inbox.internal.data.InboxMessageSource;
-import com.pushwoosh.inbox.internal.data.InboxMessageStatus;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -66,24 +66,6 @@ public class DbInboxStorageFreshPushMergeTest {
     @Before
     public void setUp() {
         storage = new DbInboxStorage(new InboxDbHelper(RuntimeEnvironment.getApplication()));
-    }
-
-    private static InboxMessageInternal message(String id, InboxMessageSource source, long sendDateSeconds) {
-        return new InboxMessageInternal.Builder()
-                .setId(id)
-                .setOrder(sendDateSeconds)
-                .setSendDate(sendDateSeconds)
-                .setExpiredDate(nowSeconds() + TimeUnit.DAYS.toSeconds(14))
-                .setTitle("title-" + id)
-                .setMessage("message-" + id)
-                .setInboxMessageType(InboxMessageType.PLAIN)
-                .setInboxMessageStatus(InboxMessageStatus.DELIVERED)
-                .setSource(source)
-                .build();
-    }
-
-    private static long nowSeconds() {
-        return TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis());
     }
 
     @Test

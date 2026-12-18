@@ -229,7 +229,7 @@ public class InboxMessageInternal implements Serializable, Comparable<InboxMessa
         if (this == o) {
             return true;
         }
-        if (o == null || getClass() != o.getClass()) {
+        if (!(o instanceof InboxMessageInternal)) {
             return false;
         }
 

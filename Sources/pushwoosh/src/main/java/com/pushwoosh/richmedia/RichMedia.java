@@ -118,7 +118,7 @@ public class RichMedia {
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (!(o instanceof RichMedia)) return false;
 
         RichMedia richMedia = (RichMedia) o;
 

@@ -203,7 +203,7 @@ public class Resource implements Serializable, Comparable<Resource> {
         if (this == o) {
             return true;
         }
-        if (o == null || getClass() != o.getClass()) {
+        if (!(o instanceof Resource)) {
             return false;
         }
 

@@ -128,7 +128,7 @@ public class InboxMessageImpl implements InboxMessage {
         if (this == o) {
             return true;
         }
-        if (o == null || getClass() != o.getClass()) {
+        if (!(o instanceof InboxMessageImpl)) {
             return false;
         }
 

@@ -26,13 +26,12 @@
 
 package com.pushwoosh.inbox.storage.db;
 
+import static com.pushwoosh.inbox.storage.db.InboxTestMessages.pushMessage;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import com.pushwoosh.inbox.data.InboxMessageType;
 import com.pushwoosh.inbox.internal.data.InboxMessageInternal;
-import com.pushwoosh.inbox.internal.data.InboxMessageSource;
 import com.pushwoosh.inbox.internal.data.InboxMessageStatus;
 
 import org.junit.Before;
@@ -47,7 +46,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.concurrent.TimeUnit;
 
 /**
  * SDK-997: the status ladder only climbs.
@@ -72,22 +70,7 @@ public class DbInboxStorageStatusLadderTest {
     public void setUp() {
         helper = new InboxDbHelper(RuntimeEnvironment.getApplication());
         storage = new DbInboxStorage(helper);
-        storage.mergeState(Collections.singleton(message(ID)), false);
-    }
-
-    private static InboxMessageInternal message(String id) {
-        long now = TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis());
-        return new InboxMessageInternal.Builder()
-                .setId(id)
-                .setOrder(now)
-                .setSendDate(now)
-                .setExpiredDate(now + TimeUnit.DAYS.toSeconds(14))
-                .setTitle("title")
-                .setMessage("message")
-                .setInboxMessageType(InboxMessageType.PLAIN)
-                .setInboxMessageStatus(InboxMessageStatus.DELIVERED)
-                .setSource(InboxMessageSource.PUSH)
-                .build();
+        storage.mergeState(Collections.singleton(pushMessage(ID)), false);
     }
 
     private InboxMessageStatus storedStatus() {
@@ -170,7 +153,7 @@ public class DbInboxStorageStatusLadderTest {
     @Test
     public void batch_reportsOnlyIdsThatMoved() {
         String opened = "msg-997-opened";
-        storage.mergeState(Collections.singleton(message(opened)), false);
+        storage.mergeState(Collections.singleton(pushMessage(opened)), false);
         storage.updateStatus(opened, InboxMessageStatus.OPEN);
 
         Collection<String> reported =

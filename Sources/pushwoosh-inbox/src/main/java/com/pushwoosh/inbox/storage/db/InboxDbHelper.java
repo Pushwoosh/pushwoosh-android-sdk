@@ -31,7 +31,6 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
-import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -52,7 +51,6 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 public class InboxDbHelper extends SQLiteOpenHelper {
-    private static final String DELIMITER = "', '";
     // Both ends run on the device clock: the FCM mapper drops sent_time, so send_date is the local
     // receive time (InboxPayloadSentTimeTest). Covers server indexing lag, not delivery latency.
     private static final long FRESH_PUSH_GRACE_SECONDS = TimeUnit.MINUTES.toSeconds(1);
@@ -89,7 +87,24 @@ public class InboxDbHelper extends SQLiteOpenHelper {
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {}
 
     void removeItems(Collection<String> ids) {
-        executeSqlRaw(getDeletedRaw(ids));
+        synchronized (mutex) {
+            try {
+                final SQLiteDatabase writableDatabase = getWritableDatabase();
+                try {
+                    writableDatabase.beginTransaction();
+                    try {
+                        deleteByIds(writableDatabase, ids);
+                        writableDatabase.setTransactionSuccessful();
+                    } finally {
+                        writableDatabase.endTransaction();
+                    }
+                } finally {
+                    writableDatabase.close();
+                }
+            } catch (Exception e) {
+                PWLog.error("Problem with db executing", e);
+            }
+        }
     }
 
     Collection<String> changeStatus(Collection<String> ids, InboxMessageStatus status) {
@@ -151,38 +166,6 @@ public class InboxDbHelper extends SQLiteOpenHelper {
         // The ladder only climbs: the guard also stops 5 -> 5, which isLowerStatus lets through.
         String where = InboxTable.Column.ID + " = ? AND " + InboxTable.Column.STATUS + " < " + status.getCode();
         return db.update(InboxTable.NAME, values, where, new String[] {id}) == 1;
-    }
-
-    @Nullable Collection<InboxMessageInternal> getAllActualWithStatus(Collection<InboxMessageStatus> statusList) {
-        String table = InboxTable.NAME;
-        String selection = InboxTable.Column.STATUS + " IN ( "
-                + getCollectionSelectionParams(statusList) + " )" + " AND "
-                + InboxTable.Column.EXPIRED_DATE + " > ?" + TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis());
-
-        String[] selectionArgs = toStringArray(
-                toStringList(statusList), String.valueOf(TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis())));
-        String orderBy = InboxTable.Column.ORDER + " DESC";
-        return query(
-                table,
-                null,
-                selection,
-                selectionArgs,
-                null,
-                null,
-                orderBy,
-                null,
-                new Function<Cursor, Collection<InboxMessageInternal>>() {
-                    @Override
-                    public Collection<InboxMessageInternal> apply(Cursor cursor) {
-                        List<InboxMessageInternal> result = new ArrayList<>();
-                        if (cursor.moveToFirst()) {
-                            do {
-                                result.add(getInboxMessage(cursor));
-                            } while (cursor.moveToNext());
-                        }
-                        return result;
-                    }
-                });
     }
 
     private String getCollectionSelectionParams(Collection collection) {
@@ -381,7 +364,7 @@ public class InboxDbHelper extends SQLiteOpenHelper {
                         mergeResult
                                 .getDeletedItems()
                                 .addAll(selectNotFromList(inboxMessagesIds, db, keepFreshPushRows));
-                        db.execSQL(getDeletedRaw(mergeResult.getDeletedItems()));
+                        deleteByIds(db, mergeResult.getDeletedItems());
                     }
 
                     db.setTransactionSuccessful();
@@ -580,31 +563,13 @@ public class InboxDbHelper extends SQLiteOpenHelper {
         return ordinal;
     }
 
-    private void executeSqlRaw(String row) {
-        synchronized (mutex) {
-            try {
-                final SQLiteDatabase writableDatabase = getWritableDatabase();
-                try {
-                    writableDatabase.beginTransaction();
-                    try {
-                        writableDatabase.execSQL(row);
-                        writableDatabase.setTransactionSuccessful();
-                    } finally {
-                        writableDatabase.endTransaction();
-                    }
-                } finally {
-                    writableDatabase.close();
-                }
-            } catch (Exception e) {
-                PWLog.error("Problem with db executing", e);
+    private static void deleteByIds(@NonNull SQLiteDatabase db, @NonNull Collection<String> ids) {
+        for (String id : ids) {
+            if (id == null) {
+                continue;
             }
+            db.delete(InboxTable.NAME, InboxTable.Column.ID + " = ?", new String[] {id});
         }
-    }
-
-    @NonNull private static String getDeletedRaw(Collection<String> ids) {
-        return "DELETE FROM " + InboxTable.NAME + " WHERE "
-                + InboxTable.Column.ID + " IN ('"
-                + TextUtils.join(DELIMITER, ids) + "')";
     }
 
     public void dropDb() {

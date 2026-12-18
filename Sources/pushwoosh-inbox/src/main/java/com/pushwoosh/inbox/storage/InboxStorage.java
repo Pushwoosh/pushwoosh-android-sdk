@@ -72,13 +72,6 @@ public interface InboxStorage {
 
     @WorkerThread
     @Nullable InboxMessageInternal getActualInboxMessage(String code);
-    /**
-     * Obtain all actual (not expired and not deleted) the list of {@link InboxMessageInternal}
-     *
-     * @return the list of actual {@link InboxMessageInternal}
-     */
-    @WorkerThread
-    @NonNull Collection<InboxMessageInternal> getAllActualMessages();
 
     @WorkerThread
     @NonNull Collection<InboxMessageInternal> getActualMessages(long order, int limit);

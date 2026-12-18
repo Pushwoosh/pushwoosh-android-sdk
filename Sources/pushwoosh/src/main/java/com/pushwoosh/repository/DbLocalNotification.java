@@ -31,7 +31,6 @@ import android.os.Bundle;
 /**
  * Created by aevstefeev on 21/03/2018.
  */
-
 public class DbLocalNotification {
     private int requestId;
     private int notificationId;
@@ -46,7 +45,8 @@ public class DbLocalNotification {
         bundle = new Bundle();
     }
 
-    public DbLocalNotification(int requestId, int notificationId, String notificationTag, long triggerAtMillis, Bundle bundle) {
+    public DbLocalNotification(
+            int requestId, int notificationId, String notificationTag, long triggerAtMillis, Bundle bundle) {
         this.requestId = requestId;
         this.notificationId = notificationId;
         this.notificationTag = notificationTag;
@@ -63,7 +63,7 @@ public class DbLocalNotification {
     }
 
     public DbLocalNotification() {
-        notificationTag ="";
+        notificationTag = "";
         bundle = new Bundle();
     }
 
@@ -111,15 +111,16 @@ public class DbLocalNotification {
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (!(o instanceof DbLocalNotification)) return false;
 
         DbLocalNotification dbLocalNotification = (DbLocalNotification) o;
 
         if (requestId != dbLocalNotification.requestId) return false;
         if (notificationId != dbLocalNotification.notificationId) return false;
         if (triggerAtMillis != dbLocalNotification.triggerAtMillis) return false;
-        if (notificationTag != null ? !notificationTag.equals(dbLocalNotification.notificationTag) : dbLocalNotification.notificationTag != null)
-            return false;
+        if (notificationTag != null
+                ? !notificationTag.equals(dbLocalNotification.notificationTag)
+                : dbLocalNotification.notificationTag != null) return false;
         return bundle != null ? bundle.equals(dbLocalNotification.bundle) : dbLocalNotification.bundle == null;
     }
 

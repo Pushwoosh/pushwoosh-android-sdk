@@ -72,7 +72,7 @@ public final class InboxTabs implements Serializable {
         if (this == o) {
             return true;
         }
-        if (o == null || getClass() != o.getClass()) {
+        if (!(o instanceof InboxTabs)) {
             return false;
         }
         InboxTabs that = (InboxTabs) o;

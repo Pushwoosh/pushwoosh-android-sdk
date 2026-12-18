@@ -26,12 +26,11 @@
 
 package com.pushwoosh.inbox.storage.db;
 
+import static com.pushwoosh.inbox.storage.db.InboxTestMessages.pushMessage;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
-import com.pushwoosh.inbox.data.InboxMessageType;
 import com.pushwoosh.inbox.internal.data.InboxMessageInternal;
-import com.pushwoosh.inbox.internal.data.InboxMessageSource;
 import com.pushwoosh.inbox.internal.data.InboxMessageStatus;
 
 import org.junit.Before;
@@ -74,21 +73,6 @@ public class DbInboxStorageConcurrentStatusTest {
     @Before
     public void setUp() {
         storage = new DbInboxStorage(new InboxDbHelper(RuntimeEnvironment.getApplication()));
-    }
-
-    private static InboxMessageInternal message(String id) {
-        long now = TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis());
-        return new InboxMessageInternal.Builder()
-                .setId(id)
-                .setOrder(now)
-                .setSendDate(now)
-                .setExpiredDate(now + TimeUnit.DAYS.toSeconds(14))
-                .setTitle("title")
-                .setMessage("message")
-                .setInboxMessageType(InboxMessageType.PLAIN)
-                .setInboxMessageStatus(InboxMessageStatus.DELIVERED)
-                .setSource(InboxMessageSource.PUSH)
-                .build();
     }
 
     private InboxMessageStatus storedStatus(String id) {
@@ -137,7 +121,7 @@ public class DbInboxStorageConcurrentStatusTest {
     private void assertSameStatusIsReportedOnce(InboxMessageStatus status) throws Exception {
         for (int round = 0; round < ROUNDS; round++) {
             String id = "msg-1059-" + status.name() + "-" + round;
-            storage.mergeState(Collections.singleton(message(id)), false);
+            storage.mergeState(Collections.singleton(pushMessage(id)), false);
 
             int[] winners = race(id, repeat(status));
 
@@ -164,7 +148,7 @@ public class DbInboxStorageConcurrentStatusTest {
         }
         for (int round = 0; round < ROUNDS; round++) {
             String id = "msg-1059-mixed-" + round;
-            storage.mergeState(Collections.singleton(message(id)), false);
+            storage.mergeState(Collections.singleton(pushMessage(id)), false);
 
             int[] winners = race(id, statuses);
 

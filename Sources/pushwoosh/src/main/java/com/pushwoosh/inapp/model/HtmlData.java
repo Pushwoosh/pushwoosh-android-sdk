@@ -36,57 +36,55 @@ import java.io.Serializable;
  */
 public class HtmlData implements Serializable {
 
-	private static final long serialVersionUID = -4864095466623838402L;
+    private static final long serialVersionUID = -4864095466623838402L;
 
-	private String code;
-	private String url;
-	private String htmlContent;
+    private String code;
+    private String url;
+    private String htmlContent;
 
-	public HtmlData(String code, String url, String htmlContent) {
-		this.code = code;
-		this.url = url;
-		this.htmlContent = htmlContent;
-	}
+    public HtmlData(String code, String url, String htmlContent) {
+        this.code = code;
+        this.url = url;
+        this.htmlContent = htmlContent;
+    }
 
-	public String getCode() {
-		return code;
-	}
+    public String getCode() {
+        return code;
+    }
 
-	public String getUrl() {
-		return url;
-	}
+    public String getUrl() {
+        return url;
+    }
 
-	public String getHtmlContent() {
-		return htmlContent;
-	}
+    public String getHtmlContent() {
+        return htmlContent;
+    }
 
-	@Override
-	public boolean equals(Object o) {
-		if (this == o) {
-			return true;
-		}
-		if (o == null || getClass() != o.getClass()) {
-			return false;
-		}
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof HtmlData)) {
+            return false;
+        }
 
-		HtmlData htmlData = (HtmlData) o;
+        HtmlData htmlData = (HtmlData) o;
 
-		return code != null ? code.equals(htmlData.code) : htmlData.code == null && (url != null ? url.equals(htmlData.url) : htmlData.url == null);
+        return code != null
+                ? code.equals(htmlData.code)
+                : htmlData.code == null && (url != null ? url.equals(htmlData.url) : htmlData.url == null);
+    }
 
-	}
+    @Override
+    public int hashCode() {
+        int result = code != null ? code.hashCode() : 0;
+        result = 31 * result + (url != null ? url.hashCode() : 0);
+        return result;
+    }
 
-	@Override
-	public int hashCode() {
-		int result = code != null ? code.hashCode() : 0;
-		result = 31 * result + (url != null ? url.hashCode() : 0);
-		return result;
-	}
-
-	@Override
-	public String toString() {
-		return "HtmlData{" +
-		       "code='" + code + '\'' +
-		       ", url='" + url + '\'' +
-		       '}';
-	}
+    @Override
+    public String toString() {
+        return "HtmlData{" + "code='" + code + '\'' + ", url='" + url + '\'' + '}';
+    }
 }

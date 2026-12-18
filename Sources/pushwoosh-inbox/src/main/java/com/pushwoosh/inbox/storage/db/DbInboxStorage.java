@@ -72,13 +72,6 @@ public class DbInboxStorage implements InboxStorage {
     }
 
     @NonNull @Override
-    public Collection<InboxMessageInternal> getAllActualMessages() {
-        final Collection<InboxMessageInternal> allActualWithStatus =
-                inboxDbHelper.getAllActualWithStatus(InboxMessageStatus.getActualCodes());
-        return allActualWithStatus == null ? Collections.emptyList() : allActualWithStatus;
-    }
-
-    @NonNull @Override
     public Collection<InboxMessageInternal> getActualMessages(long sortOrder, int limit) {
         final Collection<InboxMessageInternal> allActualWithStatus =
                 inboxDbHelper.getActualMessagesWithStatus(InboxMessageStatus.getActualCodes(), sortOrder, limit);
