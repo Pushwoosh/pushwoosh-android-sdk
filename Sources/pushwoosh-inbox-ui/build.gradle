@@ -71,7 +71,7 @@ dependencies {
     implementation libs.appcompat
     implementation "androidx.recyclerview:recyclerview:${recyclerview}"
     implementation libs.swiperefreshlayout
-    implementation "com.google.android.material:material:${material}"
+    implementation libs.material
 
     implementation "androidx.constraintlayout:constraintlayout:${constraint}"
     implementation "com.github.bumptech.glide:glide:${glide}"

@@ -42,7 +42,6 @@ dependencies {
 
     implementation libs.core.ktx
     implementation libs.appcompat
-    implementation "com.google.android.material:material:${material}"
     implementation "androidx.constraintlayout:constraintlayout:${constraint}"
     implementation "androidx.viewpager2:viewpager2:1.0.0"
     implementation "com.github.bumptech.glide:glide:${glide}"

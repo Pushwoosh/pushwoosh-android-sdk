@@ -17,32 +17,39 @@ navigationFragment = "2.7.7"
 navigationUi = "2.7.7"
 coreKtx = "1.10.1"
 playServicesLocation = "21.0.1"
-pushwooshFirebase = "6.17.9"
+pushwooshFirebase = "6.17.10" # demoapp
 swiperefreshlayout = "1.1.0"
-workRuntime = "2.8.1"
 spotless = "8.10.2"
 pitest = "1.15.0"
 
 [libraries]
-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "activityKtx" }
-firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebaseMessaging" }
-glide = { module = "com.github.bumptech.glide:glide", version.ref = "glide" }
-google-services = { module = "com.google.gms:google-services", version.ref = "googleServices" }
-junit = { group = "junit", name = "junit", version.ref = "junit" }
-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
-androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }
-androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
-material = { group = "com.google.android.material", name = "material", version.ref = "material" }
-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" }
-lifecycle-livedata-ktx = { group = "androidx.lifecycle", name = "lifecycle-livedata-ktx", version.ref = "lifecycleLivedataKtx" }
-lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "lifecycleViewmodelKtx" }
-navigation-fragment = { group = "androidx.navigation", name = "navigation-fragment", version.ref = "navigationFragment" }
-navigation-ui = { group = "androidx.navigation", name = "navigation-ui", version.ref = "navigationUi" }
-play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
-swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version.ref = "swiperefreshlayout" }
-work-runtime = { module = "androidx.work:work-runtime", version.ref = "workRuntime" }
-spotless-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
-pitest-plugin = { module = "info.solidsoft.gradle.pitest:gradle-pitest-plugin", version.ref = "pitest" }
+# Trailing comment: Gradle modules that reference the entry.
+
+# Build tooling: build-logic and root buildscript
+spotless-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" } # build-logic
+pitest-plugin = { module = "info.solidsoft.gradle.pitest:gradle-pitest-plugin", version.ref = "pitest" } # build-logic
+google-services = { module = "com.google.gms:google-services", version.ref = "googleServices" } # root buildscript, demoapp
+
+# SDK modules
+core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" } # pushmart, pushwoosh-calls, pushwoosh-inapp-ui
+activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "activityKtx" } # pushmart, pushwoosh-inbox-ui
+appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" } # demoapp, pushmart, pushwoosh-calls, pushwoosh-inbox-ui
+material = { group = "com.google.android.material", name = "material", version.ref = "material" } # demoapp, pushmart, pushwoosh-calls, pushwoosh-inbox-ui
+swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version.ref = "swiperefreshlayout" } # demoapp, pushwoosh-inbox-ui
+
+# Apps only: demoapp and pushmart
+firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebaseMessaging" } # demoapp, pushmart
+play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" } # demoapp
+glide = { module = "com.github.bumptech.glide:glide", version.ref = "glide" } # demoapp
+constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" } # demoapp, pushmart
+lifecycle-livedata-ktx = { group = "androidx.lifecycle", name = "lifecycle-livedata-ktx", version.ref = "lifecycleLivedataKtx" } # demoapp, pushmart
+lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "lifecycleViewmodelKtx" } # demoapp
+navigation-fragment = { group = "androidx.navigation", name = "navigation-fragment", version.ref = "navigationFragment" } # demoapp, pushmart
+navigation-ui = { group = "androidx.navigation", name = "navigation-ui", version.ref = "navigationUi" } # demoapp, pushmart
+
+# Tests
+junit = { group = "junit", name = "junit", version.ref = "junit" } # demoapp, pushmart, pushwoosh-calls, pushwoosh-inapp-ui, pushwoosh-inbox-ui, pushwoosh-liveupdates
+ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" } # demoapp, pushwoosh-badge, pushwoosh-calls
+espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" } # demoapp, pushwoosh-badge, pushwoosh-calls
+androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" } # demoapp
+androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" } # demoapp

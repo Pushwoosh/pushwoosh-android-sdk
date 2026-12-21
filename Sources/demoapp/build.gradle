@@ -100,7 +100,6 @@ if (!isLocalBuild) {
 
 dependencies {
     implementation libs.google.services
-    implementation libs.play.services.location
     implementation libs.appcompat
     implementation libs.material
     implementation libs.constraintlayout
@@ -109,9 +108,14 @@ dependencies {
     implementation libs.navigation.fragment
     implementation libs.navigation.ui
     implementation libs.firebase.messaging
-    implementation libs.swiperefreshlayout
-    implementation libs.work.runtime
-    implementation libs.glide
+
+    // Only local release AARs lack dependency metadata. Let SDK projects and Maven POMs supply their own dependencies.
+    if (isLocalBuild) {
+        releaseImplementation libs.play.services.location
+        releaseImplementation libs.swiperefreshlayout
+        releaseImplementation "androidx.work:work-runtime:${workManager}"
+        releaseImplementation libs.glide
+    }
 
     // Pushwoosh SDK — auto-switch between project refs and Maven artifacts
     def pwVersion = libs.versions.pushwooshFirebase.get()
