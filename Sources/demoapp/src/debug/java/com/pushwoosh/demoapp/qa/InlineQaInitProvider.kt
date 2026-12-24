@@ -6,12 +6,14 @@ import android.database.Cursor
 import android.net.Uri
 
 /**
- * Debug-only hook that registers [InlineQaReceiver] at process start, so debug sources need no call
- * from DemoApplication and the release build contains no receiver.
+ * Debug-only hook that registers [InlineQaReceiver] and [RichMediaQaReceiver] at process start, so
+ * debug sources need no call from DemoApplication and the release build contains no receivers.
  */
 class InlineQaInitProvider : ContentProvider() {
     override fun onCreate(): Boolean {
-        InlineQaReceiver.register(context!!.applicationContext)
+        val appContext = context!!.applicationContext
+        InlineQaReceiver.register(appContext)
+        RichMediaQaReceiver.register(appContext)
         return true
     }
 

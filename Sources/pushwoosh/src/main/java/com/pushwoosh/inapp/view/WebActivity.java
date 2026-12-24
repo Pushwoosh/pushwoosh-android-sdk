@@ -122,6 +122,8 @@ public abstract class WebActivity extends Activity implements InAppView, SdkScre
             return;
         }
 
+        boolean replacedShownView = resourceWebView != null;
+        Resource attempted = null;
         try {
             boolean isInMultiWindowMode = false;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -132,6 +134,7 @@ public abstract class WebActivity extends Activity implements InAppView, SdkScre
                     PushwooshPlatform.getInstance().getRichMediaController().getRichMediaStyle();
 
             if (isSameResource) {
+                attempted = resource;
                 resourceWebView = new ResourceWebView(this, resource.getLayout(), richMediaStyle, isInMultiWindowMode);
                 resourceWebView.setWebViewClient(new WebClient(this, resource));
                 return;
@@ -149,6 +152,7 @@ public abstract class WebActivity extends Activity implements InAppView, SdkScre
                 finish();
                 return;
             }
+            attempted = resource;
 
             richMediaCode = intent.getStringExtra(RICH_MEDIA_CODE);
             inAppCode = intent.getStringExtra(IN_APP_CODE);
@@ -158,12 +162,20 @@ public abstract class WebActivity extends Activity implements InAppView, SdkScre
             resourceWebView = new ResourceWebView(this, resource.getLayout(), richMediaStyle, isInMultiWindowMode);
             resourceWebView.setWebViewClient(new WebClient(this, resource));
             resourceChanged(resource, sound, mode);
+        } catch (Throwable t) {
+            if (attempted != null) {
+                RichMediaDisplayFailure.report(attempted, t);
+                onDisplayFailed(replacedShownView);
+            }
+            throw t;
         } finally {
             if (resourceWebView != null) {
                 updateWebView(resourceWebView);
             }
         }
     }
+
+    protected void onDisplayFailed(boolean replacedShownView) {}
 
     protected abstract void resourceChanged(Resource resource, String sound, int mode);
 

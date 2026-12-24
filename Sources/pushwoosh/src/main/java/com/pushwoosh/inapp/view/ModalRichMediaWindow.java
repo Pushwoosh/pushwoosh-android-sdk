@@ -217,7 +217,7 @@ public class ModalRichMediaWindow extends PopupWindow
                             "createPopupWindow failed: topActivity or windowToken is null");
                     return;
                 }
-                ModalRichMediaWindow popupWindow = new ModalRichMediaWindow(topActivity, resource);
+                buildWindow(topActivity, resource);
             });
         } else {
             Activity topActivity = PushwooshPlatform.getInstance().getTopActivity();
@@ -229,7 +229,15 @@ public class ModalRichMediaWindow extends PopupWindow
                 return;
             }
             // window itself will be shown later when resource web view is loaded
-            ModalRichMediaWindow popupWindow = new ModalRichMediaWindow(topActivity, resource);
+            buildWindow(topActivity, resource);
+        }
+    }
+
+    private static void buildWindow(Activity topActivity, Resource resource) {
+        try {
+            new ModalRichMediaWindow(topActivity, resource);
+        } catch (Throwable t) {
+            RichMediaDisplayFailure.report(resource, t);
         }
     }
 

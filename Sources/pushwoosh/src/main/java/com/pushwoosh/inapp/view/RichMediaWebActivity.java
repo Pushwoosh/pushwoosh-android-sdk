@@ -185,6 +185,14 @@ public class RichMediaWebActivity extends WebActivity implements OnRichMediaList
     }
 
     @Override
+    protected void onDisplayFailed(boolean replacedShownView) {
+        // On re-delivery a previous view was on screen, so the closing activity still owes an onClose.
+        if (!replacedShownView) {
+            closed = true;
+        }
+    }
+
+    @Override
     protected void updateWebView(@Nullable ResourceWebView resourceWebView) {
         this.resourceWebView = resourceWebView;
         setContentView(resourceWebView);
