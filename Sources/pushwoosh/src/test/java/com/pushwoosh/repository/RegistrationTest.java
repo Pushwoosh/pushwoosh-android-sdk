@@ -37,17 +37,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
-import android.content.Context;
-
-import androidx.work.Configuration;
 import androidx.work.Data;
 import androidx.work.ListenableWorker;
 import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
 import androidx.work.WorkerParameters;
-import androidx.work.testing.SynchronousExecutor;
 import androidx.work.testing.TestDriver;
-import androidx.work.testing.WorkManagerTestInitHelper;
 
 import com.ibm.icu.util.Calendar;
 import com.pushwoosh.RegisterForPushNotificationsResultData;
@@ -114,14 +109,8 @@ public class RegistrationTest {
         platformTestManager.setUp();
         SdkStateProvider.getInstance().setReady();
 
-        Context context = AndroidPlatformModule.getApplicationContext();
-        Configuration workConfig = new Configuration.Builder()
-                .setExecutor(new SynchronousExecutor())
-                .setTaskExecutor(new SynchronousExecutor())
-                .build();
-        WorkManagerTestInitHelper.initializeTestWorkManager(context, workConfig);
-        workManager = WorkManager.getInstance(context);
-        testDriver = WorkManagerTestInitHelper.getTestDriver(context);
+        workManager = platformTestManager.getWorkManager();
+        testDriver = platformTestManager.getTestDriver();
 
         fake = platformTestManager.getRequestManager();
         registrationPrefs = platformTestManager.getRegistrationPrefs();

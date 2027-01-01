@@ -3,7 +3,7 @@
 buildscript {
     ext.kotlin_version = '1.8.22'
     ext.huawei_version = '1.9.1.300'
-    ext.gradle_version = '8.9.1'
+    ext.gradle_version = '8.13.2'
     ext.dokka_version = '2.0.0'
     repositories {
         google()
@@ -42,7 +42,7 @@ allprojects {
 }
 
 subprojects {
-    ext.global_versionName = "6.17.11"
+    ext.global_versionName = "6.17.12"
     ext.global_targetGroupId = "com.pushwoosh"
 
     ext.googlePlayService = "18.4.0"
@@ -66,13 +66,22 @@ subprojects {
 apply from: 'scripts/docs/dokka-html.gradle'
 
 // ============================================
-// Test Logger Configuration
+// Unit tests
 // ============================================
-// Applied to all modules with Test tasks. Default output is silent on success
-// and verbose on failure. Adjust per-run via -Pverbose=true to also print passed
-// tests (useful when you suspect a hung test and want to see progress).
 
 subprojects {
+    tasks.withType(Test).configureEach {
+        if (name == 'testDebugUnitTest') {
+            // Modules run in parallel. Limit each short-lived test JVM to one C1 compiler thread.
+            // With C1 only, Robolectric sandboxes fill the default 48 MB code cache.
+            jvmArgs '-XX:TieredStopAtLevel=1', '-XX:CICompilerCount=1', '-XX:ReservedCodeCacheSize=128m'
+            // Load Mockito and its bytecode tools once per worker. SDK and Android classes stay in each sandbox.
+            systemProperty 'org.robolectric.packagesToNotAcquire', 'org.mockito.,net.bytebuddy.,org.objenesis.'
+        }
+    }
+
+    // Default output is silent on success and verbose on failure. Adjust per-run via
+    // -Pverbose=true to also print passed tests (useful when you suspect a hung test).
     apply plugin: 'com.adarshr.test-logger'
 
     testlogger {

@@ -17,54 +17,53 @@ import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
-import org.mockito.Mock;
 import org.mockito.Mockito;
-import org.mockito.MockitoAnnotations;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest = "AndroidManifest.xml")
 public class RichMediaAnimationTest {
 
-    public static final int PARENT_HEIGHT = 100;
-    public static final int PARENT_WIDTH = 100;
+    private static final int PARENT_HEIGHT = 100;
+    private static final int PARENT_WIDTH = 160;
 
-    @Mock
+    private final List<Animation> animations = new ArrayList<>();
     private View view;
-    @Mock
     private View parent;
-    @Mock
     private Animation.AnimationListener listener;
 
-
-    @Captor
-    ArgumentCaptor<Animation> animationArgumentCaptor;
-
     @Before
-    public void setUp() throws Exception {
-        MockitoAnnotations.initMocks(this);
+    public void setUp() {
+        view = new View(RuntimeEnvironment.getApplication()) {
+            @Override
+            public void startAnimation(Animation animation) {
+                animations.add(animation);
+            }
+        };
+        parent = new View(RuntimeEnvironment.getApplication());
+        parent.layout(0, 0, PARENT_WIDTH, PARENT_HEIGHT);
+        listener = Mockito.mock(Animation.AnimationListener.class);
+    }
 
-        Mockito.when(parent.getHeight()).thenReturn(PARENT_HEIGHT);
-        Mockito.when(parent.getWidth()).thenReturn(PARENT_HEIGHT);
+    private Animation startedAnimation() {
+        Assert.assertEquals(1, animations.size());
+        return animations.get(0);
     }
 
     @Test
     public void openAnimationTopSlideShouldStartTranslateAnimation() {
         RichMediaAnimation richMediaAnimation = new RichMediaAnimationSlideTop();
         richMediaAnimation.openAnimation(view, parent);
-        assertStartTranslateAnimation(0, 0, -PARENT_HEIGHT, 0);
-    }
-
-    private void assertStartTranslateAnimation(float fromXDelta, float toXDelta, float fromYDelta, float toYDelta) {
-        Mockito.verify(view).startAnimation(animationArgumentCaptor.capture());
-        assertTranslateAnimation(fromXDelta, toXDelta, fromYDelta, toYDelta);
+        assertTranslateAnimation(0, 0, -PARENT_HEIGHT, 0);
     }
 
     private void assertTranslateAnimation(float fromXDelta, float toXDelta, float fromYDelta, float toYDelta) {
-        Animation animation = animationArgumentCaptor.getValue();
+        Animation animation = startedAnimation();
         Assert.assertTrue(animation instanceof TranslateAnimation);
 
         float mFromXValue = (float) WhiteboxHelper.getInternalState(animation, "mFromXValue");
@@ -75,29 +74,27 @@ public class RichMediaAnimationTest {
         Assert.assertEquals(toYDelta, mToYValue, 0);
         float mToXValue = (float) WhiteboxHelper.getInternalState(animation, "mToXValue");
         Assert.assertEquals(toXDelta, mToXValue, 0);
-
     }
 
     @Test
     public void openAnimationBottomSlideShouldStartTranslateAnimation() {
         RichMediaAnimation richMediaAnimation = new RichMediaAnimationSlideBottom();
         richMediaAnimation.openAnimation(view, parent);
-        assertStartTranslateAnimation(0, 0, PARENT_HEIGHT, 0);
-
+        assertTranslateAnimation(0, 0, PARENT_HEIGHT, 0);
     }
 
     @Test
     public void openAnimationLeftSlideShouldStartTranslateAnimation() {
         RichMediaAnimation richMediaAnimation = new RichMediaAnimationSlideLeft();
         richMediaAnimation.openAnimation(view, parent);
-        assertStartTranslateAnimation(-PARENT_WIDTH, 0, 0, 0);
+        assertTranslateAnimation(-PARENT_WIDTH, 0, 0, 0);
     }
 
     @Test
     public void openAnimationRightSlideShouldStartTranslateAnimation() {
         RichMediaAnimation richMediaAnimation = new RichMediaAnimationSlideRight();
         richMediaAnimation.openAnimation(view, parent);
-        assertStartTranslateAnimation(PARENT_WIDTH, 0, 0, 0);
+        assertTranslateAnimation(PARENT_WIDTH, 0, 0, 0);
     }
 
     @Test
@@ -106,8 +103,7 @@ public class RichMediaAnimationTest {
 
         richMediaAnimation.openAnimation(view, parent);
 
-        Mockito.verify(view).startAnimation(animationArgumentCaptor.capture());
-        Assert.assertTrue(animationArgumentCaptor.getValue() instanceof AlphaAnimation);
+        Assert.assertTrue(startedAnimation() instanceof AlphaAnimation);
     }
 
     @Test
@@ -116,41 +112,34 @@ public class RichMediaAnimationTest {
 
         richMediaAnimation.closeAnimation(view, parent, listener);
 
-        Mockito.verify(view).startAnimation(animationArgumentCaptor.capture());
-        Assert.assertTrue(animationArgumentCaptor.getValue() instanceof AlphaAnimation);
-    }
-
-    private void assertCloseTranslateAnimation(float fromXDelta, float toXDelta, float fromYDelta, float toYDelta) {
-        Mockito.verify(view).startAnimation(animationArgumentCaptor.capture());
-        assertTranslateAnimation(fromXDelta, toXDelta, fromYDelta, toYDelta);
+        Assert.assertTrue(startedAnimation() instanceof AlphaAnimation);
     }
 
     @Test
     public void closeAnimationTopSlideShouldStartTranslateAnimation() {
         RichMediaAnimation richMediaAnimation = new RichMediaAnimationSlideTop();
         richMediaAnimation.closeAnimation(view, parent, listener);
-        assertCloseTranslateAnimation(0, 0, 0, -PARENT_HEIGHT);
+        assertTranslateAnimation(0, 0, 0, -PARENT_HEIGHT);
     }
 
     @Test
     public void closeAnimationBottomSlideShouldStartTranslateAnimation() {
         RichMediaAnimation richMediaAnimation = new RichMediaAnimationSlideBottom();
         richMediaAnimation.closeAnimation(view, parent, listener);
-        assertCloseTranslateAnimation(0, 0, 0, PARENT_HEIGHT);
+        assertTranslateAnimation(0, 0, 0, PARENT_HEIGHT);
     }
 
     @Test
     public void closeAnimationRightSlideShouldStartTranslateAnimation() {
         RichMediaAnimation richMediaAnimation = new RichMediaAnimationSlideRight();
         richMediaAnimation.closeAnimation(view, parent, listener);
-        assertCloseTranslateAnimation(0, PARENT_WIDTH, 0, 0);
+        assertTranslateAnimation(0, PARENT_WIDTH, 0, 0);
     }
 
     @Test
     public void closeAnimationLeftSlideShouldStartTranslateAnimation() {
         RichMediaAnimation richMediaAnimation = new RichMediaAnimationSlideLeft();
         richMediaAnimation.closeAnimation(view, parent, listener);
-        assertCloseTranslateAnimation(0, -PARENT_WIDTH, 0, 0);
+        assertTranslateAnimation(0, -PARENT_WIDTH, 0, 0);
     }
-
 }

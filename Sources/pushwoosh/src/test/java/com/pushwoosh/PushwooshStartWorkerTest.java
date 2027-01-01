@@ -165,6 +165,9 @@ public class PushwooshStartWorkerTest {
     @After
     public void tearDown() throws Exception {
         pushwooshStartWorker.shutdown();
+        // RepositoryModule.init keeps existing prefs. The next platform would inherit disabled server communication.
+        RepositoryModule.setNotificationPreferences(null);
+        RepositoryModule.setRegistrationPreferences(null);
         SdkStateProvider.getInstance().resetForTesting();
         // drop this class's subscriptions so a later test class does not dispatch events onto closed mocks
         EventBus.clearSubscribersMap();
@@ -197,15 +200,7 @@ public class PushwooshStartWorkerTest {
     }
 
     private void ensureStarted() throws InterruptedException {
-        // setReady() is now posted to main looper, so we need to idle it
-        // to process the pending message in Robolectric's LEGACY mode
-        for (int i = 0; i < 20; i++) {
-            ShadowLooper.idleMainLooper();
-            if (SdkStateProvider.getInstance().isReady()) {
-                break;
-            }
-            Thread.sleep(100);
-        }
+        ShadowLooper.idleMainLooper();
 
         CountDownLatch latch = new CountDownLatch(1);
         SdkStateProvider.getInstance().executeOrQueue(latch::countDown);
@@ -313,8 +308,7 @@ public class PushwooshStartWorkerTest {
         // start initialization but DO NOT send ApplicationIdReadyEvent
         pushwooshStartWorker.onApplicationCreated();
 
-        // wait some time to ensure HWID fetch completes but app code fetch stucks
-        Thread.sleep(1000);
+        Mockito.verify(registrationPrefsMock.hwid()).set("test-hwid-12345");
 
         // SDK should remain in INITIALIZING state because latch waits for 2 countdowns but gets only 1
         assertEquals(
@@ -335,14 +329,7 @@ public class PushwooshStartWorkerTest {
         // verify that sending the missing event unblocks everything
         EventBus.sendEvent(new PushwooshNotificationManager.ApplicationIdReadyEvent());
 
-        // idle main looper to process setReady() posted from background thread
-        for (int i = 0; i < 20; i++) {
-            ShadowLooper.idleMainLooper();
-            if (SdkStateProvider.getInstance().isReady()) {
-                break;
-            }
-            Thread.sleep(100);
-        }
+        ShadowLooper.idleMainLooper();
 
         // now the queued task should execute
         assertTrue("Task should execute after missing event arrives", queuedTaskLatch.await(2, TimeUnit.SECONDS));
@@ -369,8 +356,7 @@ public class PushwooshStartWorkerTest {
         // try to initialize again
         pushwooshStartWorker.onApplicationCreated();
 
-        // give time for possible processing
-        Thread.sleep(500);
+        Mockito.verify(notificationManagerMock, Mockito.times(1)).initialize();
 
         // state should remain READY, repeated initialization is ignored
         assertEquals(
@@ -402,14 +388,7 @@ public class PushwooshStartWorkerTest {
 
         initializeAndRunPushwooshStartWorker();
 
-        // idle main looper to process setReady() posted from background thread
-        for (int i = 0; i < 20; i++) {
-            ShadowLooper.idleMainLooper();
-            if (SdkStateProvider.getInstance().isReady()) {
-                break;
-            }
-            Thread.sleep(100);
-        }
+        ShadowLooper.idleMainLooper();
 
         // Now the queued task should execute when SDK becomes ready
         assertTrue("Queued task should execute after SDK initialization", queuedTaskLatch.await(2, TimeUnit.SECONDS));
@@ -542,22 +521,15 @@ public class PushwooshStartWorkerTest {
         ensureInitializingState();
         initializeAndRunPushwooshStartWorker();
 
-        // wait briefly — SDK should NOT become ready without ReverseProxyReadyEvent
-        Thread.sleep(500);
         ShadowLooper.idleMainLooper();
+        CountDownLatch ready = new CountDownLatch(1);
+        SdkStateProvider.getInstance().executeOrQueue(ready::countDown);
+        assertFalse("SDK ran queued work before proxy configuration", ready.await(500, TimeUnit.MILLISECONDS));
+        ensureInitializingState();
 
-        assertEquals(
-                "SDK must stay INITIALIZING until reverse proxy is configured",
-                SdkStateProvider.SdkState.INITIALIZING,
-                SdkStateProvider.getInstance().getCurrentState());
-        assertFalse(
-                "SDK must not be ready before reverse proxy event",
-                SdkStateProvider.getInstance().isReady());
-
-        // dispatch the missing event — initialization should now complete
-        EventBus.sendEvent(new ReverseProxyReadyEvent());
-
-        ensureStarted();
+        assertTrue("SDK should be waiting for the proxy event", EventBus.sendEvent(new ReverseProxyReadyEvent()));
+        ShadowLooper.idleMainLooper();
+        assertTrue("Proxy configuration should release queued work", ready.await(2, TimeUnit.SECONDS));
         ensureReadyState();
     }
 
@@ -597,11 +569,10 @@ public class PushwooshStartWorkerTest {
 
     // Verifies that initialize() exits early when SDK is already READY without re-running setup.
     @Test
-    public void testInitializeNoOpWhenAlreadyReady() throws InterruptedException {
+    public void testInitializeNoOpWhenAlreadyReady() {
         SdkStateProvider.getInstance().setReady();
 
         pushwooshStartWorker.onApplicationCreated();
-        Thread.sleep(200);
 
         Mockito.verify(pushwooshDefaultEventsMock, Mockito.never()).init();
         Mockito.verify(notificationManagerMock, Mockito.never()).initialize();

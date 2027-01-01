@@ -4,9 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.robolectric.RobolectricTestRunner;
-import org.robolectric.annotation.Config;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -21,8 +18,6 @@ import java.util.Collections;
  *
  * <p>{@code inline-script-pipe} pins an inline script that must survive substitution intact.
  */
-@RunWith(RobolectricTestRunner.class)
-@Config(manifest = Config.NONE)
 public class PlaceholderSubstitutorCorpusTest {
 
     private static final String ROOT = "/placeholder-corpus/";

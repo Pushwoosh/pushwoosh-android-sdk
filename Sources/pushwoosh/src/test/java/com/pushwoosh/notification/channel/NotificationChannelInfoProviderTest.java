@@ -37,7 +37,6 @@ import com.pushwoosh.notification.PushMessage;
 import com.pushwoosh.testutil.PlatformTestManager;
 
 import org.junit.After;
-import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mockito;
@@ -52,17 +51,9 @@ import java.util.Locale;
 @Config(manifest = "AndroidManifest.xml")
 public class NotificationChannelInfoProviderTest {
     private final Locale defaultLocale = Locale.getDefault();
-    private PlatformTestManager platformTestManager;
-
-    @Before
-    public void setUp() throws Exception {
-        platformTestManager = new PlatformTestManager();
-        platformTestManager.setUp();
-    }
 
     @After
-    public void tearDown() throws Exception {
-        platformTestManager.tearDown();
+    public void tearDown() {
         Locale.setDefault(defaultLocale);
     }
 
@@ -89,13 +80,18 @@ public class NotificationChannelInfoProviderTest {
         PushMessage pushMessage = Mockito.mock(PushMessage.class);
         Mockito.when(pushMessage.toBundle()).thenReturn(bundle);
 
-        platformTestManager.getNotificationPrefs().channelName().set("old name channel");
-        String result = NotificationChannelInfoProvider.getChannelName(pushMessage);
-        assertEquals("old name channel", result);
+        PlatformTestManager platformTestManager = new PlatformTestManager();
+        try {
+            platformTestManager.getNotificationPrefs().channelName().set("old name channel");
+            String result = NotificationChannelInfoProvider.getChannelName(pushMessage);
+            assertEquals("old name channel", result);
 
-        bundle.putString("pw_channel", "channel name");
-        String result2 = NotificationChannelInfoProvider.getChannelName(pushMessage);
-        assertEquals("channel name", result2);
+            bundle.putString("pw_channel", "channel name");
+            String result2 = NotificationChannelInfoProvider.getChannelName(pushMessage);
+            assertEquals("channel name", result2);
+        } finally {
+            platformTestManager.tearDown();
+        }
     }
 
     // Verifies that channelId re-applies prefix when input already starts with prefix but contains whitespace.

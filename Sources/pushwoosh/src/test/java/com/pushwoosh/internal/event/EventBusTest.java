@@ -14,11 +14,14 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
 import org.robolectric.shadows.ShadowLooper;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.Phaser;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -185,37 +188,36 @@ public class EventBusTest {
         int listenersPerThread = 32;
         int total = threads * listenersPerThread;
 
-        for (int iter = 0; iter < iterations; iter++) {
-            EventBus.clearSubscribersMap();
-
-            ExecutorService executor = Executors.newFixedThreadPool(threads);
-            CountDownLatch start = new CountDownLatch(1);
-            CountDownLatch done = new CountDownLatch(threads);
-
-            for (int t = 0; t < threads; t++) {
-                executor.submit(() -> {
-                    try {
-                        start.await();
-                        for (int i = 0; i < listenersPerThread; i++) {
-                            EventBus.subscribe(TestEvent.class, event -> {});
-                        }
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    } finally {
-                        done.countDown();
-                    }
-                });
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        // All workers must be ready before racing to register the first listener on each iteration.
+        Phaser start = new Phaser(threads);
+        Callable<Void> subscribe = () -> {
+            if (start.arriveAndAwaitAdvance() < 0) {
+                return null;
             }
+            for (int i = 0; i < listenersPerThread; i++) {
+                EventBus.subscribe(TestEvent.class, event -> {});
+            }
+            return null;
+        };
+        List<Callable<Void>> workers = Collections.nCopies(threads, subscribe);
+        try {
+            for (int iter = 0; iter < iterations; iter++) {
+                EventBus.clearSubscribersMap();
+                for (Future<Void> worker : executor.invokeAll(workers, 10, TimeUnit.SECONDS)) {
+                    assertFalse("worker timed out on iteration " + iter, worker.isCancelled());
+                    worker.get();
+                }
 
-            start.countDown();
-            assertTrue("workers did not finish on iteration " + iter, done.await(10, TimeUnit.SECONDS));
-            executor.shutdown();
-            assertTrue(
-                    "executor did not terminate on iteration " + iter, executor.awaitTermination(5, TimeUnit.SECONDS));
-
-            List<EventListener<?>> registered = EventBus.getSubscribersMap().get(TestEvent.class);
-            assertNotNull("listeners missing on iteration " + iter, registered);
-            assertEquals("lost listeners on iteration " + iter, total, registered.size());
+                List<EventListener<?>> registered = EventBus.getSubscribersMap().get(TestEvent.class);
+                assertNotNull("listeners missing on iteration " + iter, registered);
+                assertEquals("lost listeners on iteration " + iter, total, registered.size());
+            }
+        } finally {
+            // Release workers still waiting at the barrier if invokeAll timed out.
+            start.forceTermination();
+            executor.shutdownNow();
+            assertTrue("executor did not terminate", executor.awaitTermination(5, TimeUnit.SECONDS));
         }
     }
 

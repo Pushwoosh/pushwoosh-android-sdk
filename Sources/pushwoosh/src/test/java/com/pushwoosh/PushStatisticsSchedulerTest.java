@@ -533,10 +533,10 @@ public class PushStatisticsSchedulerTest {
     }
 
     /**
-     * Test that unique work names are actually unique for different timestamps
+     * Repeated deliveries for the same push must share a work name so KEEP can deduplicate them.
      */
     @Test
-    public void testWorkNames() throws InterruptedException {
+    public void testWorkNames() {
         Bundle pushBundle = createValidPushBundle();
 
         try (MockedStatic<PushBundleDataProvider> bundleProviderMock =
@@ -558,10 +558,6 @@ public class PushStatisticsSchedulerTest {
                     .thenReturn(mockConstraints);
 
             PushStatisticsScheduler.scheduleDeliveryEvent(pushBundle);
-
-            // Wait to ensure different timestamp
-            Thread.sleep(5);
-
             PushStatisticsScheduler.scheduleDeliveryEvent(pushBundle);
 
             ArgumentCaptor<String> nameCaptor = ArgumentCaptor.forClass(String.class);
@@ -570,23 +566,8 @@ public class PushStatisticsSchedulerTest {
                     () -> PushwooshWorkManagerHelper.enqueueOneTimeUniqueWork(any(), nameCaptor.capture(), any()),
                     times(2));
 
-            // Verify that work names are different
-            java.util.List<String> capturedNames = nameCaptor.getAllValues();
-            assertEquals(2, capturedNames.size());
-
-            String firstName = capturedNames.get(0);
-            String secondName = capturedNames.get(1);
-
-            // Both should start with event type and contain hash
-            assertTrue(
-                    "First name should contain event and hash",
-                    firstName.startsWith(PushStatisticsWorker.EVENT_DELIVERY) && firstName.contains(TEST_HASH));
-            assertTrue(
-                    "Second name should contain event and hash",
-                    secondName.startsWith(PushStatisticsWorker.EVENT_DELIVERY) && secondName.contains(TEST_HASH));
-
-            // But names should be different due to timestamp
-            assertTrue("Work names should be the same", firstName.equals(secondName));
+            String expected = PushStatisticsWorker.EVENT_DELIVERY + "_" + TEST_HASH;
+            assertEquals(Collections.nCopies(2, expected), nameCaptor.getAllValues());
         }
     }
 

@@ -49,6 +49,18 @@ public class NotificationPrefsTest {
     }
 
     @Test
+    public void repeatedRepositoryInitKeepsServerCommunicationDisabled() {
+        NotificationPrefs current = testManager.getNotificationPrefs();
+        current.isServerCommunicationAllowed().set(false);
+
+        RepositoryModule.init(MockConfig.createMock());
+
+        NotificationPrefs afterInit = RepositoryModule.getNotificationPreferences();
+        Assert.assertSame(current, afterInit);
+        Assert.assertFalse(afterInit.isServerCommunicationAllowed().get());
+    }
+
+    @Test
     public void richMediaColorSchemeDefaultsToConfigValue() {
         Config config = MockConfig.createMock();
         when(config.getRichMediaColorScheme()).thenReturn(RichMediaColorScheme.DARK);

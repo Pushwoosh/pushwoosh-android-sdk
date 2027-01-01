@@ -3,12 +3,10 @@ package com.pushwoosh.inapp.mapper;
 import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.robolectric.RobolectricTestRunner;
-import org.robolectric.annotation.Config;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -19,8 +17,6 @@ import java.util.Map;
  * <p>Groups A-D are forms both platforms agree on. Group E records the four known divergences: those tests
  * pin what Android does today, they do not state what it ought to do.
  */
-@RunWith(RobolectricTestRunner.class)
-@Config(manifest = Config.NONE)
 public class PlaceholderSubstitutorParityTest {
 
     /**
@@ -127,10 +123,16 @@ public class PlaceholderSubstitutorParityTest {
 
     @Test
     public void groupC_lowercaseModifierOnPresentTag_appliesModifier() {
-        assertEquals(
-                "alice bob",
-                PlaceholderSubstitutor.substitute(
-                        "{Name|lowercase|d}", Collections.emptyMap(), map("Name", "aLICE bob")));
+        Locale previous = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.US);
+            assertEquals(
+                    "alice bob",
+                    PlaceholderSubstitutor.substitute(
+                            "{Name|lowercase|d}", Collections.emptyMap(), map("Name", "aLICE bob")));
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 
     // --- Group D: localization ---------------------------------------------------------------------------

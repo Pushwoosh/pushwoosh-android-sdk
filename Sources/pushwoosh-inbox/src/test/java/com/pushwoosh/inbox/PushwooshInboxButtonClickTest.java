@@ -31,8 +31,10 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.mockingDetails;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.pushwoosh.inbox.data.InboxMessage;
@@ -45,11 +47,14 @@ import com.pushwoosh.inbox.storage.data.MergeResult;
 import com.pushwoosh.internal.network.InboxRequestParams;
 import com.pushwoosh.internal.network.PushRequest;
 import com.pushwoosh.internal.network.RequestManager;
+import com.pushwoosh.internal.utils.BackgroundExecutor;
 
 import org.json.JSONObject;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
 import org.mockito.invocation.Invocation;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
@@ -60,11 +65,12 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
  * What goes over the wire when the app reports a click on an inbox card button: a real repository
- * and storage, a mocked {@link RequestManager} as the only seam.
+ * and storage with a mocked {@link RequestManager}.
  */
 @RunWith(RobolectricTestRunner.class)
 @LooperMode(LooperMode.Mode.LEGACY)
@@ -94,16 +100,18 @@ public class PushwooshInboxButtonClickTest {
         inbox.sync(listBody(actionParamsJson));
     }
 
-    private List<JSONObject> sentStatuses(int expected) throws Exception {
-        long deadline = System.currentTimeMillis() + 5000;
-        while (statusesOf(sentStatusRequests()).size() < expected && System.currentTimeMillis() < deadline) {
-            Thread.sleep(20);
+    private List<JSONObject> sentStatuses(Runnable action) throws Exception {
+        // Open and click run on separate pool jobs. Join both even when no request is expected.
+        ArgumentCaptor<Runnable> jobs = ArgumentCaptor.forClass(Runnable.class);
+        try (MockedStatic<BackgroundExecutor> executor = mockStatic(BackgroundExecutor.class)) {
+            action.run();
+            executor.verify(() -> BackgroundExecutor.executeOnPool(jobs.capture()), atLeastOnce());
+            executor.verifyNoMoreInteractions();
         }
-        return statusesAfterQuietPeriod();
-    }
-
-    private List<JSONObject> statusesAfterQuietPeriod() throws Exception {
-        Thread.sleep(700);
+        CompletableFuture<?>[] updates = jobs.getAllValues().stream()
+                .map(job -> CompletableFuture.runAsync(job, BackgroundExecutor::executeOnPool))
+                .toArray(CompletableFuture[]::new);
+        CompletableFuture.allOf(updates).get(5, TimeUnit.SECONDS);
         return statusesOf(sentStatusRequests());
     }
 
@@ -151,10 +159,10 @@ public class PushwooshInboxButtonClickTest {
     public void click_sendsStatus6WithStringButtonIdAndHash() throws Exception {
         sync(U3);
 
-        PushwooshInbox.reportButtonClick("m1", "1");
+        List<JSONObject> statuses = sentStatuses(() -> PushwooshInbox.reportButtonClick("m1", "1"));
 
         JSONObject click = null;
-        for (JSONObject status : sentStatuses(2)) {
+        for (JSONObject status : statuses) {
             if (status.optInt("status") == 6) {
                 click = status;
             }
@@ -170,9 +178,9 @@ public class PushwooshInboxButtonClickTest {
     public void firstClickOnUnopened_alsoSendsOpen_andMarksOpened() throws Exception {
         sync(U3);
 
-        PushwooshInbox.reportButtonClick("m1", "0");
+        List<JSONObject> statuses = sentStatuses(() -> PushwooshInbox.reportButtonClick("m1", "0"));
 
-        assertEquals(Arrays.asList(3, 6), codes(sentStatuses(2)));
+        assertEquals(Arrays.asList(3, 6), codes(statuses));
         assertTrue(stored("m1").isRead());
     }
 
@@ -180,10 +188,11 @@ public class PushwooshInboxButtonClickTest {
     public void twoClicks_sendTwoClicksAndOneOpen() throws Exception {
         sync(U3);
 
-        PushwooshInbox.reportButtonClick("m1", "0");
-        PushwooshInbox.reportButtonClick("m1", "0");
+        List<JSONObject> statuses = sentStatuses(() -> {
+            PushwooshInbox.reportButtonClick("m1", "0");
+            PushwooshInbox.reportButtonClick("m1", "0");
+        });
 
-        List<JSONObject> statuses = sentStatuses(3);
         assertEquals(Arrays.asList(3, 6, 6), codes(statuses));
         for (JSONObject status : statuses) {
             if (status.optInt("status") == 6) {
@@ -196,9 +205,9 @@ public class PushwooshInboxButtonClickTest {
     public void unknownCode_sendsNothing() throws Exception {
         sync(U3);
 
-        PushwooshInbox.reportButtonClick("nope", "1");
+        sentStatuses(() -> PushwooshInbox.reportButtonClick("nope", "1"));
 
-        verify(inbox.requestManager(), after(500).never()).sendRequest(any());
+        verify(inbox.requestManager(), never()).sendRequest(any());
     }
 
     @Test
@@ -208,19 +217,19 @@ public class PushwooshInboxButtonClickTest {
                 + "{\"id\":\"2\",\"title\":\"Broken\",\"action\":\"copy\"}]}}";
         sync(U3, unexecutable2);
 
-        PushwooshInbox.reportButtonClick("m1", "5");
-        PushwooshInbox.reportButtonClick("m2", "2");
+        List<JSONObject> statuses = sentStatuses(() -> {
+            PushwooshInbox.reportButtonClick("m1", "5");
+            PushwooshInbox.reportButtonClick("m2", "2");
+        });
 
-        assertNoClick(statusesAfterQuietPeriod());
+        assertNoClick(statuses);
     }
 
     @Test
     public void oldButtonsMessage_sendsNoClick() throws Exception {
         sync("{\"u\":{\"buttons\":[{\"title\":\"Site\",\"url\":\"https://a.b\"}]}}");
 
-        PushwooshInbox.reportButtonClick("m1", "0");
-
-        assertNoClick(statusesAfterQuietPeriod());
+        assertNoClick(sentStatuses(() -> PushwooshInbox.reportButtonClick("m1", "0")));
     }
 
     @Test
@@ -242,9 +251,8 @@ public class PushwooshInboxButtonClickTest {
         inbox.storage().mergeState(push, false);
         assertNotNull("the push message must be in the storage", stored("push1"));
 
-        PushwooshInbox.reportButtonClick("push1", "0");
-
-        assertTrue(statusesAfterQuietPeriod().isEmpty());
+        assertTrue(sentStatuses(() -> PushwooshInbox.reportButtonClick("push1", "0"))
+                .isEmpty());
     }
 
     private MergeResult latePush(String code, String hash) {
@@ -272,10 +280,11 @@ public class PushwooshInboxButtonClickTest {
         sync(U3);
         latePush("m1", "h1");
 
-        PushwooshInbox.reportButtonClick("m1", "0");
-        PushwooshInbox.reportButtonClick("m1", "0");
+        List<JSONObject> statuses = sentStatuses(() -> {
+            PushwooshInbox.reportButtonClick("m1", "0");
+            PushwooshInbox.reportButtonClick("m1", "0");
+        });
 
-        List<JSONObject> statuses = sentStatuses(3);
         assertEquals(Arrays.asList(3, 6, 6), codes(statuses));
         for (JSONObject status : statuses) {
             assertEquals("10", status.get("inbox_code"));
@@ -285,8 +294,7 @@ public class PushwooshInboxButtonClickTest {
     @Test
     public void latePushOfOpenedSyncedMessage_leavesTheServerRowAlone() throws Exception {
         sync(U3);
-        PushwooshInbox.markMessageOpened("m1");
-        sentStatuses(1);
+        assertEquals(Collections.singletonList(3), codes(sentStatuses(() -> PushwooshInbox.markMessageOpened("m1"))));
 
         MergeResult merge = latePush("m1", "h1");
 
@@ -302,10 +310,12 @@ public class PushwooshInboxButtonClickTest {
     public void clickAfterOpen_keepsLocalStatusOpen() throws Exception {
         sync(U3);
 
-        PushwooshInbox.markMessageOpened("m1");
-        PushwooshInbox.reportButtonClick("m1", "1");
+        List<JSONObject> statuses = sentStatuses(() -> {
+            PushwooshInbox.markMessageOpened("m1");
+            PushwooshInbox.reportButtonClick("m1", "1");
+        });
 
-        assertEquals(Arrays.asList(3, 6), codes(sentStatuses(2)));
+        assertEquals(Arrays.asList(3, 6), codes(statuses));
         assertTrue(stored("m1").isRead());
     }
 }

@@ -26,7 +26,6 @@
 
 package com.pushwoosh.testutil;
 
-import static junit.framework.Assert.assertTrue;
 import static junit.framework.Assert.fail;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
@@ -37,9 +36,13 @@ import android.media.AudioManager;
 import android.util.Log;
 
 import androidx.work.Configuration;
+import androidx.work.WorkInfo;
+import androidx.work.WorkManager;
 import androidx.work.testing.SynchronousExecutor;
+import androidx.work.testing.TestDriver;
 import androidx.work.testing.WorkManagerTestInitHelper;
 
+import com.pushwoosh.PushStatisticsWorker;
 import com.pushwoosh.PushwooshPlatform;
 import com.pushwoosh.featureflags.FeatureFlagsManager;
 import com.pushwoosh.inapp.InAppModule;
@@ -73,6 +76,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.shadows.ShadowLog;
 import org.robolectric.shadows.ShadowLooper;
 
+import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -146,6 +150,29 @@ public class PlatformTestManager {
         return requestManager;
     }
 
+    public WorkManager getWorkManager() {
+        return WorkManager.getInstance(RuntimeEnvironment.getApplication());
+    }
+
+    public TestDriver getTestDriver() {
+        return Objects.requireNonNull(
+                WorkManagerTestInitHelper.getTestDriver(RuntimeEnvironment.getApplication()),
+                "Test WorkManager is not initialized");
+    }
+
+    public void runEnqueuedPushStatistics() throws Exception {
+        TestDriver driver = getTestDriver();
+        // A retry is enqueued synchronously. Take one snapshot so each call drives at most one attempt per job.
+        for (WorkInfo work : getWorkManager()
+                .getWorkInfosByTag(PushStatisticsWorker.class.getName())
+                .get(5, TimeUnit.SECONDS)) {
+            if (work.getState() == WorkInfo.State.ENQUEUED) {
+                driver.setInitialDelayMet(work.getId());
+                driver.setAllConstraintsMet(work.getId());
+            }
+        }
+    }
+
     public Config getConfig() {
         return pushwooshPlatform.getConfig();
     }
@@ -200,24 +227,25 @@ public class PlatformTestManager {
         try {
             startUp();
         } catch (InterruptedException e) {
-            fail("SDK is not initialized");
+            Thread.currentThread().interrupt();
+            throw new AssertionError("Interrupted during SDK startup", e);
         }
     }
 
     private void startUp() throws InterruptedException {
         pushwooshPlatform.onApplicationCreated();
-        // Idle main looper to process setReady() posted from background thread
-        for (int i = 0; i < 20; i++) {
+        CountDownLatch ready = new CountDownLatch(1);
+        SdkStateProvider.getInstance().executeOrQueue(ready::countDown);
+        // The app id and HWID callbacks can need the main looper while the SDK worker waits for them.
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+        do {
             ShadowLooper.idleMainLooper();
-            if (SdkStateProvider.getInstance().isReady()) {
-                break;
+            if (ready.await(10, TimeUnit.MILLISECONDS)) {
+                return;
             }
-            Thread.sleep(100);
-        }
-        // Wait until SDK is initialized and block for 1 second
-        CountDownLatch latch = new CountDownLatch(1);
-        SdkStateProvider.getInstance().executeOrQueue(latch::countDown);
-        assertTrue("SDK should be initialized", latch.await(1, TimeUnit.SECONDS));
+        } while (System.nanoTime() < deadline);
+        fail("SDK should be initialized, state was "
+                + SdkStateProvider.getInstance().getCurrentState());
     }
 
     public InAppRepository getInAppRepository() {
@@ -234,9 +262,14 @@ public class PlatformTestManager {
     }
 
     public void tearDown() {
-        FeatureFlagsManager.resetForTests();
-        PrefsHelper.tearDownPrefs();
-        SdkStateProvider.getInstance().resetForTesting();
-        NetworkModule.setRequestManager(null);
+        try {
+            FeatureFlagsManager.resetForTests();
+            PrefsHelper.tearDownPrefs();
+            SdkStateProvider.getInstance().resetForTesting();
+            NetworkModule.setRequestManager(null);
+        } finally {
+            // Resetting feature flags can drain main-thread callbacks that still enqueue work.
+            WorkManagerTestInitHelper.closeWorkDatabase();
+        }
     }
 }

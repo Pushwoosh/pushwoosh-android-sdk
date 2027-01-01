@@ -38,6 +38,12 @@ android {
             // from the locale, so an ASCII-locale CI would fail the non-ASCII tests, not the code.
             all {
                 it.defaultCharacterEncoding = 'UTF-8'
+                // Multiple Robolectric SDK sandboxes leave G1 little room at the 512 MB default.
+                it.maxHeapSize = '768m'
+                if (it.name == 'testDebugUnitTest') {
+                    // Avoid instrumenting Robolectric and the mocking libraries when measuring SDK coverage.
+                    it.jacoco.includes = ['com.pushwoosh.*']
+                }
             }
         }
     }

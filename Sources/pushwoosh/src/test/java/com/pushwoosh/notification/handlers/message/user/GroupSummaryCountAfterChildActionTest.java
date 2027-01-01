@@ -19,6 +19,7 @@ import androidx.annotation.Nullable;
 
 import com.pushwoosh.internal.platform.AndroidPlatformModule;
 import com.pushwoosh.internal.utils.BackgroundExecutor;
+import com.pushwoosh.notification.FakeNoCtorSummaryNotificationFactory;
 import com.pushwoosh.notification.NoSummaryNotificationFactory;
 import com.pushwoosh.notification.NotificationIntentHelper;
 import com.pushwoosh.notification.NotificationOpenActivity;
@@ -41,6 +42,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
+import org.robolectric.shadows.ShadowLooper;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -427,6 +429,21 @@ public class GroupSummaryCountAfterChildActionTest {
     }
 
     @Test
+    public void invalidSummaryFactory_bodyTapOnFirstChild_rebuildsWithDefaultFactory() throws Exception {
+        String group = "invalid-summary-factory";
+        Published first = publish(group);
+        Published second = publish(group);
+        assertSummaryShows(group, 2, first, second);
+
+        sdk.getNotificationPrefs().summaryNotificationFactoryClass().set(FakeNoCtorSummaryNotificationFactory.class);
+        cancelFromShade(first);
+        NotificationIntentHelper.processIntent(context, bodyTapIntent(first), () -> {});
+        awaitBackgroundExecutor();
+
+        assertSummaryShows(group, 1, first, second);
+    }
+
+    @Test
     public void summaryTap_cancelsLastChild_summaryShowsRemainingCount() throws Exception {
         String group = "as11-summary-tap";
         Published first = publish(group);
@@ -439,9 +456,9 @@ public class GroupSummaryCountAfterChildActionTest {
         NotificationIntentHelper.processIntent(context, tap, () -> {});
         awaitBackgroundExecutor();
 
-        // cancelLastStatusBarNotificationForGroup sends the last child's delete intent itself;
-        // Robolectric does not auto-deliver it to the manifest receiver, so replay it here.
-        NotificationIntentHelper.processIntent(context, swipeIntent(second), () -> {});
+        // The group tap posts the real delete intent to NotificationUpdateReceiver on the main looper.
+        // Deliver it before waiting for the summary rebuild it queues on BackgroundExecutor.
+        ShadowLooper.idleMainLooper();
         awaitBackgroundExecutor();
 
         List<StatusBarNotification> remaining = childrenOf(group);

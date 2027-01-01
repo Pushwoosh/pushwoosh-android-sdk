@@ -3,16 +3,12 @@ package com.pushwoosh.inapp.mapper;
 import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.robolectric.RobolectricTestRunner;
-import org.robolectric.annotation.Config;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
-@RunWith(RobolectricTestRunner.class)
-@Config(manifest = Config.NONE)
 public class PlaceholderSubstitutorTest {
 
     private static Map<String, String> map(String... kv) {
@@ -25,9 +21,15 @@ public class PlaceholderSubstitutorTest {
 
     @Test
     public void substitute_localizationKeyPresent_replacesWithValueFormattedByType() {
-        String out = PlaceholderSubstitutor.substitute(
-                "{{Name|UPPERCASE|Def}}", map("Name", "alice"), Collections.emptyMap());
-        assertEquals("ALICE", out);
+        Locale previous = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.US);
+            String out = PlaceholderSubstitutor.substitute(
+                    "{{Name|UPPERCASE|Def}}", map("Name", "alice"), Collections.emptyMap());
+            assertEquals("ALICE", out);
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 
     @Test

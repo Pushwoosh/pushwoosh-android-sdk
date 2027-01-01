@@ -39,14 +39,11 @@ import android.app.Application;
 import android.app.NotificationManager;
 import android.content.Context;
 
-import androidx.work.Configuration;
 import androidx.work.Data;
 import androidx.work.ExistingWorkPolicy;
 import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
-import androidx.work.testing.SynchronousExecutor;
-import androidx.work.testing.WorkManagerTestInitHelper;
 
 import com.pushwoosh.exception.PushwooshException;
 import com.pushwoosh.function.Callback;
@@ -59,7 +56,6 @@ import com.pushwoosh.internal.network.NetworkModule;
 import com.pushwoosh.internal.network.PushRequest;
 import com.pushwoosh.internal.network.PushRequestHelper;
 import com.pushwoosh.internal.network.RequestManager;
-import com.pushwoosh.internal.platform.AndroidPlatformModule;
 import com.pushwoosh.internal.preference.PreferenceStringValue;
 import com.pushwoosh.internal.registrar.RegisterDeviceWorker;
 import com.pushwoosh.internal.specific.DeviceSpecificProvider;
@@ -138,13 +134,7 @@ public class DeviceRegistrarTest {
                 .set(true);
         deviceRegistrar = new DeviceRegistrar();
 
-        Context context = AndroidPlatformModule.getApplicationContext();
-        Configuration workConfig = new Configuration.Builder()
-                .setExecutor(new SynchronousExecutor())
-                .setTaskExecutor(new SynchronousExecutor())
-                .build();
-        WorkManagerTestInitHelper.initializeTestWorkManager(context, workConfig);
-        workManager = WorkManager.getInstance(context);
+        workManager = platformTestManager.getWorkManager();
     }
 
     @After

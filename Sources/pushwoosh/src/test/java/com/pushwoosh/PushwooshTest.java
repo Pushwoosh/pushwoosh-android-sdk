@@ -9,15 +9,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import android.content.Context;
 import android.os.Bundle;
 
-import androidx.work.Configuration;
 import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
-import androidx.work.testing.SynchronousExecutor;
 import androidx.work.testing.TestDriver;
-import androidx.work.testing.WorkManagerTestInitHelper;
 
 import com.pushwoosh.exception.RegisterForPushNotificationsException;
 import com.pushwoosh.exception.SetUserException;
@@ -34,7 +30,6 @@ import com.pushwoosh.internal.event.Subscription;
 import com.pushwoosh.internal.network.ConnectionException;
 import com.pushwoosh.internal.network.FakeRequestManager;
 import com.pushwoosh.internal.network.NetworkModule;
-import com.pushwoosh.internal.platform.AndroidPlatformModule;
 import com.pushwoosh.internal.registrar.RegisterDeviceWorker;
 import com.pushwoosh.internal.utils.Config;
 import com.pushwoosh.internal.utils.MockConfig;
@@ -94,17 +89,8 @@ public class PushwooshTest {
         platformTestManager = new PlatformTestManager(configMock);
         platformTestManager.onApplicationCreated();
 
-        Context context = AndroidPlatformModule.getApplicationContext();
-
-        Configuration config = new Configuration.Builder()
-                .setExecutor(new SynchronousExecutor())
-                .setTaskExecutor(new SynchronousExecutor())
-                .build();
-
-        WorkManagerTestInitHelper.initializeTestWorkManager(context, config);
-
-        workManager = WorkManager.getInstance(context);
-        testDriver = WorkManagerTestInitHelper.getTestDriver(context);
+        workManager = platformTestManager.getWorkManager();
+        testDriver = platformTestManager.getTestDriver();
 
         pushwooshRepository = platformTestManager.getPushwooshRepositoryMock();
         registrationPrefs = platformTestManager.getRegistrationPrefs();

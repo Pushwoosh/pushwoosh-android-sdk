@@ -13,17 +13,12 @@ import com.pushwoosh.internal.utils.FileUtils;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
-import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
-import org.robolectric.RobolectricTestRunner;
-import org.robolectric.annotation.Config;
 
 import java.io.File;
 
-@RunWith(RobolectricTestRunner.class)
-@Config(manifest = "AndroidManifest.xml")
 public class FileHashCheckerTest {
 
     @Mock

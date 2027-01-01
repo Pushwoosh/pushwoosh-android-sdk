@@ -26,17 +26,23 @@
 
 package com.pushwoosh.internal.utils;
 
+import static org.robolectric.Shadows.shadowOf;
+
+import android.app.Application;
 import android.content.SharedPreferences;
 
 import com.pushwoosh.internal.platform.AndroidPlatformModule;
-import com.pushwoosh.testutil.PlatformTestManager;
+import com.pushwoosh.internal.prefs.TestPrefsProvider;
 
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 @RunWith(RobolectricTestRunner.class)
@@ -45,22 +51,22 @@ public class AppVersionProviderTest {
     private static final String PREFS_NAME = "PWAppVersion_tests";
     private static final String KEY_LAST_LAUNCH_VERSION = "LastLaunchVersion";
 
-    private PlatformTestManager platformTestManager;
+    private MockedStatic<AndroidPlatformModule> platform;
     private AppVersionProvider appVersionProvider;
     private SharedPreferences prefs;
 
     @Before
-    public void setUp() throws Exception {
-        platformTestManager = new PlatformTestManager();
-        platformTestManager.setUp();
+    public void setUp() {
+        platform = Mockito.mockStatic(AndroidPlatformModule.class);
+        platform.when(AndroidPlatformModule::getApplicationContext).thenReturn(RuntimeEnvironment.getApplication());
+        platform.when(AndroidPlatformModule::getPrefsProvider).thenReturn(new TestPrefsProvider());
         prefs = AndroidPlatformModule.getPrefsProvider().providePrefs(PREFS_NAME);
-        prefs.edit().clear().commit();
         appVersionProvider = new AppVersionProvider(prefs);
     }
 
     @After
-    public void tearDown() throws Exception {
-        platformTestManager.tearDown();
+    public void tearDown() {
+        platform.close();
     }
 
     @Test
@@ -108,6 +114,9 @@ public class AppVersionProviderTest {
 
     @Test
     public void handleLaunchPersistsCurrentVersionToPrefs() {
+        Application app = RuntimeEnvironment.getApplication();
+        shadowOf(app.getPackageManager()).getInternalMutablePackageInfo(app.getPackageName()).versionCode = 42;
+        Assert.assertEquals(42, appVersionProvider.getCurrentVersion());
         Assert.assertFalse(prefs.contains(KEY_LAST_LAUNCH_VERSION));
 
         appVersionProvider.isFirstLaunch();
